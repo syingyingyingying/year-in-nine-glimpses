@@ -1,0 +1,45 @@
+# Year in Nine - Local quick start (P3 preview)
+
+Python 3.11+、Pillow 11–13。本机验证版本 3.12 / 13.0。Windows 默认微软雅黑，其他平台用环境变量 NINE_FONT、NINE_BOLD 指向有授权的中文字体。相同字体、解释器和 Pillow 版本下复现。所有路径相对于仓库根目录。
+
+## 先看一遍演示
+
+```
+python demo.py private/demo
+python nine.py import private/book private/demo/photos private/demo/notes.json
+python nine.py plan private/book
+python nine.py export private/book --approved
+python -m unittest -v
+```
+
+demo.py 生成 60 张原创几何插画和虚构说明，按 MIT 许可。演示成品另用 titles.json 的九个标题依次替换计划的 title。只在确认内容后使用 --approved。
+
+## 换自己的相册
+
+1. import 第二个路径换成照片目录或 ZIP，可省略最后的说明文件。每次导入指定新项目。JPEG、PNG、WebP、BMP、TIFF 首帧，ZIP 直接流读，单成员 64 MiB、总计 2 GiB，最多 5000 项。目录只选支持的扩展名。预留磁盘空间给全尺寸 PNG 副本。原件保留。项目包含未遮挡联系表与照片，放在 private/ 下，不分享。
+2. UTF-8 JSON 以相对文件名为键，如 {"海边/a.jpg":{"date":"2026-03-02","caption":"和同学去看海","priority":9,"page":6,"people":true,"redact":[[20,30,110,150]]}}。CSV 表头 file,date,caption,priority,page,people,exclude，布尔用 1 或 0。日期填 ISO，优先于 EXIF 原始拍摄日期。缺失为 null。查 errors.json、contact-*.jpg 和 assets.json，必要时直接改 date 和 date_source。近似组按缩小图色差筛选，相近纯色可能误并，裁过的副本可能漏掉，人工改 group 拆分或合并。保留 id 和 hash。exclude=true 禁用，page=0 自由分配，1–9 限页。priority 越大越优先。redact 用转正后像素 [左,上,右,下] 数组，框住完整敏感区并留余量，导出前压成单色。需人工查找号码、二维码并复核。
+3. plan 生成 board_plan.json，重排前自动备份旧稿。至少 9 组，每页按素材量分配，不设 7 张上限；超过 7 张进入 edition 3 密集拼贴。优先重点和合照，第二、三页按日期排，同日事件需要复核先后。未分组时优先使用已确认日期、说明、标签、城市、事件与人物标记，缺少线索时按软均衡补位，按实际内容改主题与标题。lead 标记主图，主图说明初始放在 subtitle，其余用 slots 的 caption。长文需手工缩短。可改样式编号 0–8、色值、label 和 box [左,上,宽,高]，整图等比保留。改素材清单后重新 plan 或同步修改计划。审核每页特别是缺少说明的主题。
+4. export 生成新版本，查看 preview.png 和 qa.json，逐页检查 png/。只改第 4 页计划用 python nine.py export private/book --approved 4。其它页须和上一版一致。失败的 .pending- 目录仅供排查。回退可复制版本中的两个 JSON 至项目根再导出。分享时只选 png/ 内的成品。
+
+## 精修与核对
+
+新版计划用 edition 2。生成时按原图比例比较分行、竖图旁叠两张横图等组合，优先保证主图面积，再比较照片覆盖率。复核 qa.json 中的 lead_is_largest、coverage 和 pixels。照片会完整缩放，极端长图或图片很少时请检查留白。换主图建议改 priority 并重新 plan，单独改 lead 不会移动图框。
+
+heading_y 控制标题区起点，区高 252 px。credit 是可选署名。可加 note，如 `{"text":"窗外是银河","box":[50,1010,976,62]}`，请在空白区留出位置。封面可设四位 year 和 motif 为 orbit。餐单可选 pizza。色卡页可编辑每张照片的 swatch 色值。字形按本机可用字体绘制，项目不分发字体。旧计划仍可按原版式导出。
+
+## 密集版 P0：edition 3
+
+按相片宽高比搜索分区布局，避免大量照片挤进过小区域。超过 7 张的页面进入密集排版，仍然只使用原图，重排时检查照片/文本不重叠。sections 是可编辑的区块顺序与范围，slots 是每张照片的编号、文案、主图和权重。若手工修改分区，使用 album.arrange(page,assets) 重新计算框；审批后再导出。qa.json 告知素材利用率、各页图片面积、主图是否最大、裁切/遮挡检查与哈希。P1自动密集版尝试多种主图区块高度，优先保证清晰度、照片占比和主图突出；仍不保证每页均为全页最大，手工精修版不自动改变区块。
+
+## P1 本地界面（开发版）
+
+运行 python studio.py，选照片文件夹或ZIP、可选说明文件、新建项目目录。生成草稿后可逐页修改标题和副标题、选择主图、保存预览，确认后导出九张 PNG。已有项目可以重新打开。说明 JSON 支持 tags（字符串数组）、city、event，可用于辅助主题分配；日期缺失保留待确认，不推断地点或人物。未标注照片仍按软均衡分配。
+
+HEIC/HEIF：可选 pillow-heif 支持 iPhone 静态照片；未装时会在 errors.json 中明确列出，转换 JPEG 后可重新导入。不提取 Live Photo 视频。plan_diagnostics.json 标明主题线索、明确锁页及缺日期情况，方便用户确认。
+
+## P2 照片级审核（开发版）
+在 Studio 打开项目后进入“照片级审核、分类和说明”。左侧搜索/筛选，中央预览与色彩、亮度、尺寸线索，右侧确认日期、地点、事件、说明、标签、人物、重要程度、指定页和排除。仅改说明会先验证本页真实排版，其余八页不变；重分配需再次确认，任何已导出的版本不覆盖。最近编辑可撤回，review-*.json 记录成对的资产与草稿快照。
+像素线索不等于视觉识别：不宣称识别了人物、美食、地点或天气，不自动删除照片。全相册分析输出 photo_insights.json；新导入默认计算线索，旧项目在明确重分配时可采用分析结果。
+
+## P3 可选视觉归类（开发版）
+照片审核窗口可生成联系表和 manifest.json（图片ID、哈希、候选分类）；仅本地保存，未经用户授权不得上传外部服务。具有视觉能力的协作助手可逐图返回 yin-visual-1 JSON，每项 id、hash、labels（1–3个允许类别）、confidence（非校准分数，0–1）。先核验来源与图片哈希，用户确认后导入并重分配。低置信或 unknown 不参与主题评分。无日期时两张时间线页改为日常/活动等中性章节，等待日期补录。不会识别真实身份、关系、地点或确切人生事件。CLI 可运行 python vision.py --help。

@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **Status / 项目状态：** 这是首版公开的设计与 Agent Skill 仓库。Skill 文本已通过格式校验；独立自动排版引擎、界面及端到端测试尚在规划中。不要将项目蓝图误作已实现的一键生成器。
+> **P3 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional user-approved visual labels; no built-in recognition model.
 
 ## 为什么做这个项目？
 
@@ -46,17 +46,30 @@ flowchart LR
 
 在支持 Agent Skills 的环境中，将整个 `skill/year-in-nine/` 作为一个独立 Skill 供代理使用（遵循该环境的安装方式）。或者直接让代理读 `SKILL.md` 与关联参考文档，再提供自己的照片和说明。
 
-此时代理仍需要可用的照片读取和本地图片渲染工具；**目前仓库没有独立可执行的渲染命令，也不需要填 API key。**
+此时代理仍需要可用的照片读取和本地图片渲染工具；见 [本地 CLI](LOCAL.md)。
+
+## Quick start / Try it locally
+
+```bash
+git clone https://github.com/syingyingyingying/year-in-nine.git
+cd year-in-nine
+python -m pip install Pillow
+python studio.py
+```
+
+For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Studio requires Tkinter; on systems without Tkinter, use the CLI. Optional HEIC/HEIF support requires pillow-heif. Configure a locally installed CJK font with NINE_FONT and NINE_BOLD if needed.
+
+**Verified development milestones:** nine unit tests; 60 / 120 / 200 photo regression runs; 200-photo semantic-label demo used agent-reviewed labels, not a built-in recognition model. Automated checks do not replace a visual review on a phone.
 
 ## Roadmap / 开发路线
 
 - [x] 核心策划、审稿与视觉设计规范
 - [x] Skill 草稿与质量检查准则
-- [ ] 本地图片导入、EXIF、素材索引和重复组检测
-- [ ] 全局选图与可复现的九页渲染引擎
-- [ ] 60 / 120 / 200+ 素材的测试及视觉回归
-- [ ] 可视化编辑、锁定版式、按页重渲染
-- [ ] 可选 AI 标签 / 文案插件
+- [x] 本地图片导入、EXIF、素材索引和重复组检测
+- [x] 全局选图与可复现的九页渲染引擎
+- [x] 60 / 120 / 200 素材的测试及视觉回归（P0；高密度版仍需进一步打磨）
+- [x] Local Studio, photo-level review, page edits and export (P1-P2 preview)
+- [x] Optional agent-assisted visual-label import and explicit approval (P3)
 - [ ] 后续探索：月度报告、交互年度报告与动态视频
 
 ## Privacy / 隐私原则
@@ -70,10 +83,26 @@ flowchart LR
 
 ## English summary
 
-Year in Nine is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. The standalone renderer and editor are the next development milestones.
+Year in Nine is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
 
 Contributions that improve the story planner, design systems, deterministic rendering, accessibility, localization, licensing, testing, and privacy are welcome.
 
 ## License
 
 [MIT](LICENSE) for this repository's code and documentation. Fonts, icons, images, third-party tools and their outputs retain their own licensing terms; do not redistribute assets without appropriate permission.
+
+### Density benchmark / 高密度 P0
+
+The current offline engine can export 200 photos in nine posters. Dense pages use editable event sections and aspect-ratio-aware layouts instead of a fixed per-page photo cap. The resulting page previews, source credits and QA report are kept locally; only appropriately licensed material may be redistributed. Exact caption edits and single-page export are verified. High-density hero sizing and phone-size captions remain quality iteration items.
+
+## P1 local preview
+
+Run python studio.py for a local desktop workflow: import a photo folder/ZIP, optionally provide date/caption/tags, review each page and title, select its lead, then approve the nine PNG exports. No network or API key is required. Theme inference uses available dates and supplied text metadata only; it does not identify objects or people in an unlabelled image.
+
+### P2 photo review
+
+The local Studio now provides a photo-level review window: search files, preview images, edit captions independently, confirm date/tag/city/event/people/priority/page preferences, exclude a photo without deleting it, and replan only after confirmation. Undo restores an immutable project snapshot. Local color, luminance, saturation, resolution and edge-energy metadata are only quality cues, never semantic object recognition or face identity.
+
+### P3 agent-assisted visual categories (preview)
+
+Optional offline exchange: python vision.py sheets PROJECT NEW_FOLDER; a vision-capable agent can review the local contact sheets and supply hash-bound JSON labels; python vision.py suggest PROJECT LABELS.json checks and stores pending suggestions without modifying the draft; python vision.py approve PROJECT LABELS.json explicitly accepts them and recomputes the plan. The engine never sends photos to a model or external service. User captions/dates/locks remain authoritative. Without visual labels, the engine does not infer image semantics.

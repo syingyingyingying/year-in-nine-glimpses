@@ -1,0 +1,206 @@
+'''Local desktop front end for Year in Nine. No network requests.'''
+import os
+import queue
+import sys
+import threading
+from pathlib import Path
+import shutil
+import tkinter as tk
+from tkinter import filedialog, ttk, messagebox
+from PIL import Image, ImageTk
+import nine
+import editorial
+import album
+from review_ui import PhotoReview
+
+def prepare_project(project,source,notes=None):
+    project,source=Path(project),Path(source)
+    if project.exists():
+        raise ValueError('项目目录必须尚不存在，避免覆盖原有成果。')
+    if not source.exists():
+        raise ValueError('照片来源不存在。')
+    nine.ingest(project,source,Path(notes) if notes else None)
+    nine.plan(project)
+    return nine.read(project/'board_plan.json')
+
+def edit_page(project,index,title,subtitle,lead=None):
+    project=Path(project)
+    target=project/'board_plan.json'
+    pages=nine.read(target)
+    if not 0<=index<9: raise ValueError('page')
+    p=pages[index]
+    title=title.strip()
+    if not title: raise ValueError('请填写标题。')
+    if len(title)>45 or len(subtitle)>65: raise ValueError('文案较长，请缩短标题或副标题。')
+    p.update(title=title,subtitle=subtitle.strip())
+    if lead is not None and lead!=next(s['id'] for s in p['slots'] if s['lead']):
+        if lead not in {s['id'] for s in p['slots']}: raise ValueError('主图不在本页。')
+        assets={s['id']:s for s in nine.read(project/'assets.json')}
+        for s in p['slots']:
+            s['lead']=s['id']==lead
+            if p.get('edition')==3: s['weight']=3.5 if s['lead'] else 1.55 if assets[s['id']].get('people') else 1
+        if p.get('edition')==3: album.rebalance(p,assets)
+        else: editorial.compose(p,assets)
+    sha=nine.digest(target.read_bytes())
+    saved=project/('draft-'+sha[:16]+'.json')
+    if not saved.exists(): shutil.copyfile(target,saved)
+    nine.save(target,pages)
+    return pages
+
+def latest_export(project):
+    items=sorted(Path(project).glob('v[0-9][0-9][0-9][0-9]'))
+    return items[-1] if items else None
+
+class Studio:
+    def __init__(self,root):
+        self.root=root;self.project=None;self.pages=[];self.i=0;self.busy=False;self.events=queue.Queue()
+        root.title('Year in Nine · 年度九格');root.geometry('1170x790');root.minsize(1000,700)
+        root.configure(bg='#f6f2e9')
+        style=ttk.Style(root);style.theme_use('clam')
+        style.configure('TFrame',background='#f6f2e9')
+        style.configure('TLabel',background='#f6f2e9',foreground='#203b38',font=('Microsoft YaHei UI',10))
+        style.configure('Title.TLabel',font=('Microsoft YaHei UI',29,'bold'))
+        style.configure('Small.TLabel',foreground='#586d66',font=('Microsoft YaHei UI',9))
+        style.configure('TButton',font=('Microsoft YaHei UI',10),padding=(12,8))
+        style.configure('Accent.TButton',background='#23584e',foreground='white')
+        style.map('Accent.TButton',background=[('active','#39776a')])
+        header=ttk.Frame(root,padding=(24,18,24,12));header.pack(fill='x')
+        ttk.Label(header,text='Year in Nine  /  年度九格',style='Title.TLabel').pack(anchor='w')
+        ttk.Label(header,text='本地相册 → 9页可编辑草稿 → 1080 × 1920 成品；不会上传或发布照片。',style='Small.TLabel').pack(anchor='w',pady=(4,0))
+        body=ttk.Frame(root,padding=(24,0,24,12));body.pack(fill='both',expand=True)
+        body.columnconfigure(0,weight=1);body.columnconfigure(1,weight=2)
+        left=ttk.Frame(body,padding=(0,0,18,0));left.grid(row=0,column=0,sticky='nsew')
+        right=ttk.Frame(body,padding=(15,0,0,0));right.grid(row=0,column=1,sticky='nsew')
+        body.rowconfigure(0,weight=1)
+        self.source=tk.StringVar();self.notes=tk.StringVar();self.dest=tk.StringVar()
+        ttk.Label(left,text='01   导入素材',font=('Microsoft YaHei UI',15,'bold')).pack(anchor='w',pady=(2,8))
+        self.pathfield(left,'照片文件夹或ZIP',self.source,self.pick_source,self.pick_zip)
+        self.pathfield(left,'日期 / 说明 JSON 或 CSV（可选）',self.notes,self.pick_notes)
+        self.pathfield(left,'新项目目录（不能已存在）',self.dest,self.pick_dest)
+        ttk.Button(left,text='生成年度草稿',style='Accent.TButton',command=self.start_prepare).pack(fill='x',pady=9)
+        ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,16))
+        ttk.Button(left,text='照片级审核、分类和说明',command=self.open_reviewer).pack(fill='x',pady=(0,10))
+        ttk.Label(left,text='02   选页与文案',font=('Microsoft YaHei UI',15,'bold')).pack(anchor='w')
+        self.listbox=tk.Listbox(left,height=9,selectmode='browse',exportselection=False,bd=0,
+                               bg='#fffdf6',fg='#203b38',font=('Microsoft YaHei UI',11),
+                               selectbackground='#23584e',selectforeground='white')
+        self.listbox.pack(fill='both',expand=True,pady=(8,8));self.listbox.bind('<<ListboxSelect>>',self.page_selected)
+        ttk.Label(right,text='03   确认内容与主图',font=('Microsoft YaHei UI',15,'bold')).pack(anchor='w',pady=(2,8))
+        self.title=tk.StringVar();self.subtitle=tk.StringVar();self.lead=tk.StringVar();self.info=tk.StringVar(value='请先导入或打开项目。')
+        for label,var in [('本页标题',self.title),('本页副标题',self.subtitle)]:
+            ttk.Label(right,text=label).pack(anchor='w');ttk.Entry(right,textvariable=var).pack(fill='x',pady=(3,8))
+        ttk.Label(right,text='本页主图（按编号与文件名选择）').pack(anchor='w')
+        self.leads=ttk.Combobox(right,textvariable=self.lead,state='readonly');self.leads.pack(fill='x',pady=(3,8))
+        self.preview=ttk.Label(right,text='保存本页后显示草稿预览',anchor='center',background='#e3ece4')
+        self.preview.pack(fill='both',expand=True,pady=(5,8))
+        ttk.Label(right,textvariable=self.info,style='Small.TLabel',wraplength=550).pack(anchor='w')
+        buttons=ttk.Frame(right);buttons.pack(fill='x',pady=6)
+        ttk.Button(buttons,text='保存并预览本页',command=self.start_preview).pack(side='left')
+        ttk.Button(buttons,text='确认并导出全部九图',style='Accent.TButton',command=self.start_export).pack(side='right')
+        ttk.Button(right,text='打开最新成品目录',command=self.open_output).pack(anchor='e')
+        self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
+        ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
+        self.root.after(100,self.poll)
+    def pathfield(self,parent,label,var,*commands):
+        ttk.Label(parent,text=label).pack(anchor='w')
+        row=ttk.Frame(parent);row.pack(fill='x',pady=(4,8))
+        ttk.Entry(row,textvariable=var).pack(side='left',fill='x',expand=True)
+        ttk.Button(row,text='选择',command=commands[0]).pack(side='left',padx=(5,0))
+        if len(commands)>1: ttk.Button(row,text='ZIP',command=commands[1]).pack(side='left',padx=(5,0))
+    def pick_source(self):
+        s=filedialog.askdirectory();self.source.set(s or self.source.get())
+    def pick_zip(self):
+        s=filedialog.askopenfilename(filetypes=[('ZIP','*.zip')]);self.source.set(s or self.source.get())
+    def pick_notes(self):
+        s=filedialog.askopenfilename(filetypes=[('说明文件','*.json *.csv')]);self.notes.set(s or self.notes.get())
+    def pick_dest(self):
+        s=filedialog.asksaveasfilename(title='选择新项目的目录名称',initialfile='我的年度九格')
+        self.dest.set(s or self.dest.get())
+    def start(self,label,func,done):
+        if self.busy: return messagebox.showinfo('正在处理','请等待当前操作完成。')
+        self.busy=True;self.status.set(label)
+        def worker():
+            try:self.events.put((True,func(),done))
+            except Exception as e:self.events.put((False,str(e),done))
+        threading.Thread(target=worker,daemon=True).start()
+    def poll(self):
+        try:
+            ok,value,done=self.events.get_nowait();self.busy=False
+            if ok:
+                try:done(value);self.status.set('已完成')
+                except Exception as e:messagebox.showerror('无法完成',str(e));self.status.set('请核对输入')
+            else:
+                self.status.set('请核对输入');messagebox.showerror('无法完成',value)
+        except queue.Empty:pass
+        self.root.after(100,self.poll)
+    def start_prepare(self):
+        if not self.source.get().strip() or not self.dest.get().strip():
+            return messagebox.showerror('缺少位置','请选择照片和新项目目录。')
+        p,s,n=self.dest.get(),self.source.get(),self.notes.get()
+        self.start('正在导入、去重和生成草稿……',lambda:prepare_project(p,s,n),lambda pages:self.load(p,pages))
+    def open_project(self):
+        p=filedialog.askdirectory()
+        if not p:return
+        try:self.load(p,nine.read(Path(p)/'board_plan.json'))
+        except Exception as e: messagebox.showerror('无法打开',str(e))
+    def load(self,p,pages):
+        self.project=Path(p);self.pages=pages;self.assets={a['id']:a for a in nine.read(self.project/'assets.json')}
+        self.refresh(0)
+    def refresh(self,index):
+        self.listbox.delete(0,'end')
+        for i,p in enumerate(self.pages,1):self.listbox.insert('end',f"{i:02}  {p['title'][:13]}  · {len(p['slots'])}张")
+        self.listbox.selection_set(index);self.listbox.activate(index);self.show(index)
+    def page_selected(self,_):
+        q=self.listbox.curselection()
+        if q and not self.busy:self.show(q[0])
+    def show(self,index):
+        self.i=index;p=self.pages[index]
+        self.title.set(p['title']);self.subtitle.set(p['subtitle'])
+        items=[f"{s['id']}  {self.assets[s['id']]['file']}" for s in p['slots']]
+        self.leads['values']=items
+        self.lead.set(next(s for s in items if s.startswith(next(x['id'] for x in p['slots'] if x['lead'])+'  ')))
+        self.preview.configure(image='',text='保存本页后显示草稿预览')
+        self.info.set(f"本页 {len(items)} 张照片；请确认标题、人物、时间与隐私。")
+    def start_preview(self):
+        if not self.project:return
+        p,i,t,s,lead=self.project,self.i,self.title.get(),self.subtitle.get(),self.lead.get().split('  ',1)[0]
+        def worker():
+            pages=edit_page(p,i,t,s,lead);a={x['id']:x for x in nine.read(p/'assets.json')}
+            image,report=nine.poster(p,pages[i],i+1,a);image.thumbnail((320,540));return pages,image,report
+        def done(result):
+            self.pages,im,report=result;self.refresh(i)
+            self.pic=ImageTk.PhotoImage(im);self.preview.configure(image=self.pic,text='')
+            self.info.set(f"本页 {len(report['photos'])} 张；主图最大：{'是' if report['lead_is_largest'] else '否'}。")
+        self.start('正在保存文案并渲染单页预览……',worker,done)
+    def start_export(self):
+        if not self.project:return
+        if not messagebox.askyesno('确认全套成品','请确认九页文案、照片、日期与隐私均已检查。导出仅写入本地项目，不会发布。'):return
+        p,i,t,s,lead=self.project,self.i,self.title.get(),self.subtitle.get(),self.lead.get().split('  ',1)[0]
+        def worker():
+            pages=edit_page(p,i,t,s,lead);nine.render(p);return pages,latest_export(p)
+        def done(result):
+            self.pages,out=result;self.refresh(i)
+            with Image.open(out/'preview.png') as im:
+                im.thumbnail((320,540));self.pic=ImageTk.PhotoImage(im.copy())
+            self.preview.configure(image=self.pic,text='');self.info.set(str(out))
+            messagebox.showinfo('九图已导出',str(out/'png'))
+        self.start('正在生成并验证9张成品……',worker,done)
+    def open_reviewer(self):
+        if not self.project:return messagebox.showinfo('尚无项目','请先导入或打开项目。')
+        if self.busy:return
+        current=self.pages[self.i]
+        lead=next(s['id'] for s in current['slots'] if s['lead'])
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=lead):
+            return messagebox.showinfo('有未保存修改','请先保存并预览本页，再打开照片审核。')
+        dlg=PhotoReview(self.root,self.project,lambda:self.load(self.project,nine.read(self.project/'board_plan.json')))
+        dlg.win.grab_set()
+    def open_output(self):
+        if not self.project:return
+        p=latest_export(self.project)
+        if not p:return messagebox.showinfo('尚无成品','先确认并导出九图。')
+        if sys.platform=='win32':os.startfile(p/'png')
+        else:messagebox.showinfo('成品路径',str(p/'png'))
+
+if __name__=='__main__':
+    root=tk.Tk();Studio(root);root.mainloop()
