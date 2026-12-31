@@ -11,6 +11,7 @@ from PIL import Image, ImageTk
 import nine
 import editorial
 import album
+import layout_choices
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -98,6 +99,7 @@ class Studio:
         ttk.Label(right,textvariable=self.info,style='Small.TLabel',wraplength=550).pack(anchor='w')
         buttons=ttk.Frame(right);buttons.pack(fill='x',pady=6)
         ttk.Button(buttons,text='保存并预览本页',command=self.start_preview).pack(side='left')
+        ttk.Button(buttons,text='对比本页版式',command=self.start_comparison).pack(side='left',padx=5)
         ttk.Button(buttons,text='确认并导出全部九图',style='Accent.TButton',command=self.start_export).pack(side='right')
         ttk.Button(right,text='打开最新成品目录',command=self.open_output).pack(anchor='e')
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
@@ -141,6 +143,7 @@ class Studio:
         p,s,n=self.dest.get(),self.source.get(),self.notes.get()
         self.start('正在导入、去重和生成草稿……',lambda:prepare_project(p,s,n),lambda pages:self.load(p,pages))
     def open_project(self):
+        if self.busy:return
         p=filedialog.askdirectory()
         if not p:return
         try:self.load(p,nine.read(Path(p)/'board_plan.json'))
@@ -174,6 +177,49 @@ class Studio:
             self.pic=ImageTk.PhotoImage(im);self.preview.configure(image=self.pic,text='')
             self.info.set(f"本页 {len(report['photos'])} 张；主图最大：{'是' if report['lead_is_largest'] else '否'}。")
         self.start('正在保存文案并渲染单页预览……',worker,done)
+    def start_comparison(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案与主图，再对比版式。')
+        p,i=self.project,self.i
+        self.start('正在生成真实版式预览……',
+                   lambda:layout_choices.compare(p,i),
+                   lambda result:self.show_comparison(p,i,result))
+    def show_comparison(self,p,i,result):
+        manifest,images=result
+        if self.project!=p or self.i!=i or layout_choices.snapshot(p)[0]!=manifest['basis']:
+            return messagebox.showinfo('草稿已变化','请重新对比当前页。')
+        win=tk.Toplevel(self.root);win.title('对比本页版式 · 选择后才保存')
+        win.transient(self.root);win.grab_set()
+        body=ttk.Frame(win,padding=14);body.pack(fill='both',expand=True)
+        ttk.Label(body,text='照片、文案与主图完全相同，选择更喜欢的构图。').pack(anchor='w',pady=(0,8))
+        row=ttk.Frame(body);row.pack()
+        win.images=[]
+        def choose(mode):
+            win.destroy()
+            def done(pages):
+                self.pages=pages;self.refresh(i)
+                im=images[mode].copy();im.thumbnail((320,540))
+                self.pic=ImageTk.PhotoImage(im);self.preview.configure(image=self.pic,text='')
+                self.info.set('已应用本页版式；其它八页及历史成品不变。')
+            self.start('正在验证并保存所选版式……',
+                       lambda:layout_choices.apply(p,manifest,mode),done)
+        width=min(190,max(130,(self.root.winfo_screenwidth()-120)//len(images)-16))
+        for mode,im in images.items():
+            card=ttk.Frame(row,padding=5);card.pack(side='left',anchor='n')
+            preview=im.copy();preview.thumbnail((width,round(width*16/9)))
+            pic=ImageTk.PhotoImage(preview);win.images.append(pic)
+            ttk.Label(card,image=pic).pack()
+            option=manifest['choices'][mode]
+            ttk.Label(card,text=option['label'],font=('Microsoft YaHei UI',11,'bold')).pack(pady=(5,0))
+            ttk.Label(card,text=f"照片占比 {option['coverage']:.0%}").pack()
+            ttk.Label(card,text=f"主图最大：{'是' if option['lead_is_largest'] else '否'}").pack()
+            ttk.Button(card,text='保留当前' if mode=='current' else '采用此版',command=lambda m=mode:choose(m)).pack(pady=5)
+        if manifest['unavailable']:
+            ttk.Label(body,text='不适用或重复的构图已隐藏。可保留当前版式。',style='Small.TLabel').pack(anchor='w',pady=(8,0))
+        ttk.Button(body,text='取消，不修改任何内容',command=win.destroy).pack(anchor='e',pady=(8,0))
     def start_export(self):
         if not self.project:return
         if not messagebox.askyesno('确认全套成品','请确认九页文案、照片、日期与隐私均已检查。导出仅写入本地项目，不会发布。'):return

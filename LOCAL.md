@@ -98,3 +98,18 @@ This version changes the review workflow, not the SigLIP classification threshol
 新密集计划写入 `layout_revision: 2` 和 `layout_recipe`（full-width 或 paired-panels）。自动选择横向与并排分区；不是强制四宫格，色卡页在合适时会使用四分区。保持 slots 的逻辑顺序、主图与完整原始比例。用户手工布局可关闭 auto_sections，使用 album.arrange 重排区内照片。旧计划无须迁移，若主动重新 plan 则先保留旧稿；已导出历史版本不覆盖。
 
 可选本地字体路径环境变量 NINE_SERIF、NINE_HAND、NINE_DISPLAY（不提供则尝试系统字体，最后回退 NINE_FONT/NINE_BOLD）。字体由用户自行提供，不下载、不打包。所有标题仍经过字形与边界检查。
+
+## P8 本页版式选择
+
+Studio：先保存本页文案与主图，再点“对比本页版式”，可直接看到不同布局的真实效果和照片占比、主图大小。取消不修改项目。选择才保存本页的布局；旧稿保存在 draft-*.json，可以参照旧版回退方法恢复。候选不一定全部可用：重复构图与不安全的候选自动隐藏；手工注释或分区不被自动改写。均衡相册允许非主图面积更大。
+
+CLI（项目示例）：
+
+```bash
+python layout_choices.py compare private/book 1 private/book/layout-preview-01
+# 查看目录内的 PNG 和 choices.json，选择实际出现的模式
+python layout_choices.py apply private/book private/book/layout-preview-01/choices.json hero --approved
+python nine.py export private/book --approved 1
+```
+
+比较输出目录必须不存在。当前模式为 current、auto、rows、paired、hero、gallery；通过实际输出清单选择，不假定所有模式都可用。apply 验证草稿、素材清单及所选渲染结果没有变化。如果换过文案、素材或字体，重新对比。选择后只更改目标页；已经生成的九图不被覆盖。若项目没有任何旧成品，先导出完整九图。对比文件和预览含私人照片信息，保持本地。

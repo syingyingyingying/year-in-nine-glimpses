@@ -33,7 +33,7 @@ def configure(page, assets):
         s['weight']=3.0 if s['lead'] else (1.55 if a['people'] else 1)
     count=len(page['slots'])
     # A section accommodates up to six prints. No per-page cap.
-    n=max(4 if style==4 else 3,ceil(count/6))
+    n=min(count,max(2,ceil(count/4))) if page.get('layout_preference')=='gallery' else min(count,max(4 if style==4 else 3,ceil(count/6)))
     for i in range(n):
         start=round(count*i/n)
         stop=round(count*(i+1)/n)
@@ -42,7 +42,7 @@ def configure(page, assets):
     rebalance(page,assets)
 
 
-def _predicted(page,assets):
+def _predicted_sizes(page,assets):
     pad=[6,5,3,8,4,6,4,3,4][page['style']]
     values=[]
     for s in page['slots']:
@@ -53,6 +53,11 @@ def _predicted(page,assets):
         fit=min((w-2*pad-2)/(ratio*ca+sa),
                 (h-(34 if s.get('caption') else 0)-2*pad-2)/(ca+ratio*sa))
         values.append((min(ratio,1)*fit,ratio*fit*fit,s.get('lead',False)))
+    return values
+
+
+def _predicted(page,assets):
+    values=_predicted_sizes(page,assets)
     biggest=max(z[1] for z in values)
     hero=max(z[1] for z in values if z[2])
     return min(z[0] for z in values),sum(z[1] for z in values),hero/biggest
@@ -97,8 +102,13 @@ def rebalance(page,assets):
     options=[]
     revision=page.get('layout_revision',1)
     rows=_section_rows(len(page['sections']),page['style']) if revision>=2 else [(1,)*len(page['sections'])]
+    preference=page.get('layout_preference','auto')
+    if preference not in ('auto','rows','paired','hero','gallery'):
+        raise ValueError('unknown composition preference')
+    if preference=='paired' and not any(2 in recipe for recipe in rows):
+        raise ValueError('paired panels unavailable for this page')
     for recipe in rows:
-        for boost in (1.,1.22,1.47,1.72):
+        for boost in ((1.,1.22,1.47,1.72,2.0,2.3) if preference=='hero' else (1.,) if preference=='gallery' else (1.,1.22,1.47,1.72)):
             candidate=copy.deepcopy(page)
             _place_sections(candidate,recipe,boost,len(set(recipe))>1 or recipe[0]>1)
             arrange(candidate,assets)
@@ -112,15 +122,33 @@ def rebalance(page,assets):
         variety=.20 if revision>=2 and 2 in recipe and area>=reference[1]*.96 else 0
         return (acceptable, hero>=.999 if acceptable else False,
                 area/reference[1]+.45*min(1.,hero)+.18*small/max(1,reference[0])+variety)
-    winner,_,recipe=max(options,key=grade)
+    # Explicit choices may trade a little coverage for a different layout,
+    # but cannot silently shrink photos below the renderer's safe minimum.
+    eligible=[item for item in options if grade(item)[0]]
+    if preference=='rows':
+        eligible=[item for item in eligible if 2 not in item[2]]
+    elif preference=='paired':
+        eligible=[item for item in eligible if 2 in item[2]]
+    if preference!='auto' and not eligible:
+        raise ValueError('requested composition cannot fit these photos safely')
+    def chosen_grade(item):
+        if preference=='hero':
+            hero=max(z[1] for z in _predicted_sizes(item[0],assets) if z[2])
+            return (item[1][2]>=.999,hero,grade(item)[2])
+        if preference=='gallery':
+            return (item[1][1],item[1][0])
+        return grade(item)
+    winner,_,recipe=max(eligible or options,key=chosen_grade)
     page.update(sections=winner['sections'],slots=winner['slots'])
     if revision>=2:
         page['layout_recipe']='paired-panels' if 2 in recipe else 'full-width'
 
 
-def mosaic(slots, assets, rect, gap, hero_focus=False, revision=1):
+def mosaic(slots, assets, rect, gap, hero_focus=False, revision=1, gallery=False):
     """Compare guillotine splits. Keep a few alternatives per aspect ratio."""
     weights=[max(7.0,float(s['weight'])) if s.get('lead') else float(s['weight']) for s in slots]
+    if gallery:
+        weights=[1.35 if assets[s['id']].get('people') else 1. for s in slots]
     ratios=[assets[s['id']]['width']/assets[s['id']]['height'] for s in slots]
     @lru_cache(None)
     def trees(a,b):
@@ -203,7 +231,8 @@ def arrange(page,assets):
             a,b=round(j*n/parts),round((j+1)*n/parts)
             rx,ry,rw,rh=rect
             mosaic(selected[a:b],assets,(rx,ry+rh*j//parts,rw,rh//parts),3,
-                   bool(page.get('auto_sections')),page.get('layout_revision',1))
+                   bool(page.get('auto_sections')) and page.get('layout_preference')!='gallery',
+                   page.get('layout_revision',1),page.get('layout_preference')=='gallery')
         for s in selected:
             angle=[3.4,2,1.1,2.5,1.6,3,1.4,1,1.5][page['style']]
             s['angle']=round(rng.choice((-1,1))*rng.uniform(.28,1)*angle,2)

@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P7 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P8 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ## 为什么做这个项目？
 
@@ -142,3 +142,9 @@ See [LOCAL.md](LOCAL.md) for the workflow.
 新生成的密集海报不再只比较横排：封面、旅行、人物、色卡、反差等主题可以尝试左右并排和错落组合。选择同时考虑实际照片像素面积、最小可读尺寸和主图优先级；不裁掉照片内容，不改已经确认的文案或分类。部分标题可根据本机字体使用宋体、楷体或展示字体，未安装则回退。已保存的旧版式保持原样。
 
 同一批公开测试素材重跑（87 张与 200 张）：九图均无遗漏、无重复，主图为最大照片分别 9/9 和 9/9；平均照片面积占比分别 57.3%→59.0%、59.9%→61.2%。个别小照片略缩小（最短边分别 122→115 px、91→85 px）；自动指标不代替审美检查。17 项自动化测试通过。识图模型未改，桌面交互仍待实机验证。
+
+## P8 · Choose a composition / 本页版式对比
+
+在 Studio 选择“对比本页版式”，可以同时预览当前版式、横向画册、错落双栏、主图放大、均衡相册等实际渲染结果。每个候选都用同一批照片、相同文案、相同主图，显示照片占比与主图是否最大；不适用或完全重复的候选自动隐藏。均衡相册可以牺牲主图大小让其它照片更显眼。只有选定后才保存本页，历史成品和其它八页不变，旧草稿留有快照。可通过 CLI 使用，参见 LOCAL.md。
+
+19 项自动化测试全部通过；87 张公开素材真实对比四种版式并选择主图放大，单页重新导出后其它八张 PNG 的 SHA256 完全相同，仍为 87/87 张、零重复。桌面按钮已接入真实逻辑，但本机交互显示尚待实机验收。
