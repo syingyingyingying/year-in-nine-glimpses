@@ -9,6 +9,10 @@ import nine
 import review
 import photo_insights
 import vision
+import local_vision
+import os
+from uuid import uuid4
+from model_review import ModelReview
 from tkinter import filedialog
 
 class PhotoReview:
@@ -45,6 +49,7 @@ class PhotoReview:
         ttk.Button(middle,text='分析全部照片（色彩和曝光线索）',command=self.analyze).pack(fill='x',pady=5)
         ttk.Button(middle,text='生成视觉标注联系表（仅本地）',command=self.sheets).pack(fill='x',pady=5)
         ttk.Button(middle,text='导入并确认视觉分类 JSON',command=self.import_visual).pack(fill='x',pady=5)
+        ttk.Button(middle,text='Local AI / 离线识图',command=self.auto_vision).pack(fill='x',pady=5)
         self.vars={k:tk.StringVar() for k in ('caption','date','city','event','tags','priority','page')}
         self.people=tk.BooleanVar();self.exclude=tk.BooleanVar()
         for label,k in [('图片说明（原话）','caption'),('日期 YYYY-MM-DD','date'),('城市 / 地点','city'),('事件','event'),('标签（逗号分隔）','tags'),('重要程度 0–1000','priority')]:
@@ -150,6 +155,18 @@ class PhotoReview:
         except Exception as e:return messagebox.showerror('格式不匹配',str(e),parent=self.win)
         if not messagebox.askyesno('确认视觉标签',f'检测到 {len(items)} 张照片的标签。请确认这些是经过审阅的画面分类；将重新分配九页，并保留旧草稿。是否继续？',parent=self.win):return
         self.start('正在应用确认过的视觉标签……',lambda:vision.approve(self.project,path),self.visual_done)
+    def auto_vision(self):
+        if self.busy:return
+        model=os.environ.get('YING_VISION_MODEL','')
+        if not model or not Path(model).is_dir():
+            model=filedialog.askdirectory(parent=self.win,title='Select local SigLIP model folder (see LOCAL.md)')
+        if not model:return
+        path=self.project/('visual-auto-'+uuid4().hex[:12]+'.json')
+        self.start('Running local image classification; no upload...',lambda:local_vision.run(self.project,model,path),self.show_model_review)
+    def show_model_review(self,payload):
+        self.status.set('Model suggestions saved. Review before applying.')
+        dialog=ModelReview(self.win,self.project,payload,lambda p:self.start('Applying approved visual categories...',lambda:vision.approve(self.project,p),self.visual_done))
+        dialog.win.grab_set()
     def visual_done(self,result):
         self.undo_name=result['backup'];self.reload(self.selected);self.on_change()
         self.status.set(f"已应用 {result['annotated']} 张视觉标签；旧草稿可撤回。")

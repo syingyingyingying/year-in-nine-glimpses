@@ -1,4 +1,4 @@
-# Year in Nine - Local quick start (P4 preview)
+# YING | Year in Nine Glimpses - Local quick start (P5 preview)
 
 Python 3.11+、Pillow 11–13。本机验证版本 3.12 / 13.0。Windows 默认微软雅黑，其他平台用环境变量 NINE_FONT、NINE_BOLD 指向有授权的中文字体。相同字体、解释器和 Pillow 版本下复现。所有路径相对于仓库根目录。
 
@@ -55,3 +55,29 @@ python nine.py export private/book --approved
 ```
 
 The brief contains personal text and evidence IDs; keep it private. Drafts use `format: yin-story-draft-1`, current `basis`, and `pages` with `page`, `title`, `subtitle`, `evidence_ids` (IDs on that page). A user or authorized agent can edit the draft JSON. Use `plain`, `playful`, or `warm` for local rules, not automatic AI copy. Only explicitly approve reviewed wording. If project data or plan changes, regenerate the draft. With `--page` omitted, approve every page included in that draft; use repeated `--page` to select several. Restore with `python story.py restore private/book STORY_SNAPSHOT_NAME` immediately after a story edit; later work is protected. No web requests or automatic sharing.
+
+## P5 Optional real offline model / YING
+
+Use a separate Python virtual environment, or your own isolated project environment. Do not install global packages merely to use the core poster engine.
+
+```bash
+python -m venv .venv
+# Activate .venv using your operating system's usual command.
+python -m pip install Pillow onnxruntime tokenizers
+python setup_vision.py private/vision-model --download
+python setup_vision.py private/vision-model
+python studio.py
+```
+
+Model setup explicitly downloads about 213 MB of public files from the pinned source; no private images are sent. Tested with Windows CPU, Python 3.12, onnxruntime 1.32.0, tokenizers 0.23.3. If offline or absent, the existing P3/P4 manual-assisted workflow is unaffected.
+
+In Studio open photo review and choose Local AI / offline image classification; choose the downloaded model directory. Review the suggested categories and approve selected labels. Unknown suggestions are skipped. The original draft and assets are backed up before reallocation; previously exported images are not replaced.
+
+CLI:
+```bash
+python local_vision.py private/book private/vision-model private/book/auto_labels.json --threads 2 --batch 12
+# Review and correct the JSON labels on your own computer before approval.
+python vision.py approve private/book private/book/auto_labels.json
+```
+
+The first command generates suggestions only and never changes the existing plan. An uncalibrated sigmoid score and logit margin are not a probability of correctness. Use the default conservative margin, or inspect scores and manually correct uncertainty. The model detects broad visual subjects, not biography, identity, time, real locations, mood, or private information. Use `--refresh` only if you explicitly want suggestions for already reviewed photos. Existing approval is still required.

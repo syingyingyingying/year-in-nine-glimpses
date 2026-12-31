@@ -26,3 +26,11 @@ node_modules/
 dist/
 .DS_Store
 Thumbs.db
+
+# Optional vision weights and isolated dependencies
+*.onnx
+*.onnx_data
+*.safetensors
+*.pth
+vision-model/
+models/

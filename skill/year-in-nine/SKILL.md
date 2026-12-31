@@ -57,3 +57,6 @@ Generate `story.py brief` and `story.py draft` locally. The brief contains suppo
 - Keep user-confirmed wording exactly when requested. Use year-wide counts only from brief totals; distinguish a count of photos from actual experiences. Avoid copying unrelated people's captions or protected lyrics.
 - Cite supporting IDs on the same page. Missing evidence should remain unknown or use neutral phrasing. Use short titles, avoid mechanical sentence patterns, and preview at phone size.
 - Import the draft into the story review window and check actual page renders. It does not replace the approved plan until the user confirms specific pages. No automatic publication.
+
+## YING (Year in Nine Glimpses) / P5
+Optional local CPU inference is available via local_vision.py after explicit setup_vision.py download. Keep the skill ID year-in-nine for compatibility. Generate classification suggestions locally, review or correct every uncertain label, and only approve after consent. Never send private inputs to outside APIs without specific permission. Do not interpret model score as certainty. For unlabelled/uncertain images, use neutral themes. See LOCAL.md.

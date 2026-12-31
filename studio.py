@@ -1,4 +1,4 @@
-'''Local desktop front end for Year in Nine. No network requests.'''
+'''Local desktop front end for YING | Year in Nine Glimpses. No network requests.'''
 import os
 import queue
 import sys
@@ -55,7 +55,7 @@ def latest_export(project):
 class Studio:
     def __init__(self,root):
         self.root=root;self.project=None;self.pages=[];self.i=0;self.busy=False;self.events=queue.Queue()
-        root.title('Year in Nine · 年度九格');root.geometry('1170x790');root.minsize(1000,700)
+        root.title('YING | Year in Nine Glimpses · 年度九格');root.geometry('1170x790');root.minsize(1000,700)
         root.configure(bg='#f6f2e9')
         style=ttk.Style(root);style.theme_use('clam')
         style.configure('TFrame',background='#f6f2e9')
@@ -66,7 +66,7 @@ class Studio:
         style.configure('Accent.TButton',background='#23584e',foreground='white')
         style.map('Accent.TButton',background=[('active','#39776a')])
         header=ttk.Frame(root,padding=(24,18,24,12));header.pack(fill='x')
-        ttk.Label(header,text='Year in Nine  /  年度九格',style='Title.TLabel').pack(anchor='w')
+        ttk.Label(header,text='YING | Year in Nine Glimpses  /  年度九格',style='Title.TLabel').pack(anchor='w')
         ttk.Label(header,text='本地相册 → 9页可编辑草稿 → 1080 × 1920 成品；不会上传或发布照片。',style='Small.TLabel').pack(anchor='w',pady=(4,0))
         body=ttk.Frame(root,padding=(24,0,24,12));body.pack(fill='both',expand=True)
         body.columnconfigure(0,weight=1);body.columnconfigure(1,weight=2)

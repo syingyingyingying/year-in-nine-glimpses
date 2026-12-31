@@ -1,13 +1,13 @@
-# Year in Nine · 年度九格
+# YING | Year in Nine Glimpses · 年度九格
 
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P4 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional user-approved visual labels; no built-in recognition model.
+> **P5 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with human review; no API key.
 
 ## 为什么做这个项目？
 
-照片不仅仅是日期、地点和像素。同一年的生活可以有时间线、四季、颜色、人际关系、反差、兴趣、美食和成长这些不同的阅读方式。Year in Nine 的目标是让每张海报有自己的叙事和设计，而不是九个一模一样的拼图模板。
+照片不仅仅是日期、地点和像素。同一年的生活可以有时间线、四季、颜色、人际关系、反差、兴趣、美食和成长这些不同的阅读方式。YING | Year in Nine Glimpses 的目标是让每张海报有自己的叙事和设计，而不是九个一模一样的拼图模板。
 
 ```mermaid
 flowchart LR
@@ -83,7 +83,7 @@ For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Stu
 
 ## English summary
 
-Year in Nine is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
+YING | Year in Nine Glimpses is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
 
 Contributions that improve the story planner, design systems, deterministic rendering, accessibility, localization, licensing, testing, and privacy are welcome.
 
@@ -118,3 +118,11 @@ The story layer summarizes **selected photos**, not the user's entire life:
 - Approve one or several page drafts after actual-render checks, and undo the last change safely. Photos, photo captions, allocation and existing exports remain untouched.
 
 See LOCAL.md for CLI instructions. Missing dates, emotions, relationships and life events are never inferred from pixels.
+
+## P5 · Local image classification (optional preview)
+
+YING now supports a real optional, CPU-only SigLIP ONNX model. It creates image-category suggestions in a local JSON file; a person can edit/decline categories and explicitly approve them before replanning. No photo or caption is sent to an API. Uncertain images remain unlabelled/unknown instead of being guessed. Existing manually approved labels are not overwritten unless a user explicitly requests a new suggestion pass.
+
+**Measured diagnostic benchmark** (200 public example photos compared with earlier visual-review labels; not an independent generalization benchmark): initial prompt version matched 118/200 top labels; revised prompts matched 148/200. On 50 calibration photos we selected a conservative logit margin of 2.0. On the other 150 photos, 88 received a suggestion, 79 of those matched a reference label (89.8%); 62 were deferred. This is a selective match rate, not 89.8% overall accuracy. No identity, emotion, exact place, dates, or life events are inferred. Model suggestions require review.
+
+See [LOCAL.md](LOCAL.md) for the separate download and optional dependencies. Model weights are not included in this repository. Base model: [Google SigLIP](https://huggingface.co/google/siglip-base-patch16-224) (Apache-2.0); [pinned ONNX conversion](https://huggingface.co/Xenova/siglip-base-patch16-224/tree/4649052661e53c7000355844105f8a1792088239). Output is experimental, and classification can be wrong, especially for ambiguous activities and overlapping subjects.
