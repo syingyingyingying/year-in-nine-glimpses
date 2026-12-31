@@ -13,6 +13,7 @@ import editorial
 import album
 import smart
 import photo_insights
+import visual_styles
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
@@ -282,7 +283,7 @@ def poster(root,p,index,assets):
             check(x>=u+b+12 or u>=x+w+12 or y>=v+c+12 or v>=y+h+12,'overlap')
         pad=[6,10,3,16,5,12,2,6,9][style]
         if modern:
-            pad=editorial.PADS[style]
+            pad=visual_styles.pad_for(editorial.PADS[style],p,s)
         caption=s['caption'] if modern or j else ''
         available=(w-pad*2,h-pad*2-(52 if caption else 0))
         check(min(available)>90,'small frame')

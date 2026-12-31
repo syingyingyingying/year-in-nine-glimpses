@@ -133,3 +133,23 @@ python photo_edit.py undo private/book
 ```
 
 其他操作示例：{"action":"add","photo":"0061","page":2}；{"action":"replace","photo":"0001","other":"0061"}；{"action":"move","photo":"0001","page":3}；{"action":"remove","photo":"0001"}；{"action":"caption","photo":"0001","caption":"新说明"}。编号和目标页必须符合实际草稿。对比导出目录必须是新目录。显式增量导出可写 --approved 1 6；如果其他页也有变动则拒绝复用，请改用 --changed。素材池出现新的未分配照片后，尚未影响海报；旧 QA 是历史版本，待下一次实际导出刷新。不要公开项目私有素材、草稿和精修记录。
+
+## P10 相框与字体
+
+Studio 选择“相框 / 字体”。可以给当前单张照片或本页所有照片换相框，单张可恢复“沿用本页相框”；整页选择会清除逐图的相框覆盖。相框在安全边距内绘制，原图按比例完整保留；厚边框会略减少真实照片占比，可先预览确认。标题字体独立于相框，支持默认、黑体、宋体、手写/楷体配置、展示字体配置或本地 TTF/OTF/TTC 文件。自定义字体不安装到系统，不会上传；文件路径及 SHA-256 留在私人计划，文件移动或修改需重新选择。其它标题和说明内容不会变化，缺少字形时提示。
+
+可自行选择开源字体（本仓不分发字体文件）：
+- [站酷快乐体](https://github.com/googlefonts/zcool-kuaile)，SIL OFL 1.1，适合轻松活泼的标题。
+- [马善政毛笔体](https://github.com/googlefonts/mashanzheng)，SIL OFL 1.1，标题字形使用前请核对。
+- [霞鹜文楷](https://github.com/lxgw/LxgwWenKai)，SIL OFL 1.1，较自然的中文楷书风格。
+
+可选字体各自许可独立；尊重授权，不把商业字体打包进项目。CLI 用法：
+
+```bash
+# op.json 示例：{"page":1,"frame":"stamp","font":"serif"}
+python style_editor.py preview private/book op.json private/book/style-preview-01
+python style_editor.py apply private/book private/book/style-preview-01/style.json --approved
+python nine.py export private/book --approved --changed
+```
+
+frame: native/white/stamp/film/color/tape/fine；font: default/sans/serif/hand/display/custom。自定义字体例：{"page":1,"font":"custom","font_file":"C:/Fonts/my-font.ttf"}。逐图相框例：{"page":1,"photo":"0003","frame":"film"}；inherit 恢复本页风格。预览输出必须新目录，含私有内容，不发布。

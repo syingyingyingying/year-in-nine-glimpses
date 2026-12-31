@@ -14,6 +14,7 @@ import album
 import layout_choices
 import photo_edit
 from quick_edit_ui import QuickEdit
+from style_ui import StyleDialog
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -106,6 +107,7 @@ class Studio:
         refine=ttk.Frame(right);refine.pack(fill='x')
         ttk.Button(refine,text='换图 / 加图 / 移出 / 换页',command=self.open_quick).pack(side='left')
         ttk.Button(refine,text='撤回最近精修',command=self.undo_quick).pack(side='left',padx=5)
+        ttk.Button(refine,text='相框 / 字体',command=self.open_style).pack(side='left',padx=5)
         ttk.Button(refine,text='打开最新成品目录',command=self.open_output).pack(side='right')
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
         ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
@@ -225,6 +227,13 @@ class Studio:
         if manifest['unavailable']:
             ttk.Label(body,text='不适用或重复的构图已隐藏。可保留当前版式。',style='Small.TLabel').pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='取消，不修改任何内容',command=win.destroy).pack(anchor='e',pady=(8,0))
+    def open_style(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案与主图，再修改相框字体。')
+        StyleDialog(self)
     def open_quick(self):
         if not self.project or self.busy:return
         current=self.pages[self.i]

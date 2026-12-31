@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P9 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P10 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ## 为什么做这个项目？
 
@@ -154,3 +154,9 @@ See [LOCAL.md](LOCAL.md) for the workflow.
 Studio 新增照片精修入口：追加本地照片到素材池；换图、添加、移出、跨页移动、交换、修改照片说明。无需重新导入全部相册，修改前真实预览，确认后只调整受影响的页面。移出只是退回素材池，不删除原图；重复、禁用与锁页冲突会阻止保存。可撤回最近一次精修。全套导出会自动重用未改变且哈希已验证的旧图，修改多页也不会强制重渲染整个相册。
 
 22 项自动化测试通过；87 张 CC0 实例交换第 1 和第 6 页的一张照片，七张其它 PNG 的哈希完全一致，仍为 87/87 张且零重复。追加新照片不改变已有排版；可从素材池选择加入。桌面交互界面已接入，但仍待有显示器的实机复验。
+
+## P10 · Frame and type editor / 相框与字体精修
+
+单张照片或整页可切换原版、白色相纸、邮票齿孔、复古胶片、彩色撞色、手账胶带、极简细线。相框绘制在照片外边缘，完整保留图像；可预览实际占比。每页标题可选择系统字体搭配或直接选择本地 TTF/OTF/TTC 文件，真实显示实际字体名。缺失字形拒绝导出而不生成乱码。所有设置先预览再应用，只修改本页，不重写其它页面。
+
+实际公开素材四种相框/字体组合已渲染；包含系统思源宋体、思源黑体及可选站酷快乐体、马善政毛笔体。可选字体由用户本地提供，不随 MIT 代码分发。24 项自动化测试通过；87 张素材修改第 1 页后其余八张 PNG 哈希一致。桌面视觉交互仍待实机复验。

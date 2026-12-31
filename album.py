@@ -6,6 +6,7 @@ import copy
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from editorial import star
+import visual_styles
 
 # Paper, ink, accent, alternate. Titles use local fonts with the engine fallback.
 PALETTE = [
@@ -43,9 +44,9 @@ def configure(page, assets):
 
 
 def _predicted_sizes(page,assets):
-    pad=[6,5,3,8,4,6,4,3,4][page['style']]
     values=[]
     for s in page['slots']:
+        pad=visual_styles.pad_for([6,5,3,8,4,6,4,3,4][page['style']],page,s)
         a=assets[s['id']]
         ratio=a['width']/a['height']
         _,_,w,h=s['box']
@@ -326,6 +327,7 @@ def background(canvas,p,line):
     face=(['@display','@hand','msyhbd.ttc','@serif','@display',
            '@hand','msyhbd.ttc','@serif','msyhbd.ttc'][st]
           if p.get('layout_revision',1)>=2 else FACES[st])
+    face=visual_styles.title_face(p,face)
     year=p.get('year','')
     left=34
     if year:
@@ -436,7 +438,8 @@ def render(canvas,p,assets,load_photo,line):
         angle=s['angle']
         if not (x>=8 and x+w<=1072 and y>=TOP and y+h<=END and abs(angle)<=8):
             raise ValueError('unsafe print')
-        pad=[6,5,3,8,4,6,4,3,4][st]
+        pad=visual_styles.pad_for([6,5,3,8,4,6,4,3,4][st],p,s)
+        selected_frame=visual_styles.frame_choice(p,s)
         caption=s['caption']
         space=34 if caption else 0
         rad=abs(radians(angle))
@@ -465,6 +468,8 @@ def render(canvas,p,assets,load_photo,line):
             deco.rectangle((mid-36,0,mid+36,pad-1),tape)
             for u in range(mid-30,mid+36,10):
                 deco.line((u,0,u-4,pad-1),'white',2)
+        if selected_frame!='native':
+            print_layer=visual_styles.frame(pic,pad,selected_frame,p.get('accent','#d4a366'),j)
         tilted=print_layer.rotate(angle,Image.Resampling.BICUBIC,expand=True)
         left=x+(w-tilted.width)//2
         top=y+(h-space-tilted.height)//2

@@ -3,6 +3,7 @@ from itertools import combinations
 from math import sin, cos, pi
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import os
+import visual_styles
 
 # left inset, right inset, heading position (number of preceding bands), title face
 DESIGNS = [
@@ -32,7 +33,7 @@ def compose(page, assets):
     slots = page['slots']
     ratios = [assets[s['id']]['width']/assets[s['id']]['height'] for s in slots]
     hero = next(i for i,s in enumerate(slots) if s['lead'])
-    pad = PADS[style]
+    pad = max(visual_styles.pad_for(PADS[style],page,s) for s in slots)
     height = 1806-HEAD
     # A tall image can sit next to a stack of landscape prints.
     def band(ids):
@@ -107,6 +108,9 @@ def compose(page, assets):
 
 def typeface(size,name,bold=False):
     env = 'NINE_BOLD' if bold else 'NINE_FONT'
+    if name.startswith('@file:'):
+        try:return ImageFont.truetype(name[6:],size)
+        except OSError:raise ValueError('无法读取指定字体文件')
     # Optional local display families for newly generated editorial pages.
     # Fonts are not bundled, downloaded, or required for the offline workflow.
     profiles={
@@ -186,6 +190,7 @@ def heading(canvas,p,line,index):
     d=ImageDraw.Draw(canvas)
     st=p['style']
     left,right,_,face=DESIGNS[st]
+    face=visual_styles.title_face(p,face)
     y=p['heading_y']
     ink,accent=p['ink'],p['accent']
     w=1080-left-right
@@ -265,6 +270,12 @@ def heading(canvas,p,line,index):
 def print_photo(canvas,page,slot,pic,frame,j):
     st=page['style']
     x,y,r,b=frame
+    selected=visual_styles.frame_choice(page,slot)
+    if selected!='native':
+        pad=visual_styles.pad_for(PADS[st],page,slot)
+        layer=visual_styles.frame(pic,pad,selected,page['accent'],j)
+        canvas.paste(layer,(x,y),layer)
+        return
     if st in (0,1,3,5,7):
         shadow=Image.new('L',(r-x+40,b-y+40))
         ImageDraw.Draw(shadow).rectangle((20,20,r-x+20,b-y+20),78)

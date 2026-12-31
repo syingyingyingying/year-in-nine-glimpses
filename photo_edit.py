@@ -92,6 +92,7 @@ def _make(pages,assets,op):
         i,j=locate(a)
         old=pages[i]['slots'][j]
         pages[i]['slots'][j]=_slot(unused(b),old['lead'])
+        if 'frame_style' in old:pages[i]['slots'][j]['frame_style']=old['frame_style']
     elif action=='add':
         i=page_number()
         pages[i]['slots'].append(_slot(unused(a)))
@@ -102,6 +103,7 @@ def _make(pages,assets,op):
         if i==k:raise ValueError('照片已在目标页')
         old=_remove(pages[i],j)
         pages[k]['slots'].append(_slot(assets[a],False,old['caption']))
+        if 'frame_style' in old:pages[k]['slots'][-1]['frame_style']=old['frame_style']
     elif action=='swap':
         i,j=locate(a);k,l=locate(b)
         if a==b:raise ValueError('请选择不同照片')
@@ -110,6 +112,8 @@ def _make(pages,assets,op):
         first,second=pages[i]['slots'][j],pages[k]['slots'][l]
         pages[i]['slots'][j]=_slot(assets[b],first['lead'],second['caption'])
         pages[k]['slots'][l]=_slot(assets[a],second['lead'],first['caption'])
+        if 'frame_style' in second:pages[i]['slots'][j]['frame_style']=second['frame_style']
+        if 'frame_style' in first:pages[k]['slots'][l]['frame_style']=first['frame_style']
     elif action=='caption':
         i,j=locate(a);caption=op.get('caption','')
         if not isinstance(caption,str) or len(caption)>72:raise ValueError('图片说明最多72字符')
