@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P8 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P9 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ## 为什么做这个项目？
 
@@ -148,3 +148,9 @@ See [LOCAL.md](LOCAL.md) for the workflow.
 在 Studio 选择“对比本页版式”，可以同时预览当前版式、横向画册、错落双栏、主图放大、均衡相册等实际渲染结果。每个候选都用同一批照片、相同文案、相同主图，显示照片占比与主图是否最大；不适用或完全重复的候选自动隐藏。均衡相册可以牺牲主图大小让其它照片更显眼。只有选定后才保存本页，历史成品和其它八页不变，旧草稿留有快照。可通过 CLI 使用，参见 LOCAL.md。
 
 19 项自动化测试全部通过；87 张公开素材真实对比四种版式并选择主图放大，单页重新导出后其它八张 PNG 的 SHA256 完全相同，仍为 87/87 张、零重复。桌面按钮已接入真实逻辑，但本机交互显示尚待实机验收。
+
+## P9 · Quick photo refinement / 局部照片精修
+
+Studio 新增照片精修入口：追加本地照片到素材池；换图、添加、移出、跨页移动、交换、修改照片说明。无需重新导入全部相册，修改前真实预览，确认后只调整受影响的页面。移出只是退回素材池，不删除原图；重复、禁用与锁页冲突会阻止保存。可撤回最近一次精修。全套导出会自动重用未改变且哈希已验证的旧图，修改多页也不会强制重渲染整个相册。
+
+22 项自动化测试通过；87 张 CC0 实例交换第 1 和第 6 页的一张照片，七张其它 PNG 的哈希完全一致，仍为 87/87 张且零重复。追加新照片不改变已有排版；可从素材池选择加入。桌面交互界面已接入，但仍待有显示器的实机复验。

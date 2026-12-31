@@ -113,3 +113,23 @@ python nine.py export private/book --approved 1
 ```
 
 比较输出目录必须不存在。当前模式为 current、auto、rows、paired、hero、gallery；通过实际输出清单选择，不假定所有模式都可用。apply 验证草稿、素材清单及所选渲染结果没有变化。如果换过文案、素材或字体，重新对比。选择后只更改目标页；已经生成的九图不被覆盖。若项目没有任何旧成品，先导出完整九图。对比文件和预览含私人照片信息，保持本地。
+
+## P9 照片局部精修
+
+Studio：“换图 / 加图 / 移出 / 换页”→选择操作与照片→预览→确认应用。“导入新照片到素材池”每次可追加 1–50 张本地文件，不修改现有九页。原始或归一化内容相同的照片跳过，近似重复仍按组约束。素材池不代表已采用的照片。
+
+支持的操作：replace（用未使用照片替换）、add（素材池加入目标页）、remove（移出但保留原图）、move（移至另一页）、swap（交换两张已用照片）、caption（修改这一页的照片说明）。源照片的日期/分类/说明不会被原地修改；页标题与副标题也不会自动编写，请确认语义匹配。时间线保持日期顺序。含手工注释或分区的页面不会自动重排；若原选版式无法容纳，先换成智能推荐版式。撤回最近精修，仅在没有其它草稿或素材修改时可用，历史导出始终保留。
+
+CLI 例子：
+
+```bash
+python photo_edit.py import private/book new-photo.jpg another.png
+# 将下面的 JSON 存为 operation.json，编号来自项目 assets.json：
+# {"action":"swap","photo":"0001","other":"0020"}
+python photo_edit.py preview private/book operation.json private/book/edit-preview
+python photo_edit.py apply private/book private/book/edit-preview/edit.json --approved
+python nine.py export private/book --approved --changed
+python photo_edit.py undo private/book
+```
+
+其他操作示例：{"action":"add","photo":"0061","page":2}；{"action":"replace","photo":"0001","other":"0061"}；{"action":"move","photo":"0001","page":3}；{"action":"remove","photo":"0001"}；{"action":"caption","photo":"0001","caption":"新说明"}。编号和目标页必须符合实际草稿。对比导出目录必须是新目录。显式增量导出可写 --approved 1 6；如果其他页也有变动则拒绝复用，请改用 --changed。素材池出现新的未分配照片后，尚未影响海报；旧 QA 是历史版本，待下一次实际导出刷新。不要公开项目私有素材、草稿和精修记录。

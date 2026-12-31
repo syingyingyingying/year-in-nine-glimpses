@@ -12,6 +12,8 @@ import nine
 import editorial
 import album
 import layout_choices
+import photo_edit
+from quick_edit_ui import QuickEdit
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -101,7 +103,10 @@ class Studio:
         ttk.Button(buttons,text='保存并预览本页',command=self.start_preview).pack(side='left')
         ttk.Button(buttons,text='对比本页版式',command=self.start_comparison).pack(side='left',padx=5)
         ttk.Button(buttons,text='确认并导出全部九图',style='Accent.TButton',command=self.start_export).pack(side='right')
-        ttk.Button(right,text='打开最新成品目录',command=self.open_output).pack(anchor='e')
+        refine=ttk.Frame(right);refine.pack(fill='x')
+        ttk.Button(refine,text='换图 / 加图 / 移出 / 换页',command=self.open_quick).pack(side='left')
+        ttk.Button(refine,text='撤回最近精修',command=self.undo_quick).pack(side='left',padx=5)
+        ttk.Button(refine,text='打开最新成品目录',command=self.open_output).pack(side='right')
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
         ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
         self.root.after(100,self.poll)
@@ -220,12 +225,34 @@ class Studio:
         if manifest['unavailable']:
             ttk.Label(body,text='不适用或重复的构图已隐藏。可保留当前版式。',style='Small.TLabel').pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='取消，不修改任何内容',command=win.destroy).pack(anchor='e',pady=(8,0))
+    def open_quick(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案与主图，再精修照片。')
+        QuickEdit(self)
+    def quick_applied(self,pages,index,images,affected):
+        self.pages=pages;self.refresh(index)
+        if index+1 in images:
+            im=images[index+1].copy();im.thumbnail((320,540))
+            self.pic=ImageTk.PhotoImage(im);self.preview.configure(image=self.pic,text='')
+        self.info.set('已更新第 '+ '、'.join(map(str,affected))+' 页；其它页及旧成品不变。')
+    def undo_quick(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','请先保存或放弃当前未保存文案。')
+        p,i=self.project,self.i
+        self.start('正在恢复最近精修前的草稿……',lambda:photo_edit.undo(p),
+                   lambda pages:(setattr(self,'pages',pages),self.refresh(i)))
     def start_export(self):
         if not self.project:return
         if not messagebox.askyesno('确认全套成品','请确认九页文案、照片、日期与隐私均已检查。导出仅写入本地项目，不会发布。'):return
         p,i,t,s,lead=self.project,self.i,self.title.get(),self.subtitle.get(),self.lead.get().split('  ',1)[0]
         def worker():
-            pages=edit_page(p,i,t,s,lead);nine.render(p);return pages,latest_export(p)
+            pages=edit_page(p,i,t,s,lead);out=nine.render(p,auto=True);return pages,out
         def done(result):
             self.pages,out=result;self.refresh(i)
             with Image.open(out/'preview.png') as im:

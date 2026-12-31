@@ -340,7 +340,7 @@ def photo_report(records,texts,style):
     return dict(photos=records,text=texts,coverage=sum(areas)/2073600,
                        lead_is_largest=lead_area==max(areas),style=style)
 
-def render(root,only=None):
+def render(root,only=None,auto=False):
     assets={a['id']:a for a in read(root/'assets.json')}
     pages=read(root/'board_plan.json')
     check(len(pages)==9,'nine pages required')
@@ -359,10 +359,28 @@ def render(root,only=None):
     runs=sorted(root.glob('v[0-9][0-9][0-9][0-9]'))
     out=root/f'v{len(runs)+1:04}'
     prev=runs[-1] if runs else None
-    old=read(prev/'qa.json')['pages'] if only and prev else {}
+    chosen={only} if isinstance(only,int) else set(only or ())
+    check(not (auto and chosen),'choose automatic or explicit pages')
+    if auto and prev:
+        try:
+            previous=read(prev/'qa.json')['pages']
+            for i,p in enumerate(pages,1):
+                name=f'{i:02}.png'
+                signature=digest(json.dumps([p,[assets[s['id']] for s in p['slots']]]).encode())
+                dest=prev/'png'/name
+                if (previous[name]['signature']!=signature or not dest.is_file()
+                    or digest(dest.read_bytes())!=previous[name]['sha256']):
+                    chosen.add(i)
+            if not chosen and (prev/'preview.png').is_file():
+                print(prev)
+                return prev
+        except (OSError,ValueError,KeyError,TypeError):
+            chosen=set()  # Incomplete previous QA: freshly render the full set.
+    check(not chosen or chosen<=set(range(1,10)),'page')
+    check(not chosen or prev,'first export must include all nine pages')
+    old=read(prev/'qa.json')['pages'] if chosen else {}
     preview=Image.new('RGB',(1080,1920))
     report={}
-    check(not only or only in range(1,10),'page')
     from uuid import uuid4
     tmp=root/('.pending-'+uuid4().hex)
     (tmp/'png').mkdir(parents=True)
@@ -370,7 +388,7 @@ def render(root,only=None):
         name=f'{i:02}.png'
         dest=tmp/'png'/name
         signature=digest(json.dumps([p,[assets[s['id']] for s in p['slots']]]).encode())
-        if only and i!=only:
+        if chosen and i not in chosen:
             check(old[name]['signature']==signature,'other pages changed')
             shutil.copyfile(prev/'png'/name,dest)
             check(digest(dest.read_bytes())==old[name]['sha256'],'changed previous output')
@@ -392,6 +410,7 @@ def render(root,only=None):
         shutil.copyfile(root/file,tmp/file)
     tmp.rename(out)
     print(out)
+    return out
 
 if __name__=='__main__':
     command,project,*args=sys.argv[1:]
@@ -401,7 +420,10 @@ if __name__=='__main__':
     elif command=='plan':
         plan(root)
     elif command=='export' and args and args[0]=='--approved':
-        render(root,int(args[1]) if len(args)>1 else None)
+        if args[1:]==['--changed']:
+            render(root,auto=True)
+        else:
+            render(root,[int(i) for i in args[1:]] or None)
     else:
-        sys.exit('import PROJECT SOURCE [NOTES] | plan PROJECT | export PROJECT --approved [PAGE]')
+        sys.exit('import PROJECT SOURCE [NOTES] | plan PROJECT | export PROJECT --approved [PAGE ... | --changed]')
 
