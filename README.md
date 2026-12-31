@@ -1,4 +1,4 @@
-# YING | Year in Nine Glimpses · 年度九格
+# YING | Year In Nine Glimpses · 年度九格
 
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
@@ -7,7 +7,7 @@ Turn a year of photos into nine story-driven, shareable recap posters.
 
 ## 为什么做这个项目？
 
-照片不仅仅是日期、地点和像素。同一年的生活可以有时间线、四季、颜色、人际关系、反差、兴趣、美食和成长这些不同的阅读方式。YING | Year in Nine Glimpses 的目标是让每张海报有自己的叙事和设计，而不是九个一模一样的拼图模板。
+照片不仅仅是日期、地点和像素。同一年的生活可以有时间线、四季、颜色、人际关系、反差、兴趣、美食和成长这些不同的阅读方式。YING | Year In Nine Glimpses 的目标是让每张海报有自己的叙事和设计，而不是九个一模一样的拼图模板。
 
 ```mermaid
 flowchart LR
@@ -51,8 +51,8 @@ flowchart LR
 ## Quick start / Try it locally
 
 ```bash
-git clone https://github.com/syingyingyingying/year-in-nine.git
-cd year-in-nine
+git clone https://github.com/syingyingyingying/year-in-nine-glimpses.git
+cd year-in-nine-glimpses
 python -m pip install Pillow
 python studio.py
 ```
@@ -83,7 +83,7 @@ For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Stu
 
 ## English summary
 
-YING | Year in Nine Glimpses is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
+YING | Year In Nine Glimpses is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
 
 Contributions that improve the story planner, design systems, deterministic rendering, accessibility, localization, licensing, testing, and privacy are welcome.
 
