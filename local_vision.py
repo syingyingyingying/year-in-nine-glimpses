@@ -136,6 +136,7 @@ def decide(scores,margin=MIN_MARGIN):
 
 def predict(project,backend,*,margin=MIN_MARGIN,batch=4,refresh=False,progress=None):
     root=Path(project)
+    basis=nine.digest((root/'assets.json').read_bytes())
     initial=nine.read(root/'assets.json')
     selected=[a for a in initial if not a.get('exclude') and (refresh or not a.get('visual_annotation'))]
     if not selected:raise ValueError('No eligible unlabelled photos; keep existing labels or explicitly request refresh.')
@@ -155,8 +156,8 @@ def predict(project,backend,*,margin=MIN_MARGIN,batch=4,refresh=False,progress=N
                                 scores={k:float(f'{v:.8g}') for k,v in scores.items()}))
         if progress:progress(len(results),len(selected))
     # Detect source changes during inference before releasing suggestions.
-    if initial!=nine.read(root/'assets.json'):raise ValueError('Photos changed during inference; rerun on current project.')
-    payload=dict(format=vision.FORMAT,model=MODEL,revision=REVISION,score_kind='uncalibrated sigmoid image-text similarity',
+    if basis!=nine.digest((root/'assets.json').read_bytes()) or initial!=nine.read(root/'assets.json'):raise ValueError('Photos changed during inference; rerun on current project.')
+    payload=dict(format=vision.FORMAT,asset_basis=basis,model=MODEL,revision=REVISION,score_kind='uncalibrated sigmoid image-text similarity',
                  margin=margin,status='pending human review; not applied',items=results)
     vision.validate(root,payload)
     return payload

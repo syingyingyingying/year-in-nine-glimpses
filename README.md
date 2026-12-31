@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P5 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with human review; no API key.
+> **P6 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ## 为什么做这个项目？
 
@@ -126,3 +126,13 @@ YING now supports a real optional, CPU-only SigLIP ONNX model. It creates image-
 **Measured diagnostic benchmark** (200 public example photos compared with earlier visual-review labels; not an independent generalization benchmark): initial prompt version matched 118/200 top labels; revised prompts matched 148/200. On 50 calibration photos we selected a conservative logit margin of 2.0. On the other 150 photos, 88 received a suggestion, 79 of those matched a reference label (89.8%); 62 were deferred. This is a selective match rate, not 89.8% overall accuracy. No identity, emotion, exact place, dates, or life events are inferred. Model suggestions require review.
 
 See [LOCAL.md](LOCAL.md) for the separate download and optional dependencies. Model weights are not included in this repository. Base model: [Google SigLIP](https://huggingface.co/google/siglip-base-patch16-224) (Apache-2.0); [pinned ONNX conversion](https://huggingface.co/Xenova/siglip-base-patch16-224/tree/4649052661e53c7000355844105f8a1792088239). Output is experimental, and classification can be wrong, especially for ambiguous activities and overlapping subjects.
+
+## P6 · Batch photo review / 批量看图审核
+
+- Eight large thumbnails per page; filter by suggested category or review state, search by file name, and open a larger photo preview.
+- Nothing is pre-approved. Select the photos you have looked at, then accept their individual suggestions, assign 1–3 corrected categories together, or skip their labels without removing photos from the album.
+- Save a private JSON checkpoint and resume from the photo-review window without rerunning the model. Suggested categories and human decisions are stored separately.
+- Reject stale checkpoints if the photo inventory changes; verify photo hashes before applying the confirmed subset. Existing exports are never replaced, and the previous draft is recoverable.
+- Chinese controls, no API calls. Category accuracy is unchanged; this release improves human review, not the underlying classifier.
+
+See [LOCAL.md](LOCAL.md) for the workflow.

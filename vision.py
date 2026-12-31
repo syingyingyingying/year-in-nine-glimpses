@@ -57,13 +57,19 @@ def save_suggestions(project,annotation_path):
 
 def approve(project,annotation_path):
     project=Path(project)
-    items=validate(project,nine.read(Path(annotation_path)))
+    payload=nine.read(Path(annotation_path))
+    if 'review_decisions' in payload:
+        raise ValueError('This is a pending review checkpoint; open it in the model-review window and apply confirmed labels.')
+    if 'asset_basis' in payload and payload['asset_basis']!=nine.digest((project/'assets.json').read_bytes()):
+        raise ValueError('Photo inventory changed; rerun local suggestions before approval.')
+    items=validate(project,payload)
     af,pf=project/'assets.json',project/'board_plan.json'
     originals=nine.read(af);oldpages=nine.read(pf)
     assets=nine.read(af);lookup={x['id']:x for x in items}
     for a in assets:
         x=lookup.get(a['id'])
         if x is not None:
+            if a.get('exclude'):raise ValueError('Cannot apply an annotation to an excluded photo.')
             a['visual_annotation']=dict(labels=x['labels'],confidence=x['confidence'],
                                        provenance='approved annotation; not identity or confirmed life event')
     pages=nine.build_plan(assets)

@@ -65,3 +65,7 @@ year-in-nine/
 - 用户体验：一键生成只是快速路径；用户可审稿再生成、指定主体/照片、撤销、按页重做。给一个真正端到端跑通的演示，用合成数据输入，输出九张可打开图片，不只提交代码或 README。
 - 质量分：技术正确与私密安全为硬门槛；内容贴合、创意、照片利用率、图层与视觉层次、字体设计、可编辑性按1–5评估，不声称机器评价替代人工审美。
 - 遇环境问题，先诊断路径、实际文件、字体和依赖，自行处理可逆问题，验证复测。汇报真实结果、已测试的用例、尚未验证项，不能用伪进度。
+
+### P6 batch review (2026-12-31)
+`review_session.py` implements explicit per-photo decisions, suggested-category/status filtering, private checkpoint/recovery, asset-list binding and selected-image hash checks. `model_review.py` shows 8 thumbnails at a time with category correction and explicit approval; `review_ui.py` opens saved checkpoints. A checkpoint cannot be passed directly to `vision.py approve`. No model prompt, threshold, or routing algorithm changes. Preserve manually accepted facts and original photos.
+QA: 15 regression tests, 200 licensed public-photo fixture (119 suggestions / 81 uncertain; 8 simulated explicit decisions and 200 images rendered with no omissions or duplicates). This does not report improved classification accuracy. Desktop interactive visual smoke test is pending where a working display is available; cloud was headless. Do not call the new UI fully desktop-tested until that check.

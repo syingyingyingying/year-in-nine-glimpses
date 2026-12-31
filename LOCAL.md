@@ -1,4 +1,4 @@
-# YING | Year in Nine Glimpses - Local quick start (P5 preview)
+# YING | Year in Nine Glimpses - Local quick start (P6 preview)
 
 Python 3.11+、Pillow 11–13。本机验证版本 3.12 / 13.0。Windows 默认微软雅黑，其他平台用环境变量 NINE_FONT、NINE_BOLD 指向有授权的中文字体。相同字体、解释器和 Pillow 版本下复现。所有路径相对于仓库根目录。
 
@@ -81,3 +81,14 @@ python vision.py approve private/book private/book/auto_labels.json
 ```
 
 The first command generates suggestions only and never changes the existing plan. An uncalibrated sigmoid score and logit margin are not a probability of correctness. Use the default conservative margin, or inspect scores and manually correct uncertainty. The model detects broad visual subjects, not biography, identity, time, real locations, mood, or private information. Use `--refresh` only if you explicitly want suggestions for already reviewed photos. Existing approval is still required.
+
+## P6 批量看图审核 / Batch review
+
+1. 打开 Studio → 照片审核 → 离线识图。等待本地建议生成。
+2. 默认显示待审核照片，每页 8 张。可筛选原始建议类别，或查看已确认、已跳过和全部照片。点击缩略图看大图。
+3. 勾选看过的照片，再按“确认勾选项的建议”。对于错误或不确定的分类，在下方选 1–3 个类别，再按“将勾选项改成以上分类”；暂不判断就跳过标签，照片依旧参与报告。支持撤回勾选项审核。
+4. 需要休息时选“保存审核进度”。下次进入“继续识图审核（已保存进度）”，选择这个 JSON 文件。不需要重新运行模型。此文件包含私人照片索引，请勿分享。
+5. “应用已确认分类”仅应用已明确确认的照片。未确认、跳过的照片不改标签。确认后会重新安排九页，原草稿可撤回，已导出图片不覆盖。
+6. 若期间修改了照片清单或旧版建议缺少清单校验信息，需重新识图；旧审核进度不能直接套到新清单。建议文件和审核进度不能互相替代：不要用 CLI approve 直接应用审核进度文件。
+
+This version changes the review workflow, not the SigLIP classification thresholds or measured accuracy. No identity, relationships, age, or dates are inferred.

@@ -50,6 +50,7 @@ class PhotoReview:
         ttk.Button(middle,text='生成视觉标注联系表（仅本地）',command=self.sheets).pack(fill='x',pady=5)
         ttk.Button(middle,text='导入并确认视觉分类 JSON',command=self.import_visual).pack(fill='x',pady=5)
         ttk.Button(middle,text='Local AI / 离线识图',command=self.auto_vision).pack(fill='x',pady=5)
+        ttk.Button(middle,text='继续识图审核（已保存进度）',command=self.resume_vision).pack(fill='x',pady=5)
         self.vars={k:tk.StringVar() for k in ('caption','date','city','event','tags','priority','page')}
         self.people=tk.BooleanVar();self.exclude=tk.BooleanVar()
         for label,k in [('图片说明（原话）','caption'),('日期 YYYY-MM-DD','date'),('城市 / 地点','city'),('事件','event'),('标签（逗号分隔）','tags'),('重要程度 0–1000','priority')]:
@@ -163,6 +164,12 @@ class PhotoReview:
         if not model:return
         path=self.project/('visual-auto-'+uuid4().hex[:12]+'.json')
         self.start('Running local image classification; no upload...',lambda:local_vision.run(self.project,model,path),self.show_model_review)
+    def resume_vision(self):
+        if self.busy:return
+        path=filedialog.askopenfilename(parent=self.win,initialdir=self.project,filetypes=[('JSON','*.json')])
+        if not path:return
+        try:self.show_model_review(nine.read(Path(path)))
+        except Exception as e:messagebox.showerror('无法继续审核',str(e),parent=self.win)
     def show_model_review(self,payload):
         self.status.set('Model suggestions saved. Review before applying.')
         dialog=ModelReview(self.win,self.project,payload,lambda p:self.start('Applying approved visual categories...',lambda:vision.approve(self.project,p),self.visual_done))
