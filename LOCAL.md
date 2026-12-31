@@ -92,3 +92,9 @@ The first command generates suggestions only and never changes the existing plan
 6. 若期间修改了照片清单或旧版建议缺少清单校验信息，需重新识图；旧审核进度不能直接套到新清单。建议文件和审核进度不能互相替代：不要用 CLI approve 直接应用审核进度文件。
 
 This version changes the review workflow, not the SigLIP classification thresholds or measured accuracy. No identity, relationships, age, or dates are inferred.
+
+## P7 自适应构图
+
+新密集计划写入 `layout_revision: 2` 和 `layout_recipe`（full-width 或 paired-panels）。自动选择横向与并排分区；不是强制四宫格，色卡页在合适时会使用四分区。保持 slots 的逻辑顺序、主图与完整原始比例。用户手工布局可关闭 auto_sections，使用 album.arrange 重排区内照片。旧计划无须迁移，若主动重新 plan 则先保留旧稿；已导出历史版本不覆盖。
+
+可选本地字体路径环境变量 NINE_SERIF、NINE_HAND、NINE_DISPLAY（不提供则尝试系统字体，最后回退 NINE_FONT/NINE_BOLD）。字体由用户自行提供，不下载、不打包。所有标题仍经过字形与边界检查。

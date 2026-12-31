@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P6 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P7 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ## 为什么做这个项目？
 
@@ -136,3 +136,9 @@ See [LOCAL.md](LOCAL.md) for the separate download and optional dependencies. Mo
 - Chinese controls, no API calls. Category accuracy is unchanged; this release improves human review, not the underlying classifier.
 
 See [LOCAL.md](LOCAL.md) for the workflow.
+
+## P7 · Adaptive poster layout / 自适应构图
+
+新生成的密集海报不再只比较横排：封面、旅行、人物、色卡、反差等主题可以尝试左右并排和错落组合。选择同时考虑实际照片像素面积、最小可读尺寸和主图优先级；不裁掉照片内容，不改已经确认的文案或分类。部分标题可根据本机字体使用宋体、楷体或展示字体，未安装则回退。已保存的旧版式保持原样。
+
+同一批公开测试素材重跑（87 张与 200 张）：九图均无遗漏、无重复，主图为最大照片分别 9/9 和 9/9；平均照片面积占比分别 57.3%→59.0%、59.9%→61.2%。个别小照片略缩小（最短边分别 122→115 px、91→85 px）；自动指标不代替审美检查。17 项自动化测试通过。识图模型未改，桌面交互仍待实机验证。

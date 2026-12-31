@@ -27,13 +27,13 @@ END = 1845
 
 def configure(page, assets):
     style = page['style']
-    page.update(edition=3,footer='',sections=[],credit='',auto_sections=True)
+    page.update(edition=3,footer='',sections=[],credit='',auto_sections=True,layout_revision=2)
     for s in page['slots']:
         a=assets[s['id']]
         s['weight']=3.0 if s['lead'] else (1.55 if a['people'] else 1)
     count=len(page['slots'])
     # A section accommodates up to six prints. No per-page cap.
-    n=max(3,ceil(count/6))
+    n=max(4 if style==4 else 3,ceil(count/6))
     for i in range(n):
         start=round(count*i/n)
         stop=round(count*(i+1)/n)
@@ -58,36 +58,67 @@ def _predicted(page,assets):
     return min(z[0] for z in values),sum(z[1] for z in values),hero/biggest
 
 
+def _section_rows(n, style):
+    # Reading order stays row-major. Avoid a universal stack of horizontal bands.
+    rows=[(1,)*n]
+    if n>=3 and style in (0,3,4,5,6,7,8):
+        if style in (4,7,8):
+            rows.append((2,)*(n//2)+(1,)*(n%2))
+        elif style in (3,5):
+            rows.append((1,2)+(1,)*(n-3))
+        else:
+            rows.append((2,1)+(1,)*(n-3))
+    return rows
+
+
+def _place_sections(candidate,rows,boost,adaptive):
+    sections=candidate['sections']
+    weights=[(b['count'] if adaptive else 1.) * (boost if any(s['lead'] for s in candidate['slots'][b['start']:b['start']+b['count']]) else 1.) for b in sections]
+    bands=[]; k=0
+    for n in rows:
+        bands.append((sections[k:k+n],weights[k:k+n]));k+=n
+    total=sum(sum(ws) for _,ws in bands)
+    y=TOP; accumulated=0
+    for bs,ws in bands:
+        accumulated+=sum(ws)
+        end=TOP+round((END-TOP)*accumulated/total)
+        x=32; offset=0
+        for b,w in zip(bs,ws):
+            offset+=w
+            right=32+round(1016*offset/sum(ws))
+            b['box']=[x,y,right-x,end-y];x=right
+        y=end
+
+
 def rebalance(page,assets):
     if not page.get('auto_sections'):
         arrange(page,assets)
         return
     options=[]
-    # Try a handful of full-width section heights. Preserve photo order,
-    # captions, aspect ratios and explicit lead; never enlarge by cropping.
-    for boost in (1.,1.22,1.47,1.72):
-        candidate=copy.deepcopy(page)
-        sec=candidate['sections']
-        weights=[boost if any(s['lead'] for s in candidate['slots'][b['start']:b['start']+b['count']]) else 1. for b in sec]
-        y=TOP
-        for j,(b,weight) in enumerate(zip(sec,weights)):
-            end=TOP+round((END-TOP)*sum(weights[:j+1])/sum(weights))
-            b['box']=[32,y,1016,end-y];y=end
-        arrange(candidate,assets)
-        metrics=_predicted(candidate,assets)
-        options.append((candidate,metrics))
+    revision=page.get('layout_revision',1)
+    rows=_section_rows(len(page['sections']),page['style']) if revision>=2 else [(1,)*len(page['sections'])]
+    for recipe in rows:
+        for boost in (1.,1.22,1.47,1.72):
+            candidate=copy.deepcopy(page)
+            _place_sections(candidate,recipe,boost,len(set(recipe))>1 or recipe[0]>1)
+            arrange(candidate,assets)
+            metrics=_predicted(candidate,assets)
+            options.append((candidate,metrics,recipe))
     reference=options[0][1]
     def grade(item):
-        a,(small,area,hero)=item
+        a,(small,area,hero),recipe=item
         acceptable=small>=max(57,reference[0]*.82) and area>=reference[1]*.90
-        # Prefer a dominant hero only when legibility and total area remain safe.
+        # Real photo area and smallest readable side remain the primary guardrails.
+        variety=.20 if revision>=2 and 2 in recipe and area>=reference[1]*.96 else 0
         return (acceptable, hero>=.999 if acceptable else False,
-                area/reference[1]+.45*min(1.,hero)+.18*small/max(1,reference[0]))
-    winner=max(options,key=grade)[0]
+                area/reference[1]+.45*min(1.,hero)+.18*small/max(1,reference[0])+variety)
+    winner,_,recipe=max(options,key=grade)
     page.update(sections=winner['sections'],slots=winner['slots'])
+    if revision>=2:
+        page['layout_recipe']='paired-panels' if 2 in recipe else 'full-width'
 
 
-def mosaic(slots, assets, rect, gap, hero_focus=False):
+def mosaic(slots, assets, rect, gap, hero_focus=False, revision=1):
     """Compare guillotine splits. Keep a few alternatives per aspect ratio."""
     weights=[max(7.0,float(s['weight'])) if s.get('lead') else float(s['weight']) for s in slots]
     ratios=[assets[s['id']]['width']/assets[s['id']]['height'] for s in slots]
@@ -140,7 +171,8 @@ def mosaic(slots, assets, rect, gap, hero_focus=False):
         if lead and hero_focus:
             biggest=max(a for _,a in areas)
             hero_penalty=1.7*max(0,1-lead/biggest)
-        return coverage-.42*cost-.85*tiny+.002*min(actual)-hero_penalty
+        visible=sum(a for _,a in areas)/(w*h)
+        return coverage-.42*cost-.85*tiny+.002*min(actual)-hero_penalty+(visible*.9 if revision>=2 else 0)
     _,_,tiles=max(trees(0,len(slots)),key=score)
     for i,u,v,tw,th in tiles:
         left,top=round(u*w),round(v*h)
@@ -171,7 +203,7 @@ def arrange(page,assets):
             a,b=round(j*n/parts),round((j+1)*n/parts)
             rx,ry,rw,rh=rect
             mosaic(selected[a:b],assets,(rx,ry+rh*j//parts,rw,rh//parts),3,
-                   bool(page.get('auto_sections')))
+                   bool(page.get('auto_sections')),page.get('layout_revision',1))
         for s in selected:
             angle=[3.4,2,1.1,2.5,1.6,3,1.4,1,1.5][page['style']]
             s['angle']=round(rng.choice((-1,1))*rng.uniform(.28,1)*angle,2)
@@ -262,6 +294,9 @@ def background(canvas,p,line):
         for x in range(28,1040,48):
             d.rounded_rectangle((x,155,x+38,166),4,c)
     title=p['title']
+    face=(['@display','@hand','msyhbd.ttc','@serif','@display',
+           '@hand','msyhbd.ttc','@serif','msyhbd.ttc'][st]
+          if p.get('layout_revision',1)>=2 else FACES[st])
     year=p.get('year','')
     left=34
     if year:
@@ -279,9 +314,9 @@ def background(canvas,p,line):
         for i,ch in enumerate(title):
             advance=min(90,905//len(title))
             line(ch,(left+advance*i,28+i%2*8,advance-3,81),78,
-                 ['#337655','#db7d2e','#334e85','#c4536d'][i%4],True,FACES[st])
+                 ['#337655','#db7d2e','#334e85','#c4536d'][i%4],True,face)
     else:
-        line(title,(left,26,931-left,85),84,ink,True,FACES[st])
+        line(title,(left,26,931-left,85),84,ink,True,face)
     if p['subtitle']:
         line(p['subtitle'],(36,120,993,44 if st!=8 else 32),38,
              c if st in (1,2,5,7,8) else ink,False,'STKAITI.TTF')
@@ -308,9 +343,21 @@ def section(canvas,p,b,line,j):
         paper='#10232b'
     elif st==7:
         paper='#fffbed'
+    if p.get('layout_revision',1)>=2 and p.get('auto_sections'):
+        # Colored panels on color-card and contrast pages; open scrapbook
+        # paper on people/travel pages, with visual motifs in the background.
+        if st in (0,3,5):
+            paper=None
+        elif st==4:
+            paper=['#dcebd1','#ffe0ae','#dedaf3','#d5e9ee'][j%4]
+        elif st==6:
+            paper=['#e4edf5','#ffedbf'][j%2]
     if paper:
         d.rounded_rectangle((x,y,right,end),15 if st in (5,8) else 3,paper,
                             outline='#daa986' if st==8 else None,width=3)
+    if st==4 and p.get('layout_revision',1)>=2:
+        d.rounded_rectangle((x+3,y+7,x+7,end-7),2,
+                            ['#3b8a66','#bd722e','#785f9b','#477da3'][j%4])
     if st==2:
         for u in range(x+11,right-22,35):
             for v in (y+3,end-10):

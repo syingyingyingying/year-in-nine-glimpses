@@ -107,6 +107,23 @@ def compose(page, assets):
 
 def typeface(size,name,bold=False):
     env = 'NINE_BOLD' if bold else 'NINE_FONT'
+    # Optional local display families for newly generated editorial pages.
+    # Fonts are not bundled, downloaded, or required for the offline workflow.
+    profiles={
+        '@serif':('NINE_SERIF', [('simsun.ttc',0),('/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc',2)]),
+        '@hand':('NINE_HAND', [('STKAITI.TTF',0),('simkai.ttf',0),('/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc',2)]),
+        '@display':('NINE_DISPLAY', [('STHUPO.TTF',0),('simhei.ttf',0)]),
+    }
+    if name in profiles:
+        custom, choices=profiles[name]
+        if os.getenv(custom):
+            choices=[(os.environ[custom],0)]
+        for path,index in choices:
+            try:
+                return ImageFont.truetype(path,size,index=index)
+            except OSError:
+                pass
+        name='msyhbd.ttc' if bold else 'msyh.ttc'
     try:
         return ImageFont.truetype(os.environ.get(env,name),size)
     except OSError:
