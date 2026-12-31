@@ -12,6 +12,7 @@ import nine
 import editorial
 import album
 from review_ui import PhotoReview
+from story_ui import StoryReview
 
 def prepare_project(project,source,notes=None):
     project,source=Path(project),Path(source)
@@ -80,6 +81,7 @@ class Studio:
         ttk.Button(left,text='生成年度草稿',style='Accent.TButton',command=self.start_prepare).pack(fill='x',pady=9)
         ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,16))
         ttk.Button(left,text='照片级审核、分类和说明',command=self.open_reviewer).pack(fill='x',pady=(0,10))
+        ttk.Button(left,text='Annual story / 文案审核',command=self.open_story).pack(fill='x',pady=(0,10))
         ttk.Label(left,text='02   选页与文案',font=('Microsoft YaHei UI',15,'bold')).pack(anchor='w')
         self.listbox=tk.Listbox(left,height=9,selectmode='browse',exportselection=False,bd=0,
                                bg='#fffdf6',fg='#203b38',font=('Microsoft YaHei UI',11),
@@ -194,6 +196,15 @@ class Studio:
             or self.lead.get().split('  ',1)[0]!=lead):
             return messagebox.showinfo('有未保存修改','请先保存并预览本页，再打开照片审核。')
         dlg=PhotoReview(self.root,self.project,lambda:self.load(self.project,nine.read(self.project/'board_plan.json')))
+        dlg.win.grab_set()
+    def open_story(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        lead=next(s['id'] for s in current['slots'] if s['lead'])
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=lead):
+            return messagebox.showinfo('Unsaved page edits','Save the current page before opening story review.')
+        dlg=StoryReview(self.root,self.project,lambda:self.load(self.project,nine.read(self.project/'board_plan.json')))
         dlg.win.grab_set()
     def open_output(self):
         if not self.project:return

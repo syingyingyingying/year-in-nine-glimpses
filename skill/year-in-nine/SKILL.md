@@ -49,3 +49,11 @@ description: 根据用户自己的照片、图片说明和时间线策划、排�
 
 ## 可选视觉标注交换（P3）
 渲染器支持本地联系表及哈希绑定的画面分类。只有用户授权了解素材时才使用视觉能力；不能识别出人物关系、具体地点、日期或事实时留未知。若具备视觉能力，可基于本地联系表逐图输出 yin-visual-1 JSON（id/hash/labels/confidence），候选类别见 manifest.json。先让用户确认，使用 vision.py approve 或 Studio 照片审核窗口应用并重排。不得静默上传私人照片到第三方模型；未获得视觉标签时仅按已确认元数据和均衡布局。
+
+## P4 story handoff for a human or authorized agent
+
+Generate `story.py brief` and `story.py draft` locally. The brief contains supporting IDs, approved labels, explicit dates and captions. Ask before sharing it with any outside service. If an authorized language-capable agent is already helping, have it review the evidence and return **only a draft JSON** with the same format/basis and page numbers. Give it a voice preference (playful, plain, warm, or examples the user actually provided):
+- Write specific, concise titles and subtitles inspired by the user's actual captions and values. Prefer lively contrasts, details, self-deprecating humor, or warm observations over generic inspirational lines. Do not fabricate friends, relationships, travel distances, emotions, firsts, achievements or dates. Do not treat the month with the most photos as the best month.
+- Keep user-confirmed wording exactly when requested. Use year-wide counts only from brief totals; distinguish a count of photos from actual experiences. Avoid copying unrelated people's captions or protected lyrics.
+- Cite supporting IDs on the same page. Missing evidence should remain unknown or use neutral phrasing. Use short titles, avoid mechanical sentence patterns, and preview at phone size.
+- Import the draft into the story review window and check actual page renders. It does not replace the approved plan until the user confirms specific pages. No automatic publication.

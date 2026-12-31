@@ -1,4 +1,4 @@
-# Year in Nine - Local quick start (P3 preview)
+# Year in Nine - Local quick start (P4 preview)
 
 Python 3.11+、Pillow 11–13。本机验证版本 3.12 / 13.0。Windows 默认微软雅黑，其他平台用环境变量 NINE_FONT、NINE_BOLD 指向有授权的中文字体。相同字体、解释器和 Pillow 版本下复现。所有路径相对于仓库根目录。
 
@@ -43,3 +43,15 @@ HEIC/HEIF：可选 pillow-heif 支持 iPhone 静态照片；未装时会在 erro
 
 ## P3 可选视觉归类（开发版）
 照片审核窗口可生成联系表和 manifest.json（图片ID、哈希、候选分类）；仅本地保存，未经用户授权不得上传外部服务。具有视觉能力的协作助手可逐图返回 yin-visual-1 JSON，每项 id、hash、labels（1–3个允许类别）、confidence（非校准分数，0–1）。先核验来源与图片哈希，用户确认后导入并重分配。低置信或 unknown 不参与主题评分。无日期时两张时间线页改为日常/活动等中性章节，等待日期补录。不会识别真实身份、关系、地点或确切人生事件。CLI 可运行 python vision.py --help。
+
+## P4 本地故事审稿 / Local story review
+
+Use the Studio story review button, or:
+```bash
+python story.py brief private/book private/book/story_brief.json
+python story.py draft private/book private/book/story_draft.json --voice playful
+python story.py approve private/book private/book/story_draft.json --page 1 --approved
+python nine.py export private/book --approved
+```
+
+The brief contains personal text and evidence IDs; keep it private. Drafts use `format: yin-story-draft-1`, current `basis`, and `pages` with `page`, `title`, `subtitle`, `evidence_ids` (IDs on that page). A user or authorized agent can edit the draft JSON. Use `plain`, `playful`, or `warm` for local rules, not automatic AI copy. Only explicitly approve reviewed wording. If project data or plan changes, regenerate the draft. With `--page` omitted, approve every page included in that draft; use repeated `--page` to select several. Restore with `python story.py restore private/book STORY_SNAPSHOT_NAME` immediately after a story edit; later work is protected. No web requests or automatic sharing.

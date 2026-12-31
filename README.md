@@ -3,7 +3,7 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P3 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional user-approved visual labels; no built-in recognition model.
+> **P4 preview (2026-12-31)** | Local desktop and CLI | Python + Pillow | No API key required. Optional user-approved visual labels; no built-in recognition model.
 
 ## 为什么做这个项目？
 
@@ -59,7 +59,7 @@ python studio.py
 
 For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Studio requires Tkinter; on systems without Tkinter, use the CLI. Optional HEIC/HEIF support requires pillow-heif. Configure a locally installed CJK font with NINE_FONT and NINE_BOLD if needed.
 
-**Verified development milestones:** nine unit tests; 60 / 120 / 200 photo regression runs; 200-photo semantic-label demo used agent-reviewed labels, not a built-in recognition model. Automated checks do not replace a visual review on a phone.
+**Verified development milestones:** unit tests; 60 / 120 / 200 photo regression runs; 200-photo semantic-label demo used agent-reviewed labels, not a built-in recognition model. Automated checks do not replace a visual review on a phone.
 
 ## Roadmap / 开发路线
 
@@ -106,3 +106,15 @@ The local Studio now provides a photo-level review window: search files, preview
 ### P3 agent-assisted visual categories (preview)
 
 Optional offline exchange: python vision.py sheets PROJECT NEW_FOLDER; a vision-capable agent can review the local contact sheets and supply hash-bound JSON labels; python vision.py suggest PROJECT LABELS.json checks and stores pending suggestions without modifying the draft; python vision.py approve PROJECT LABELS.json explicitly accepts them and recomputes the plan. The engine never sends photos to a model or external service. User captions/dates/locks remain authoritative. Without visual labels, the engine does not infer image semantics.
+
+## P4 · Story & annual report preview
+
+The story layer summarizes **selected photos**, not the user's entire life:
+- Valid dates and missing dates, months ranked by photo count (not happiness).
+- User-supplied city, event, first-experience and keyword labels with supporting photo IDs.
+- Approved visual categories and measured colors, explicitly separate from personal facts.
+- Optional page title/subtitle drafts in playful, plain or warm voice; review in the local Studio under the story button. The rule-based draft is not a language model.
+- Export a private story brief and import a user-approved draft. Validate source IDs and the exact project fingerprint. No automatic upload or external API.
+- Approve one or several page drafts after actual-render checks, and undo the last change safely. Photos, photo captions, allocation and existing exports remain untouched.
+
+See LOCAL.md for CLI instructions. Missing dates, emotions, relationships and life events are never inferred from pixels.
