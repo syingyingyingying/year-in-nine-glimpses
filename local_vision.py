@@ -86,6 +86,8 @@ class SiglipONNX:
         except ImportError as e:
             raise RuntimeError('Optional offline model dependencies are absent; see LOCAL.md for isolated setup.') from e
         self.np=np
+        # Disable optional runtime telemetry before opening any private-image inference session.
+        ort.disable_telemetry_events()
         opts=ort.SessionOptions();opts.intra_op_num_threads=max(1,min(4,int(threads)));opts.inter_op_num_threads=1
         self.session=ort.InferenceSession(str(directory/'model_quantized.onnx'),sess_options=opts,providers=['CPUExecutionProvider'])
         self.inputs={i.name:i for i in self.session.get_inputs()}
