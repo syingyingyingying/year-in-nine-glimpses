@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from editorial import star
 import visual_styles
 import photo_crop
+import typography
 
 # Paper, ink, accent, alternate. Titles use local fonts with the engine fallback.
 PALETTE = [
@@ -340,25 +341,25 @@ def background(canvas,p,line):
             if st==0:
                 d.rounded_rectangle((x+3,y+5,x+67,y+88),6,'#b69463')
                 d.rounded_rectangle((x,y,x+64,y+83),6,'#fff9e6')
-            line(ch,(x+8,y+6,52,75),82,swatch,True,'impact.ttf')
+            line(ch,(x+8,y+6,52,75),82,swatch,True,'impact.ttf',role='label')
         left=316
-    if st==4:
+    if st==4 and not typography.is_customized(p,'title'):
         for i,ch in enumerate(title):
             advance=min(90,905//len(title))
             line(ch,(left+advance*i,28+i%2*8,advance-3,81),78,
-                 ['#337655','#db7d2e','#334e85','#c4536d'][i%4],True,face)
+                 ['#337655','#db7d2e','#334e85','#c4536d'][i%4],True,face,role='title')
     else:
-        line(title,(left,26,931-left,85),84,ink,True,face)
+        line(title,(left,26,931-left,85),84,ink,True,face,role='title')
     if p['subtitle']:
         line(p['subtitle'],(36,120,993,44 if st!=8 else 32),38,
-             c if st in (1,2,5,7,8) else ink,False,'STKAITI.TTF')
+             c if st in (1,2,5,7,8) else ink,False,'STKAITI.TTF',role='subtitle')
     icon(d,['camera','cap','plane','plane','flower','heart','star','cup','game'][st],
          990,69,c,ink if st!=8 else '#292d4e')
     if p.get('footer'):
         if st in (6,7):
             d.rounded_rectangle((18,1853,1062,1910),12,ink if st==6 else c)
         line(p['footer'],(36,1862,1008,43),39,'#fff7da' if st in (6,7) else ink,
-             True,'STXINWEI.TTF' if st in (0,3,5) else 'msyhbd.ttc')
+             True,'STXINWEI.TTF' if st in (0,3,5) else 'msyhbd.ttc',role='note')
 
 
 def section(canvas,p,b,line,j):
@@ -406,7 +407,7 @@ def section(canvas,p,b,line,j):
         if b.get('badge'):
             length=min(165,31*len(b['badge'])+26)
             d.rounded_rectangle((tx,yy,tx+length,yy+41),9,'#f5c962' if dark else c)
-            line(b['badge'],(tx+9,yy+4,length-14,34),32,'#183541' if dark else '#fffbeb',True)
+            line(b['badge'],(tx+9,yy+4,length-14,34),32,'#183541' if dark else '#fffbeb',True,role='label')
             tx+=length+11
         if st==3:
             d.ellipse((tx,yy+4,tx+24,yy+28),c)
@@ -415,9 +416,9 @@ def section(canvas,p,b,line,j):
             tx+=34
         line(b['title'],(tx,yy+1,right-tx-10,41),39,ink if dark else c,True,
              ['STXINWEI.TTF','STKAITI.TTF','msyhbd.ttc','Dengb.ttf','STXINWEI.TTF',
-              'msyhbd.ttc','msyhbd.ttc','STZHONGS.TTF','msyhbd.ttc'][st])
+              'msyhbd.ttc','msyhbd.ttc','STZHONGS.TTF','msyhbd.ttc'][st],role='section')
     if b['note']:
-        line(b['note'],(x+15,end-(51 if dark else 40),w-29,36),32,ink,False,'simkai.ttf')
+        line(b['note'],(x+15,end-(51 if dark else 40),w-29,36),32,ink,False,'simkai.ttf',role='note')
 
 
 
@@ -490,7 +491,7 @@ def render(canvas,p,assets,load_photo,line, *, background_fn=background,end_y=EN
         canvas.paste(tilted,(left,top),tilted)
         if caption:
             ink='#fff6de' if st==2 else '#342523'
-            line(caption,(x+2,y+h-32,w-4,31),28,ink,False,'STKAITI.TTF')
+            line(caption,(x+2,y+h-32,w-4,31),28,ink,False,'STKAITI.TTF',role='caption')
         records.append(dict(id=a['id'],box=s['box'],pixels=[left,top,*tilted.size],
                             angle=angle,photo_size=[width,height],border=pad,
                             original_size=list(im.size),redactions=len(a['redact']),

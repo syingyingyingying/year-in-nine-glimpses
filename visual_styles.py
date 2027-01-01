@@ -24,6 +24,10 @@ def pad_for(default,page,slot=None):
 
 
 def title_face(page,default):
+    # Role-level overrides apply later in the renderer. A stale legacy
+    # custom-font file is not needed when the role explicitly replaces it.
+    override=page.get('text_styles',{}).get('title',{}).get('font','default')
+    if override!='default':return default
     name=page.get('title_font','default')
     if name not in FONTS:raise ValueError('unknown title font')
     if name=='custom':

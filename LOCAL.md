@@ -189,3 +189,27 @@ python nine.py export private/book --approved --changed
 选区绑定素材记录中的 `crop_box`，而非相纸位置。改页、重排、素材重新分配时仍使用已批准选区；同一源图的哈希及尺寸记录保持原样，实际导出 QA 标记原图全尺寸及 `crop_box`。原有隐私遮盖在裁剪前处理，防止坐标错位；全图选择器显示同样已经遮盖过的原图。未使用“恢复整图”不会丢弃已选范围。P11 的“不裁切”指不为变换比例自动裁切，P12 用户显式选择的裁剪会在所有比例沿用。保存前用项目完整快照和实际渲染哈希做复核，历史 `review-*.json` 保留可恢复的原计划及素材记录。只分享PNG成品而非含原图信息的项目文件。
 
 自动化测试覆盖像素边界、原有隐私区域、无损恢复、过期预览、重排继承与多比例；87张公开样本局部裁剪后其余八张PNG字节一致。桌面 GUI 交互尚待实机验证。
+
+## P13 | 文字设计
+
+保存当前页的文案和主图，打开“文字设计”。根据本页实际出现的文字选择角色（主标题、副标题、照片批注、英文标签/年份、分区小标题或注释），配置：
+
+- 字体：原版、黑体、宋体、手写/楷体、展示字体或本地字体文件。实际可用字体取决于电脑配置，预览会报告实际字体，不把回退字体冒充手写体。
+- 颜色：原版色，或自选 #RRGGBB。实际预览中对比度偏低时提示，需再次确认。
+- 字号：原版的80–135%，在已有安全区自动适配；部分过长文字会缩小，无法安全显示则拒绝预览。
+- 对齐：现有安全文字区内的左／中／右对齐，并非自由拖动；避免照片与文字互相遮挡。手工布局和照片不被重排。
+- 每次保存一个角色，按“预览恢复该角色原版”即可撤销该角色的覆盖，不改其它角色。P10的标题字体仍作为原版样式的基础。
+
+CLI:
+```json
+{"page":1,"role":"title","spec":{"font":"serif","color":"#7B2528","size_pct":110,"align":"center"}}
+```
+保存操作到私有 operation.json：
+```bash
+python type_editor.py preview private/book operation.json private/type-preview
+python type_editor.py apply private/book private/type-preview/type.json --approved
+python nine.py export private/book --approved --changed
+```
+角色名：title, subtitle, caption, label, section, note。spec 为 null 恢复原版；font=custom 时提供 font_file。批准后保存私有 text_styles 及字体 SHA；字体文件不打包、安装或上传。可从字体原始项目自行下载开源字体，例如 [站酷快乐体](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile) 和 [马善政毛笔体](https://github.com/google/fonts/tree/main/ofl/mashanzheng)（按相应许可使用）。
+
+P13 的实际渲染报告包含已自定义角色的实际字体、颜色、对齐和字号；对比度是采样近似，不是完整无障碍认证。87 张 CC0 素材实测三种实际字体混搭、3:4继承；原版九张 PNG 与 P12 完全一致，局部修改后其它八张字节一致。桌面 GUI 实机点击尚待验收。

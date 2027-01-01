@@ -200,7 +200,7 @@ def heading(canvas,p,line,index):
         x,t,width,height=note['box']
         if min(x,t)<20 or x+width>1060 or t+height>1848:
             raise ValueError('unsafe note')
-        line(note['text'],note['box'],46,ink,False,'simkai.ttf')
+        line(note['text'],note['box'],46,ink,False,'simkai.ttf',role='note')
     if st==0 and p.get('year'):
         if len(str(p['year']))!=4 or not str(p['year']).isdigit():
             raise ValueError('expected a four-digit year')
@@ -210,7 +210,7 @@ def heading(canvas,p,line,index):
             d.rounded_rectangle((x+4,y0+6,x+83,y0+109),8,'#c09c61')
             d.rounded_rectangle((x,y0,x+79,y0+103),8,'#fff9e7')
             line(ch,(x+13,y0+11,61,87),91,
-                 ['#cc3a28','#184992','#e07b2a','#156852'][k],True,'impact.ttf')
+                 ['#cc3a28','#184992','#e07b2a','#156852'][k],True,'impact.ttf',role='label')
     if st==0 and p.get('motif')=='orbit':
         # Printed orbit and satellite in the cover margin.
         d.ellipse((810,y+9,1035,y+125),outline=ink,width=4)
@@ -256,16 +256,16 @@ def heading(canvas,p,line,index):
                     x,t=891+i*16,y+22+j*16
                     d.rectangle((x,t,x+15,t+15),'#ff6774')
     if st==0 and p.get('year'):
-        line(p['label'],(left+359,y+3,400,35),33,accent,True,'arialbd.ttf')
-        line(p['title'],(left+351,y+48,414,95),88,ink,True,face)
+        line(p['label'],(left+359,y+3,400,35),33,accent,True,'arialbd.ttf',role='label')
+        line(p['title'],(left+351,y+48,414,95),88,ink,True,face,role='title')
     else:
-        line(p['label'],(left+2,y,710,38),34,accent,True,'arialbd.ttf')
-        line(p['title'],(left,y+47,728 if st==4 else 750,98),94,ink,True,face)
+        line(p['label'],(left+2,y,710,38),34,accent,True,'arialbd.ttf',role='label')
+        line(p['title'],(left,y+47,728 if st==4 else 750,98),94,ink,True,face,role='title')
     if p['subtitle']:
         line(p['subtitle'],(left,y+165,w,48),40,ink,False,
-             'simkai.ttf' if st in (1,5,7) else 'msyh.ttc')
+             'simkai.ttf' if st in (1,5,7) else 'msyh.ttc',role='subtitle')
     if p.get('credit'):
-        line(p['credit'],(left,1858,w,39),26,ink,False,'arial.ttf')
+        line(p['credit'],(left,1858,w,39),26,ink,False,'arial.ttf',role='note')
 
 
 def print_photo(canvas,page,slot,pic,frame,j):

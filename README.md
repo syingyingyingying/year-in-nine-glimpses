@@ -174,3 +174,9 @@ The default 9:16 master is untouched. Preview a real reflow for 3:4, 4:5 or 1:1;
 Studio 中选择“照片裁剪 / 恢复整图”，在原图上拖动矩形选区，预览实际整页效果，确认才保存。照片的源文件不动；仅记录竖正后的像素坐标。允许用户主动突出人物或移除无关背景，默认完整保留照片，不自动裁剪。移动、交换、重新分配及多比例导出均按同一素材已确认的选区处理；可随时恢复整图。其它八页保持不变，原成品不会覆盖。
 
 The photo crop is explicit, local, reversible and shared by the chosen asset across aspect ratios. The engine uses the cropped dimensions to reflow, and applies previously authorized privacy regions in original coordinates before cropping. For uncropped photos all prior full-frame behavior is retained.
+
+### P13 · Typography roles / 分角色文字设计
+
+Studio 新增“文字设计”：主标题、副标题、照片批注、英文标签/年份、分区小标题、页内/页末注释（按页面实际内容提供）均可独立选择字体、颜色、字号比例与安全区内的左／中／右对齐。支持系统字体及本地 TTF/OTF/TTC；预览显示实际字体、实际字号、低对比度与缩小警告。确认后仅修改本页，可按角色恢复原版；多比例重排继承该页文字设置，不改变原图和旧成品。已有相框/标题字体工具仍可用。
+
+Each available text role is independently editable. The engine fits text inside the existing safe box rather than covering the photos; it reports actual font family and size, warns about approximate low-background contrast, and rejects missing glyphs or overflow. The UI previews before approval and never requires a paid font.

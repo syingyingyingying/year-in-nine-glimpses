@@ -15,6 +15,7 @@ import smart
 import photo_insights
 import visual_styles
 import photo_crop
+import typography
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
@@ -212,10 +213,15 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
     ink,accent=p['ink'],p['accent']
     canvas=Image.new('RGB',(1080,height),p['bg'])
     d=ImageDraw.Draw(canvas)
-    texts=[]
+    texts=[];type_records=[]
     modern=p.get('edition')==2
-    def line(string,area,size,color=ink,bold=False,face=None):
+    def line(string,area,size,color=ink,bold=False,face=None,role=None):
         x,y,w,h=area
+        requested=size;align='left';override=False
+        custom=role is not None and typography.is_customized(p,role)
+        if custom:
+            face,color,size,align,override=typography.resolve(p,role,face,color,size,bold)
+            requested=size
         for pt in range(size,23,-2):
             f=editorial.typeface(pt,face,bold) if face else font(pt,bold)
             bounds=d.textbbox((0,0),string,font=f)
@@ -226,12 +232,18 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
         missing=bytes(f.getmask(chr(0x378)))
         for ch in set(string):
             check(ch.isprintable() and (ch==' ' or bytes(f.getmask(ch))!=missing),'missing glyph '+ch)
-        at=(x-bounds[0],y-bounds[1])
+        advance=w-(bounds[2]-bounds[0])
+        offset=advance//2 if align=='center' else advance if align=='right' else 0
+        at=(x+offset-bounds[0],y-bounds[1])
         actual=d.textbbox(at,string,font=f)
         check(inside(actual,area),'text overflow')
         check(not any(editorial.intersects(actual,t[1]) for t in texts),'overlapping text')
+        contrast=typography.contrast_warning(canvas,actual,color) if override else None
         d.text(at,string,font=f,fill=color)
         texts.append([string,actual,pt])
+        if custom:
+            type_records.append(dict(role=role,text=string,actual_font=' / '.join(f.getname()),
+             size=pt,requested_size=requested,color=color,align=align,contrast=contrast))
     def load_photo(a):
         path=root/'images'/(a['id']+'.png')
         check(digest(path.read_bytes())==a['hash'],'changed image')
@@ -239,7 +251,9 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
             return photo_crop.extract(protect(src.convert('RGB'),a['redact']),a)
     if p.get('edition')==3:
         records=album.render(canvas,p,assets,load_photo,line,background_fn=background_fn or album.background,end_y=end_y)
-        return canvas,photo_report(records,texts,style,canvas.size)
+        report=photo_report(records,texts,style,canvas.size)
+        if type_records:report['typography']=type_records
+        return canvas,report
     if modern:
         editorial.paper(canvas,p)
         editorial.heading(canvas,p,line,index)
@@ -266,9 +280,9 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
             for i in range(9):
                 d.rectangle((56+i*108,1858,148+i*108,1881),accent if i<index else ink)
         right=style in (2,4,6)
-        line(p['label'],(80 if right else 758,80,245,52),40,accent,True)
-        line(p['title'],(374 if right else 86,55,628,112),[104,84,96,86,94,90,106,86,94][style],ink,style not in (1,4,7))
-        line(p['subtitle'],(86,182,910,57),38)
+        line(p['label'],(80 if right else 758,80,245,52),40,accent,True,role='label')
+        line(p['title'],(374 if right else 86,55,628,112),[104,84,96,86,94,90,106,86,94][style],ink,style not in (1,4,7),role='title')
+        line(p['subtitle'],(86,182,910,57),38,role='subtitle')
     records=[]
     for j,s in enumerate(p['slots']):
         a=assets[s['id']]
@@ -298,7 +312,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
             else:
                 left=x+pad
                 cue_x=x+w-cue_width-8
-            line(s['cue'],(cue_x,y+h//2-82,cue_width,144),120,accent,True,'impact.ttf')
+            line(s['cue'],(cue_x,y+h//2-82,cue_width,144),120,accent,True,'impact.ttf',role='label')
         top=y+pad+(available[1]-pic.height)//2
         frame=(left-pad,top-pad,left+pic.width+pad-1,top+pic.height+pad-1)
         if modern:
@@ -312,7 +326,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
                 if style==4:
                     d.rectangle((left,y+h-41,left+24,y+h-12),s['swatch'])
                     start+=36
-                line(caption,(start,y+h-42,x+w-start,41),33,ink,style in (6,8))
+                line(caption,(start,y+h-42,x+w-start,41),33,ink,style in (6,8),role='caption')
         else:
             d.rectangle(tuple(k+6 for k in frame),'#111629' if style in (2,8) else '#bfae99')
             d.rectangle(frame,accent if style in (0,8) and not j else 'white')
@@ -325,11 +339,13 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
                 d.rectangle((x,y+h-42,x+10,y+h-9),pic.resize((1,1)).getpixel((0,0)))
             canvas.paste(pic,(left,top))
             if caption:
-                line(caption,(x+16,y+h-41,w-24,40),30,ink,style in (6,8))
+                line(caption,(x+16,y+h-41,w-24,40),30,ink,style in (6,8),role='caption')
         records.append(dict(id=a['id'],box=s['box'],pixels=[left,top,*pic.size],
                             original_size=list(im.size),redactions=len(a['redact']),
                             lead=s.get('lead',j==0),hash=a['hash'],**photo_crop.report(a)))
-    return canvas,photo_report(records,texts,style)
+    report=photo_report(records,texts,style)
+    if type_records:report['typography']=type_records
+    return canvas,report
 
 def photo_report(records,texts,style,canvas_size=(1080,1920)):
     for record in records:

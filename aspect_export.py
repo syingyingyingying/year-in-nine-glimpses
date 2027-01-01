@@ -69,17 +69,17 @@ def background(canvas,p,line):
         for i,ch in enumerate(year):
             x=34+56*i;y=28+(i%2)*7
             d.rounded_rectangle((x,y,x+53,y+69),5,'#fff9e7')
-            line(ch,(x+6,y+5,42,59),65,['#cc493c','#275997','#c9812b','#2c7455'][i],True,'impact.ttf')
+            line(ch,(x+6,y+5,42,59),65,['#cc493c','#275997','#c9812b','#2c7455'][i],True,'impact.ttf',role='label')
         left=270
-    line(p['title'],(left,30,925-left,76),76,ink,True,face)
-    if p.get('subtitle'):line(p['subtitle'],(36,111,1004,40),37,ink,False,'STKAITI.TTF')
+    line(p['title'],(left,30,925-left,76),76,ink,True,face,role='title')
+    if p.get('subtitle'):line(p['subtitle'],(36,111,1004,40),37,ink,False,'STKAITI.TTF',role='subtitle')
     album.icon(d,['camera','cap','plane','plane','flower','heart','star','cup','game'][st],990,70,accent,ink)
     # The sparse editorial edition has a printed English label; retain it.
     if p.get('_original_edition')!=3 and p.get('label'):
-        line(p['label'],(35,3,890,25),26,accent,True,'arialbd.ttf')
+        line(p['label'],(35,3,890,25),26,accent,True,'arialbd.ttf',role='label')
     for j,value in enumerate(footer_lines(p)):
         y=content_end(p,h)+8+j*42
-        line(value,(36,y,1008,37),32,ink,False,'STKAITI.TTF')
+        line(value,(36,y,1008,37),32,ink,False,'STKAITI.TTF',role='note')
 
 
 def row_recipes(n):

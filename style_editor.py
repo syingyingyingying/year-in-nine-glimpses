@@ -34,6 +34,11 @@ def preview(project,op):
     if font is not None:
         if font not in visual_styles.FONTS:raise ValueError('未知字体')
         page['title_font']=font
+        # The original title-font picker remains effective after role edits;
+        # keep the role's color/size/alignment, replacing only the font.
+        role=page.get('text_styles',{}).get('title')
+        if role:
+            for field in ('font','font_file','font_sha'):role.pop(field,None)
         if font=='custom':
             file=Path(op.get('font_file') or '')
             if file.suffix.lower() not in ('.ttf','.otf','.ttc') or not file.is_file() or file.stat().st_size>64*2**20:
