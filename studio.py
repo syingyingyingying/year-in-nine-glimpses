@@ -24,6 +24,7 @@ from sticker_ui import StickerDialog
 from share_ui import ShareDialog
 from discovery_ui import DiscoveryDialog
 from narrative_ui import NarrativeDialog
+from batch_notes_ui import BatchNotesDialog
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -94,7 +95,9 @@ class Studio:
         self.pathfield(left,'新项目目录（不能已存在）',self.dest,self.pick_dest)
         ttk.Button(left,text='生成年度草稿',style='Accent.TButton',command=self.start_prepare).pack(fill='x',pady=9)
         ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,16))
-        ttk.Button(left,text='照片级审核、分类和说明',command=self.open_reviewer).pack(fill='x',pady=(0,10))
+        notebar=ttk.Frame(left);notebar.pack(fill='x',pady=(0,10))
+        ttk.Button(notebar,text='照片审核',command=self.open_reviewer).pack(side='left',fill='x',expand=True)
+        ttk.Button(notebar,text='批量补备注',command=self.open_batch_notes).pack(side='right',fill='x',expand=True,padx=(5,0))
         storybar=ttk.Frame(left);storybar.pack(fill='x',pady=(0,5))
         ttk.Button(storybar,text='年度发现',command=self.open_discoveries).pack(side='left',fill='x',expand=True)
         ttk.Button(storybar,text='本页叙事分组',command=self.open_narrative).pack(side='right',fill='x',expand=True,padx=(5,0))
@@ -374,6 +377,13 @@ class Studio:
             self.preview.configure(image=self.pic,text='');self.info.set(str(out))
             messagebox.showinfo('九图已导出',str(out/'png'))
         self.start('正在生成并验证9张成品……',worker,done)
+    def open_batch_notes(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','请先保存本页文案与主图。')
+        BatchNotesDialog(self)
     def open_reviewer(self):
         if not self.project:return messagebox.showinfo('尚无项目','请先导入或打开项目。')
         if self.busy:return

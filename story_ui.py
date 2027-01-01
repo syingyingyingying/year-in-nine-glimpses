@@ -15,7 +15,7 @@ class StoryReview:
         header=ttk.Frame(self.win,padding=14);header.pack(fill='x')
         ttk.Label(header,text='给相册写一个有依据的故事',font=('Microsoft YaHei UI',19,'bold')).pack(anchor='w')
         t=self.brief['totals']
-        ttk.Label(header,text=f"已选 {t['selected']} 张 | 已知日期 {t['dated']} 张 | 日期未知 {t['unknown_dates']} 张 | 明确地点标签 {len(self.brief['cities'])} 个").pack(anchor='w',pady=(5,0))
+        ttk.Label(header,text=f"已选 {t['selected']} 张 | 精确日期 {t['dated']} 张 | 仅月份 {t.get('month_only',0)} 张 | 日期未知 {t['unknown_dates']} 张 | 明确地点标签 {len(self.brief['cities'])} 个").pack(anchor='w',pady=(5,0))
         top=ttk.Frame(self.win,padding=(14,0));top.pack(fill='x')
         ttk.Label(top,text='文案方向').pack(side='left')
         ttk.Combobox(top,textvariable=self.voice,values=['playful','plain','warm'],state='readonly',width=12).pack(side='left',padx=4)

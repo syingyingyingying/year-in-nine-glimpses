@@ -12,6 +12,7 @@ import editorial
 import layout_choices
 import nine
 import review
+import date_info
 from PIL import Image
 
 
@@ -56,8 +57,7 @@ def _reflow(page,assets):
         raise ValueError('含手工分区或独立注释，请先手动精修该页')
     if page['style'] in (1,2):
         def key(s):
-            date=assets[s['id']].get('date')
-            return date.replace(':','-') if date else 'ZZ'
+            a=assets[s['id']];return date_info.sort_key(a)
         page['slots'].sort(key=key)
     if page.get('edition')==3 or len(page['slots'])>7:
         if len(page['slots'])==1:

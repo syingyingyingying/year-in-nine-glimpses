@@ -33,7 +33,7 @@ def source_fingerprint(pages,assets):
     for i,p in enumerate(pages,1):
         for s in p['slots']:
             a=byid[s['id']]
-            evidence.append(dict(page=i,id=a['id'],hash=a['hash'],group=a['group'],date=story.valid_date(a),
+            evidence.append(dict(page=i,id=a['id'],hash=a['hash'],group=a['group'],date=story.valid_date(a),date_month=story.valid_month(a),
                 date_source=a.get('date_source'),city=a.get('city'),event=a.get('event'),tags=story.tags(a),
                 caption=a.get('caption'),slot_caption=s.get('caption'),labels=smart.visual_labels(a),
                 people=bool(a.get('people')),tone=(a.get('visual') or {}).get('tone'),exclude=bool(a.get('exclude'))))
@@ -79,7 +79,7 @@ def build(project,voice='playful',hemisphere='north',focus='balanced'):
         cards.append(dict(id=card_id,kind=kind,label=ROLES[kind],title=title,subtitle=subtitle,
              target_page=target,local_evidence=counts.get(target,0),evidence_ids=ids,
              scope=scope,detail=detail))
-    dates=[(key,story.valid_date(byid[key])) for key in selected if story.valid_date(byid[key])]
+    dates=[(key,story.valid_month(byid[key])) for key in selected if story.valid_month(byid[key])]
     years=sorted({v[:4] for _,v in dates});year=years[0] if len(years)==1 else None
     title=choose_title(voice,'原来生活这么丰富','原来这些日子值得留下','相册记录')
     if year:title=choose_title(voice,'原来这一年这么丰富','这一年，值得好好记住','年度相册记录')
@@ -119,21 +119,21 @@ def build(project,voice='playful',hemisphere='north',focus='balanced'):
         add('seasons',choose_title(voice,'春夏秋冬，生活在加载',('四季，都有画面' if n==4 else '季节留下的几页'),'四季照片记录'),
             clip(sub,58),[k for k,_ in dates],5,
             ('北半球' if hemisphere=='north' else '南半球')+'气象季节（按月份），不是天气识别。未记录不等于没经历。\n'+detail,
-            '有有效日期的已选照片')
+            '有有效月份的已选照片')
         months=brief['months'];tops=brief['most_photographed_months']
         if len(tops)==1:
             top=tops[0]
             add('month',choose_title(voice,'这个月快门按得最多','这个月，镜头里有不少故事','照片最多的月份'),
-                f'{top["value"]} · {top["photo_count"]}张有日期照片',top['photo_ids'],2,
-                '仅统计本册有效日期，照片最多不意味着最开心、最忙或最难忘。','有有效日期的已选照片')
+                f'{top["value"]} · {top["photo_count"]}张'+('有月份记录的照片' if brief['totals'].get('month_only') else '有日期照片'),top['photo_ids'],2,
+                '仅统计本册有效月份，照片最多不意味着最开心、最忙或最难忘。','有有效月份的已选照片')
         elif len(tops)<=3 and tops:
             add('month',choose_title(voice,'这几个月并列出镜王','镜头记录的几个高峰','并列照片最多月份'),
                 clip('、'.join(x['value'] for x in tops)+f' · 各{tops[0]["photo_count"]}张',48),
-                [k for x in tops for k in x['photo_ids']],2,'并列如实展示，不推断情绪。','有有效日期的已选照片')
+                [k for x in tops for k in x['photo_ids']],2,'并列如实展示，不推断情绪。','有有效月份的已选照片')
         else:
             add('month',choose_title(voice,'日历上留下了好多回忆','时间总有一些留下来的瞬间','有日期的月份'),
                 f'{len(months)}个有照片记录的年月 · {len(dates)}张', [k for k,_ in dates],2,
-                '按已确认或元数据日期统计，不补造缺失月份。','有有效日期的已选照片')
+                '按已确认或元数据日期统计，不补造缺失月份。','有有效月份的已选照片')
     for first in brief['first_experience_labels'][:2]:
         add('first',choose_title(voice,'新体验，解锁成功','第一次，值得记住','首次体验记录'),
             clip(first['value'].removeprefix('first:').strip(),45),first['photo_ids'],9,

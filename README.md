@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P19 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P20 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -77,7 +77,7 @@ For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Stu
 1. **年度发现**：哪些月份留下更多记录、走过哪些已填写地点、四季分别有哪些事件、哪次是本人标记的首次体验、哪些不同画面能形成有依据的反差。
 2. **讲故事的方式由你选**：轻松有梗、温柔有共鸣、清爽纪实；也可以把友情、探索、成长或日常放在回顾优先级中。YING 不擅自推断价值观、情绪或人物关系。
 3. **让发现真正变成图文**：可把选中的故事标题应用到建议页，也可在单页按四季、地点、事件或已审核的类别分组，形成真正有内容依据的结构。时间不明、地点不明均显式保留，不编造。
-4. **保留真实细节**：用户自己的照片说明、第一次、相聚与离别、奖励自己的故事，是最有温度的素材。数字只是回忆的入口，不是人生KPI。
+4. **保留真实细节**：用户自己的照片说明、第一次、相聚与离别、奖励自己的故事，是最有温度的素材。数字只是回忆的入口，不是人生KPI。一起经历的照片可以批量补记；只记得月份就填月份，不凭空捏造具体日。
 
 ### 当前可用的主要编辑能力
 
@@ -217,3 +217,7 @@ Each available text role is independently editable. The engine fits text inside 
 - P17：分享九图，支持既有任意比例版本的无损 PNG 或高质量 JPG、可选 ZIP，核验九张哈希/尺寸并只输出 01–09 图像；不会带出项目原图、备注及定位信息。
 - P18：本地年度发现，依据本人填写的时间、地点、事件、首次与奖励标签、照片说明和已审核的画面分类挖掘故事。提供三种语气、五种回顾优先角度、南北半球季节、支持照片及实际海报预览。照片最多的月份不是最快乐的月份，未知不补造。
 - P19：选中本页后，可按四季、城市、事件或已确认类别组织内容，将真实照片和对应备注组合成有叙事的四季手账、地点相册等。保留照片分配和原说明，不改变其它八页；若相关证据改变需要重新确认。可恢复普通构图。在测试中，87张公开照片的12条明确虚构示例日期/事件被正确归入四季，75条未知日期不被补造。真正的个人年度报告应基于用户自己的实际资料。
+
+### P20 · 一段回忆，一次补记
+
+选中多张属于同一事件的照片，批量补充真实月份、地点、事件和标签，先检查已有记录与拟修改清单，再确认。个人照片原说明不被覆盖，默认只补空白，精确日期不会被批量月份覆盖。仅知道月份即可参与四季和月份回顾，但绝不自动构造具体日期。当前九页的照片分配不变，年度发现基于新增证据刷新。

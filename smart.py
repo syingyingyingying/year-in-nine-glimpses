@@ -1,6 +1,7 @@
 '''Metadata-assisted thematic allocation. Never invent dates, places or people.'''
 import math
 import re
+import date_info
 
 KEYWORDS = {
  4: ('travel','trip','airport','train','flight','city','旅行','旅游','机场','车站','火车','出发','徒步','爬山','景区','海边','古城','酒店'),
@@ -11,9 +12,8 @@ KEYWORDS = {
  9: ('graduation','milestone','first','achievement','study','毕业','通关','第一次','新技能','成长','开学','获奖','学会','答辩')
 }
 def month(asset):
- value=str(asset.get('date') or '')
- m=re.match(r'^\d{4}[-:](\d{2})(?:[-:]|$)',value)
- return int(m.group(1)) if m and 1<=int(m.group(1))<=12 else None
+ value=date_info.valid_month(asset)
+ return int(value[5:7]) if value else None
 
 def text_evidence(asset):
  tags=asset.get('tags') or []

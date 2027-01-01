@@ -8,6 +8,7 @@ import re
 import nine
 import review
 import smart
+import date_info
 
 BRIEF = 'yin-story-brief-1'
 DRAFT = 'yin-story-draft-1'
@@ -16,12 +17,10 @@ def clean(v):
     return str(v or '').strip()
 
 def valid_date(a):
-    """Accept a real ISO date or valid EXIF date, not a file timestamp."""
-    raw=clean(a.get('date'))
-    m=re.fullmatch(r'(\d{4})[-:](\d{2})[-:](\d{2})(?:[ T]\d{2}:\d{2}:\d{2})?',raw)
-    if not m:return None
-    try:return date(*(int(x) for x in m.groups())).isoformat()
-    except ValueError:return None
+    return date_info.valid_date(a)
+
+def valid_month(a):
+    return date_info.valid_month(a)
 
 def tags(a):
     t=a.get('tags') or []
@@ -49,14 +48,15 @@ def build_brief(project):
     if len(ids)!=len(set(ids)) or len(pages)!=9:raise ValueError('invalid nine-page plan')
     rows=[byid[i] for i in ids]
     if any(a.get('exclude') for a in rows) or len({a['group'] for a in rows})!=len(rows):raise ValueError('invalid selected photos')
-    counts=groups(rows,lambda a:[valid_date(a)[:7]] if valid_date(a) else [])
+    counts=groups(rows,lambda a:[valid_month(a)] if valid_month(a) else [])
     months=sorted(counts,key=lambda x:x['value'])
     firsts=groups(rows,lambda a:[t for t in tags(a)+[clean(a.get('event'))]
                                   if t.startswith(('首次','第一次','first:')) and len(t)>3])
     # We describe the photos in the current selection, never claim the entire year's activity.
     dates=[a for a in rows if valid_date(a)]
     explicit=[a for a in dates if a.get('date_source')=='notes']
-    missing=[a['id'] for a in rows if not valid_date(a)]
+    month_only=[a for a in rows if valid_month(a) and not valid_date(a)]
+    missing=[a['id'] for a in rows if not valid_month(a)]
     seats=[]
     for i,p in enumerate(pages,1):
         page_ids=[s['id'] for s in p['slots']]
@@ -65,8 +65,8 @@ def build_brief(project):
             cities=groups(local,lambda a:[clean(a.get('city'))]),
             events=groups(local,lambda a:[clean(a.get('event'))]),
             keywords=groups(local,tags),
-            months=sorted(groups(local,lambda a:[valid_date(a)[:7]] if valid_date(a) else []),key=lambda x:x['value']),
-            unknown_dates=[a['id'] for a in local if not valid_date(a)],
+            months=sorted(groups(local,lambda a:[valid_month(a)] if valid_month(a) else []),key=lambda x:x['value']),
+            unknown_dates=[a['id'] for a in local if not valid_month(a)],
             captions=[dict(id=a['id'],text=clean(a.get('caption'))) for a in local if clean(a.get('caption'))],
             approved_visual=groups(local,smart.visual_labels),
             colors=groups(local,lambda a:[clean((a.get('visual') or {}).get('tone'))])))
@@ -74,7 +74,7 @@ def build_brief(project):
         privacy='Local only. Captions, dates, and places are personal; share with an external agent only with explicit permission.',
         totals=dict(imported=len(assets),selected=len(rows),excluded=sum(bool(a.get('exclude')) for a in assets),
                     unselected_other=len(assets)-len(rows)-sum(bool(a.get('exclude')) for a in assets),
-                    dated=len(dates),date_from_notes=len(explicit),other_metadata_dates=len(dates)-len(explicit),
+                    dated=len(dates),month_only=len(month_only),known_month=len(dates)+len(month_only),date_from_notes=len(explicit),other_metadata_dates=len(dates)-len(explicit),
                     unknown_dates=len(missing)),
         months=months, most_photographed_months=[m for m in months if m['photo_count']==counts[0]['photo_count']] if counts else [],
         cities=groups(rows,lambda a:[clean(a.get('city'))]), events=groups(rows,lambda a:[clean(a.get('event'))]),

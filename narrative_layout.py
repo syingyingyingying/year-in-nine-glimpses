@@ -26,7 +26,7 @@ def group(page,assets,mode,hemisphere):
     for slot in page['slots']:
         key=slot['id'];a=assets[key]
         if mode=='seasons':
-            d=story.valid_date(a)
+            d=story.valid_month(a)
             if d:
                 label=discoveries.MONTH_SEASON[int(d[5:7])]
                 if hemisphere=='south':label=discoveries.SEASONS[(discoveries.SEASONS.index(label)+2)%4]
@@ -52,13 +52,13 @@ def group(page,assets,mode,hemisphere):
     return [(k,groups[k]) for k in keys]
 
 
-def evidence_fingerprint(page,assets,mode):
+def evidence_fingerprint(page,assets,mode,legacy=False):
     byid={a['id']:a for a in assets} if isinstance(assets,list) else assets
     evidence=[]
     for key in sorted(s['id'] for s in page['slots']):
         a=byid[key]
         entry=[key]
-        if mode=='seasons':entry.extend([story.valid_date(a),a.get('event')])
+        if mode=='seasons':entry.extend([story.valid_date(a),a.get('event')] if legacy else [story.valid_date(a),story.valid_month(a),a.get('event')])
         elif mode=='places':entry.extend([a.get('city'),a.get('event')])
         elif mode=='events':entry.append(a.get('event'))
         elif mode=='contrast':entry.extend([smart.visual_labels(a),bool(a.get('people'))])
@@ -70,6 +70,10 @@ def validate_active(pages,assets):
     for i,p in enumerate(pages,1):
         marker=p.get('narrative_layout')
         if marker and marker.get('source_basis')!=evidence_fingerprint(p,assets,marker['mode']):
+            byid={a['id']:a for a in assets} if isinstance(assets,list) else assets
+            month_only=any(story.valid_month(byid[s['id']]) and not story.valid_date(byid[s['id']]) for s in p['slots'])
+            if marker['mode']=='seasons' and not month_only and marker.get('source_basis')==evidence_fingerprint(p,assets,'seasons',legacy=True):
+                continue # P19 exact-date plans keep their existing verified grouping.
             raise ValueError(f'第{i}页叙事分组的日期/地点/事件依据已变化，请重新分组。')
 
 
@@ -95,7 +99,7 @@ def candidate(page,assets,mode,hemisphere,adopt_headline):
     original=p['slots'];slots=[]
     for j,(label,items) in enumerate(grouped):
         if mode=='seasons':
-            items.sort(key=lambda s:story.valid_date(assets[s['id']]) or '9999')
+            items.sort(key=lambda s:story.valid_date(assets[s['id']]) or story.valid_month(assets[s['id']]) or '9999')
         events=Counter(story.clean(assets[s['id']].get('event')) for s in items if assets[s['id']].get('event'))
         note=''
         if mode in ('seasons','places') and events:

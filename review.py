@@ -9,8 +9,9 @@ import nine
 import album
 import editorial
 import photo_insights
+import date_info
 
-EDIT_FIELDS=('date','caption','tags','city','event','people','priority','page','exclude')
+EDIT_FIELDS=('date','date_month','caption','tags','city','event','people','priority','page','exclude')
 STRUCTURAL=tuple(x for x in EDIT_FIELDS if x!='caption')
 
 def _atomic(path,value):
@@ -48,6 +49,13 @@ def normalize(old,changes):
             except ValueError: raise ValueError('日期请填 YYYY-MM-DD，未知就留空。')
         a['date']=value or None
         a['date_source']='notes' if value else 'unknown'
+        if value and 'date_month' not in changes:a.pop('date_month',None)
+    if 'date_month' in changes:
+        month=date_info.normalize_month(changes['date_month'])
+        exact=date_info.valid_date(a)
+        if exact and month and exact[:7]!=month:raise ValueError('月份与已有精确日期冲突')
+        if month and not exact:a['date_month']=month
+        else:a.pop('date_month',None)
     for key in ('caption','city','event'):
         a[key]=str(a.get(key) or '').strip()
     if len(a['caption'])>72:raise ValueError('图片说明太长，请缩短至72字符以内。')
@@ -66,7 +74,7 @@ def canonical(a,k):
     if k=='tags':
         if isinstance(value,str): return [t.strip() for t in value.replace('，',',').replace(';',',').split(',') if t.strip()]
         return value or []
-    if k in ('city','event','date'):return value or ''
+    if k in ('city','event','date','date_month'):return value or ''
     if k in ('people','exclude'):return bool(value)
     return int(value or 0)
 

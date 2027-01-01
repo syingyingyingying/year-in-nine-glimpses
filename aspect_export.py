@@ -14,6 +14,7 @@ import album
 import nine
 import visual_styles
 import style_packs
+import date_info
 
 RATIOS={'3:4':1440,'4:5':1350,'1:1':1080}
 
@@ -221,7 +222,8 @@ def export(root,ratio,expected_basis=None):
         nine.save(tmp/'qa.json',dict(ratio=ratio,size=[1080,height],basis=basis,pages=reports,
           unused={k:'excluded' if a['exclude'] else 'duplicate' if a['group'] in groups else 'not selected'
                  for k,a in assets.items() if k not in selected},
-          unknown_dates=[k for k,a in assets.items() if not a['date']],manual=['privacy','facts','visual review']))
+          unknown_dates=[k for k,a in assets.items() if not date_info.valid_month(a)],
+          month_only=[k for k,a in assets.items() if date_info.valid_month(a) and not date_info.valid_date(a)],manual=['privacy','facts','visual review']))
         (tmp/'board_plan.json').write_bytes(raw);(tmp/'assets.json').write_bytes(source)
         nine.save(tmp/'ratio_layout.json',layouts)
         n=max([int(p.name[1:]) for p in folder.glob('v[0-9][0-9][0-9][0-9]')]+[0])+1

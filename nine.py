@@ -19,6 +19,7 @@ import typography
 import style_packs
 import stickers
 import font_config
+import date_info
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
@@ -100,6 +101,11 @@ def ingest(root, source, notes=None):
                       people=row.get('people') in ('1',True),exclude=row.get('exclude') in ('1',True),
                       tags=row.get('tags',[]),city=row.get('city',''),event=row.get('event',''),
                       redact=row.get('redact',[])))
+        if row.get('date_month'):
+            month=date_info.normalize_month(row['date_month'])
+            exact=date_info.valid_date(assets[-1])
+            check(not exact or exact[:7]==month,'date and date_month conflict: '+name)
+            if not exact:assets[-1]['date_month']=month
     save(root/'errors.json',errors)
     check(not rows.keys()-{a['file'] for a in assets},'unmatched notes, review errors.json and filenames')
     save(root/'assets.json',assets)
@@ -138,19 +144,19 @@ def build_plan(assets):
             slot['swatch']=by_id[slot['id']].get('swatch','#abadad')
         if p['style'] in (1,2):
             def date_key(slot):
-                date=by_id[slot['id']]['date']
-                return date.replace(':','-') if date else 'ZZ'
+                a=by_id[slot['id']]
+                return date_info.sort_key(a)
             slots.sort(key=date_key)
-        if p['style'] in (1,2) and not all(by_id[s['id']]['date'] for s in slots):
+        if p['style'] in (1,2) and not all(date_info.valid_month(by_id[s['id']]) for s in slots):
             p['subtitle']='日期待核'
             if p['style']==1:
                 p['title']='相册手记'
-            if not any(by_id[s['id']]['date'] for s in slots) and any(smart.visual_labels(by_id[s['id']]) for s in slots):
+            if not any(date_info.valid_month(by_id[s['id']]) for s in slots) and any(smart.visual_labels(by_id[s['id']]) for s in slots):
                 p['title']='日常手记' if p['style']==1 else '活动放映室'
                 p['subtitle']='按画面标签归类 · 日期待补'
         lead=next(s for s in slots if s['lead'])
         if lead['caption'] and not (p['style'] in (1,2) and
-                                    not all(by_id[s['id']]['date'] for s in slots)):
+                                    not all(date_info.valid_month(by_id[s['id']]) for s in slots)):
             p['subtitle']=lead['caption']
             lead['caption']=''
         elif p['style'] not in (1,2):
@@ -165,7 +171,7 @@ def build_plan(assets):
         else:
             editorial.compose(p,by_id)
         if p['style']==0:
-            years={str(by_id[slot['id']]['date'])[:4] for slot in slots}
+            years={(date_info.valid_month(by_id[slot['id']]) or '')[:4] for slot in slots}
             if len(years)==1 and next(iter(years)).isdigit():
                 p['year']=years.pop()
         if p['style']==6 and any(smart.visual_labels(by_id[s['id']]) for s in slots) and not any(by_id[s['id']].get('caption') for s in slots):
@@ -192,7 +198,8 @@ def write_plan(root,assets,pages):
           visual_labels=sum(bool(smart.visual_labels(by_id[s['id']])) for s in p['slots']),
           visual_theme_matches=sum(smart.theme_match(by_id[s['id']],i+1) for s in p['slots']))
           for i,p in enumerate(pages)],
-        unknown_date_ids=[a['id'] for a in assets if not a.get('date')]))
+        unknown_date_ids=[a['id'] for a in assets if not date_info.valid_month(a)],
+        month_only_ids=[a['id'] for a in assets if date_info.valid_month(a) and not date_info.valid_date(a)]))
 
 def plan(root):
     assets=read(root/'assets.json')
@@ -433,7 +440,8 @@ def render(root,only=None,auto=False):
     preview.save(tmp/'preview.png')
     save(tmp/'qa.json',dict(pages=report,unused={k:'excluded' if a['exclude'] else
          'duplicate' if a['group'] in groups else 'capacity or page constraint'
-         for k,a in assets.items() if k not in selected},unknown_dates=[k for k,a in assets.items() if not a['date']],
+         for k,a in assets.items() if k not in selected},unknown_dates=[k for k,a in assets.items() if not date_info.valid_month(a)],
+         month_only=[k for k,a in assets.items() if date_info.valid_month(a) and not date_info.valid_date(a)],
          manual=['privacy','facts','visual review']))
     for file in ('assets.json','board_plan.json'):
         shutil.copyfile(root/file,tmp/file)

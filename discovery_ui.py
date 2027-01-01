@@ -40,7 +40,7 @@ class DiscoveryDialog:
         self.changed()
         r=discoveries.build(self.project,self.voices[self.voice.get()],self.hemis[self.hemi.get()],self.focuses[self.focus.get()])
         self.report=r;self.cards=r['cards'];self.list.delete(0,'end')
-        counts=r['counts'];self.summary.configure(text=f"{counts['selected']} 张不重复照片 · {counts['dated']} 张有日期 · {counts['unknown_dates']} 张日期待补\n不猜测经历、关系或心情。")
+        counts=r['counts'];self.summary.configure(text=f"{counts['selected']} 张不重复照片 · {counts['dated']} 张精确日期 · {counts.get('month_only',0)} 张仅知月份 · {counts['unknown_dates']} 张未知\n不猜测经历、关系或心情。")
         for c in self.cards:self.list.insert('end',f'{c["label"]}｜{c["title"]}')
         if self.cards:self.list.selection_set(0);self.select()
     def current(self):
