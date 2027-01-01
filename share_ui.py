@@ -5,6 +5,8 @@ import tkinter as tk
 from tkinter import ttk,messagebox
 from PIL import ImageTk
 import share_export
+import story
+import workbench
 
 
 class ShareDialog:
@@ -14,9 +16,14 @@ class ShareDialog:
         if not choices:
             messagebox.showinfo('没有成品','请先确认并导出九张海报。')
             return
-        self.choices={f'{x["ratio"]}  ·  {x["version"]}':x for x in choices}
+        self.choices={};snapshot=story.state(self.project)
+        for x in choices:
+            freshness=workbench.export_state(self.project,x['path'],snapshot=snapshot)
+            label=f'{x["ratio"]}  ·  {x["version"]} · {workbench.STATUS_LABELS[freshness]}'
+            self.choices[label]=dict(x,freshness=freshness)
         current=getattr(studio,'last_output',None)
-        initial=next((k for k,v in self.choices.items() if current is not None and self.project/v['path']==current),next(iter(self.choices)))
+        initial=next((k for k,v in self.choices.items() if v['freshness']=='current' and current is not None and self.project/v['path']==current),
+                     next((k for k,v in self.choices.items() if v['freshness']=='current'),next(iter(self.choices))))
         self.win=tk.Toplevel(studio.root);self.win.title('分享九张图片 · 只复制成品')
         self.win.transient(studio.root);self.win.grab_set()
         body=ttk.Frame(self.win,padding=12);body.pack()
@@ -46,11 +53,15 @@ class ShareDialog:
     def result(self,result,rev):
         if not self.win.winfo_exists() or self.revision!=rev:return
         m,im=result;self.manifest=m;im.thumbnail((340,510));self.pic=ImageTk.PhotoImage(im);self.picture.configure(image=self.pic,text='')
-        self.info.configure(text=f'{m["row"]["ratio"]} · 9张图均通过原有哈希、尺寸及元数据核验')
+        state=workbench.export_state(self.project,m['row']['path'])
+        self.info.configure(text=f'{m["row"]["ratio"]} · 9张图均通过原有哈希、尺寸及元数据核验\n{workbench.STATUS_LABELS[state]}')
         self.confirm.configure(state='normal')
     def apply(self):
         if self.studio.busy or not self.manifest:return
-        m=self.manifest;fmt=self.fmt_ids[self.fmt.get()];make_zip=self.zip.get();self.win.destroy()
+        m=self.manifest;fmt=self.fmt_ids[self.fmt.get()];make_zip=self.zip.get()
+        state=workbench.export_state(self.project,m['row']['path'])
+        if state!='current' and not messagebox.askyesno('确认历史版本','该成品不是可确认的当前草稿版本。仍要复制这个已核验的历史成品？',parent=self.win):return
+        self.win.destroy()
         def done(out):
             self.studio.info.set(str(out/'images'))
             if sys.platform=='win32':os.startfile(out)

@@ -19,6 +19,8 @@ from style_ui import StyleDialog
 from crop_ui import CropDialog
 from type_ui import TypeDialog
 import pack_editor
+import workbench
+from workbench_ui import WorkbenchDialog
 import pack_ui
 from sticker_ui import StickerDialog
 from share_ui import ShareDialog
@@ -94,7 +96,8 @@ class Studio:
         self.pathfield(left,'日期 / 说明 JSON 或 CSV（可选）',self.notes,self.pick_notes)
         self.pathfield(left,'新项目目录（不能已存在）',self.dest,self.pick_dest)
         ttk.Button(left,text='生成年度草稿',style='Accent.TButton',command=self.start_prepare).pack(fill='x',pady=9)
-        ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,16))
+        ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,5))
+        ttk.Button(left,text='制作向导 · 查看下一步',command=self.open_workbench,style='Accent.TButton').pack(fill='x',pady=(0,10))
         notebar=ttk.Frame(left);notebar.pack(fill='x',pady=(0,10))
         ttk.Button(notebar,text='照片审核',command=self.open_reviewer).pack(side='left',fill='x',expand=True)
         ttk.Button(notebar,text='批量补备注',command=self.open_batch_notes).pack(side='right',fill='x',expand=True,padx=(5,0))
@@ -171,7 +174,9 @@ class Studio:
         if not self.source.get().strip() or not self.dest.get().strip():
             return messagebox.showerror('缺少位置','请选择照片和新项目目录。')
         p,s,n=self.dest.get(),self.source.get(),self.notes.get()
-        self.start('正在导入、去重和生成草稿……',lambda:prepare_project(p,s,n),lambda pages:self.load(p,pages))
+        def done(pages):
+            self.load(p,pages);self.root.after(100,self.open_workbench)
+        self.start('正在导入、去重和生成草稿……',lambda:prepare_project(p,s,n),done)
     def open_project(self):
         if self.busy:return
         p=filedialog.askdirectory()
@@ -377,6 +382,17 @@ class Studio:
             self.preview.configure(image=self.pic,text='');self.info.set(str(out))
             messagebox.showinfo('九图已导出',str(out/'png'))
         self.start('正在生成并验证9张成品……',worker,done)
+    def open_workbench(self):
+        if self.busy:return
+        if not self.project:return messagebox.showinfo("开始制作","先选择照片文件夹或 ZIP，生成草稿；再按向导补备注、策划故事和导出。")
+        current=self.pages[self.i]
+        if (self.title.get()!=current["title"] or self.subtitle.get()!=current["subtitle"]
+            or self.lead.get().split("  ",1)[0]!=next(s["id"] for s in current["slots"] if s["lead"])):
+            return messagebox.showinfo("有未保存修改","请先保存当前文案与主图。")
+        project=self.project
+        def done(status):
+            if self.project==project:WorkbenchDialog(self,status)
+        self.start("正在检查照片、故事依据和导出版本……",lambda:workbench.inspect(project),done)
     def open_batch_notes(self):
         if not self.project or self.busy:return
         current=self.pages[self.i]
