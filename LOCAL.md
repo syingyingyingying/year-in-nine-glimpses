@@ -254,3 +254,45 @@ python3 -m venv .venv
 .venv/bin/python studio.py
 ```
 doctor 只检查环境，不安装依赖。若没有桌面显示环境，可直接使用本文开头 CLI 演示；`doctor.py --json` 提供机器可读诊断。字体优先保持微软雅黑的既定 Windows 行为，其它平台检测 Noto CJK SC / PingFang SC 等本机简体中文字体。找不到字体时说明如何设置 NINE_FONT/NINE_BOLD；不会自动下载。显式设置的路径仍优先。无环境变量的 Linux 实测成功选择 Noto Sans CJK SC 正常/粗体，并完整导出60张原创演示素材的九张海报；本次云端没有窗口显示、HEIC或离线识图运行时，CLI 不依赖这些可选能力。
+
+## P17｜安全分享成品
+
+Studio 中点“分享九图”，选择已导出的任意比例/版本 → 核验并预览 → PNG（原字节无损）或 JPG（quality 93，保留尺寸）、可选 ZIP → 生成本地分享副本。不会读取或复制项目备注、原始照片、计划、EXIF；不会上传/发布。若任意一张与原导出 QA 哈希不符、格式/尺寸错误、有额外 PNG 元数据或缺失，整次分享停止。每次独立成品路径为 `share/<比例>/<原版本>/vXXXX/images/`，ZIP（可选）只含九个编号文件。
+
+```bash
+python share_export.py private/book v0001 --format jpg --zip --approved
+python share_export.py private/book ratios/3x4/v0001 --format png --approved
+```
+
+## P18｜年度发现：让资料讲故事
+
+在 Studio 打开“年度发现”，选择语气（轻松有梗/温柔有共鸣/清爽纪实）、回顾优先角度（平衡/珍惜人与关系/探索世界/成长与新体验/好好过日子）、北/南半球月份季节。优先角度只调整发现排序，不替用户判断价值观。每个发现显示推荐标题、副标题、建议页、支持照片ID、完整证据和边界。应用前检查实际整页预览，确认后其它页不改。依据包含当前9页已选的唯一素材、有证据的地点和事件、本人说明及已审核类别。
+
+- 年度档案是已选照片数；日期未知不强称单一年度。
+- 四季按气象季节月份约定，城市/事件取用户明确填写，未记录不等于未经历；相同名称去重不等于实际旅行数。
+- 初次体验、自我奖励、友情/相聚只从本人明确标签、事件或说明中提取；照片类别不能识别真实人物关系。
+- “同一个月，两种打开方式”要求两个不同照片均有有效日期、真实照片说明和相异已审核类别；不编造反差。
+- 颜色是照片像素色彩，不是情绪。原话优先，不注入无依据的生命总结。
+- 已应用的发现绑定来源证据。修改相册后重新核实原发现，如事实不变可继续导出；证据不再支持时需刷新发现或通过手动改写文案解除绑定。旧输出不覆盖。
+
+```bash
+python discoveries.py report private/book private/discoveries.json --voice playful --focus explore --hemisphere north
+python discoveries.py preview private/book CARD_ID private/insight-preview --voice playful --focus explore --hemisphere north
+python discoveries.py apply private/book private/insight-preview/discovery.json --approved
+```
+CARD_ID 从实际报告 JSON 读取。仅输出本地，不将用户个人故事上传到外部服务。
+
+## P19｜有内容依据的单页叙事分组
+
+“本页叙事分组” → 四季手账、地点记忆、事件片段或生活的不同面（已审核类别）。按本页有效日期/用户地点/事件/已审核类别分组，保留全部照片和原说明，分区标题、代表事件来自证据；不擅自移动其它页。若无有效区分证据、超过8组、原来存在手工备注/分区或没有安全布局，则清楚提示，不删原内容。可选采用建议标题和副标题，或保留自己的文案。四季优先尝试适合素材的四宫格，分区色调有差异；南北半球依据用户选择。已有分组可以重新生成或恢复普通构图。导出前校验分组的相关日期、地点或事件依据是否变化；多比例时保留分组和文字。
+
+```json
+{"page":5,"mode":"seasons","hemisphere":"north","headline":true}
+```
+mode 可选 seasons/places/events/contrast/ungroup。CLI：
+```bash
+python narrative_layout.py preview private/book operation.json private/story-layout-preview
+python narrative_layout.py apply private/book private/story-layout-preview/narrative.json --approved
+```
+
+本轮测试：87张公开CC0照片，其中12条明确为**虚构的功能测试日期/事件备注**，按四季各3张分组并实际渲染；75张未知日期不被编造。仅第5页变化，另八页PNG字节一致，3:4保持12张照片及四季文字。真实个人项目不可添加虚构日期或虚构经历。

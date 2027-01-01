@@ -366,6 +366,12 @@ def photo_report(records,texts,style,canvas_size=(1080,1920)):
 def render(root,only=None,auto=False):
     assets={a['id']:a for a in read(root/'assets.json')}
     pages=read(root/'board_plan.json')
+    if any(p.get('insight') for p in pages):
+        import discoveries
+        discoveries.validate_active(root,pages,assets)
+    if any(p.get('narrative_layout') for p in pages):
+        import narrative_layout
+        narrative_layout.validate_active(pages,assets)
     check(len(pages)==9,'nine pages required')
     groups=set()
     hashes=set()

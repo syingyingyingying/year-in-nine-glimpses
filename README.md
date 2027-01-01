@@ -1,9 +1,12 @@
 # YING | Year In Nine Glimpses · 年度九格
 
-**把一年的照片，变成九种视角的人生报告。**  
-Turn a year of photos into nine story-driven, shareable recap posters.
+**把你的故事塞进九张图片里。**
 
-> **P16 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+这一年，你过得也很丰富嘛！记得多多记录生活，感受生命的美好。
+
+Turn your photos into nine glimpses of a life worth remembering.
+
+> **P19 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -67,11 +70,20 @@ For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Stu
 
 **Verified development milestones:** unit tests; 60 / 120 / 200 photo regression runs; 200-photo semantic-label demo used agent-reviewed labels, not a built-in recognition model. Automated checks do not replace a visual review on a phone.
 
+### YING 不只是一款拼图工具
+
+核心是**从真实的照片和本人备注，发现这一年的故事**：
+
+1. **年度发现**：哪些月份留下更多记录、走过哪些已填写地点、四季分别有哪些事件、哪次是本人标记的首次体验、哪些不同画面能形成有依据的反差。
+2. **讲故事的方式由你选**：轻松有梗、温柔有共鸣、清爽纪实；也可以把友情、探索、成长或日常放在回顾优先级中。YING 不擅自推断价值观、情绪或人物关系。
+3. **让发现真正变成图文**：可把选中的故事标题应用到建议页，也可在单页按四季、地点、事件或已审核的类别分组，形成真正有内容依据的结构。时间不明、地点不明均显式保留，不编造。
+4. **保留真实细节**：用户自己的照片说明、第一次、相聚与离别、奖励自己的故事，是最有温度的素材。数字只是回忆的入口，不是人生KPI。
+
 ### 当前可用的主要编辑能力
 
 - 整页排版对比，以及只重排有变化的页；照片快速换图、加图、移除和跨页交换。
 - 7种相框、5种组合风格、6类可独立设计的文字、11种情境贴纸；自定义设置优先于主题默认，贴纸自动避让内容。
-- 手动选区裁剪并恢复整图，4种输出比例独立保存。所有操作都可预览，不修改原始照片。
+- 手动选区裁剪并恢复整图，4种输出比例独立保存。支持九图 PNG/JPG 分享副本及可选 ZIP，只包含成品。所有操作都可预览，不修改原始照片。
 - 首次运行可用 `doctor.py` 检查 Python、Pillow、实际中文字体和窗口显示。60张原创演示可离线生成九图。
 
 开发状态：核心渲染与本地命令行已实测；桌面界面已集成，实际 Windows/macOS 窗口操作仍待独立验收。项目不自动发朋友圈或上传私照。
@@ -199,3 +211,9 @@ Each available text role is independently editable. The engine fits text inside 
 ### P14–P16 · 组合风格、贴纸与首次运行
 
 五款原创建议主题（奶油手账、复古胶片、邮票旅行、撞色杂志、极简画册）同步改变底纸、相框、配色、文字默认及装饰标记；在同一页真实对比，保留个人精修。11 款原创情境贴纸按用户指定大致区域与大小寻找留白，不遮照片和标题，紧凑页面可缩小或安全停止。首次运行前执行 `python doctor.py`，会报告实际简体中文字体、Pillow、Tkinter 类别及可选依赖，不执行安装和联网。Linux 无字体环境变量时已实测发现 Noto Sans CJK SC，并生成60张原创样本的九幅成品；Windows/macOS实际交互未验收。
+
+### P17–P19 · 把故事放在第一位
+
+- P17：分享九图，支持既有任意比例版本的无损 PNG 或高质量 JPG、可选 ZIP，核验九张哈希/尺寸并只输出 01–09 图像；不会带出项目原图、备注及定位信息。
+- P18：本地年度发现，依据本人填写的时间、地点、事件、首次与奖励标签、照片说明和已审核的画面分类挖掘故事。提供三种语气、五种回顾优先角度、南北半球季节、支持照片及实际海报预览。照片最多的月份不是最快乐的月份，未知不补造。
+- P19：选中本页后，可按四季、城市、事件或已确认类别组织内容，将真实照片和对应备注组合成有叙事的四季手账、地点相册等。保留照片分配和原说明，不改变其它八页；若相关证据改变需要重新确认。可恢复普通构图。在测试中，87张公开照片的12条明确虚构示例日期/事件被正确归入四季，75条未知日期不被补造。真正的个人年度报告应基于用户自己的实际资料。

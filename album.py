@@ -395,8 +395,10 @@ def section(canvas,p,b,line,j):
         d.rounded_rectangle((x,y,right,end),15 if st in (5,8) else 3,paper,
                             outline='#daa986' if st==8 else None,width=3)
     if st==4 and p.get('layout_revision',1)>=2:
-        d.rounded_rectangle((x+3,y+7,x+7,end-7),2,
-                            ['#3b8a66','#bd722e','#785f9b','#477da3'][j%4])
+        side=['#3b8a66','#bd722e','#785f9b','#477da3'][j%4]
+        if p.get('narrative_layout',{}).get('mode')=='seasons' and not pack:
+            side={'春':'#3b8a66','夏':'#c28c24','秋':'#b66b42','冬':'#477da3'}.get(b['title'],side)
+        d.rounded_rectangle((x+3,y+7,x+7,end-7),2,side)
     if st==2:
         for u in range(x+11,right-22,35):
             for v in (y+3,end-10):
@@ -407,6 +409,7 @@ def section(canvas,p,b,line,j):
     if not dark and not pack:
         ink='#262336' if st==8 else ink
         c=['#b13828','#1c604a','#2a5582','#93324d'][j%4] if st in (1,4,5,6,8) else c
+        if p.get('narrative_layout',{}).get('mode')=='seasons':c={'春':'#286b43','夏':'#805b18','秋':'#9e492e','冬':'#315b82'}.get(b['title'],c)
     if b['title']:
         yy=y+(18 if dark else 7)
         tx=x+14

@@ -69,3 +69,7 @@ Optional local CPU inference is available via local_vision.py after explicit set
 - 真正的局部修改：`photo_edit.py` 换图/添加/移除/说明，`layout_choices.py` 版式对比，`style_editor.py` 相框/标题字体，`crop_editor.py` 显式选区裁剪与恢复，`type_editor.py` 六类文字角色，`pack_editor.py` 五种组合主题，`sticker_editor.py` 原创情境贴纸。先生成实际预览，再批准对应修改；用户明确委托可逆编辑时可直接按其授权执行并核验。不得把模板、模拟小样或计划称为真实最终海报。
 - `nine.py export PROJECT --approved --changed`：仅对变化的页面重新渲染并验证；`--aspect 3:4`、`--aspect 4:5`、`--aspect 1:1`：独立生成实际重排，不拉伸、不自动裁切、不删图，保留已获批准的显式裁剪。若照片过密、文字溢出或贴纸无安全留白，提示而不是静默省略。
 - 检验 qa.json 的图片尺寸、记录、重复、裁剪框、实际文字字体、贴纸位置、哈希及未用素材。组合主题只是外观默认层，个别文字/相框设置优先。注意桌面界面实机交互与引擎自动化测试是不同验收项目。
+
+## P17–P19｜故事优先的工作流
+
+YING 的目标是把真实生活的故事放进九张图片，不是通用拼图编辑器。先用 `discoveries.py report` 提取所选素材的有效月份、本人地点/事件、明确首次与奖励、相聚、实际原话和反差线索。让用户选择语气与优先回顾角度；不要从图像猜用户的情绪、最快乐月份、价值观或人物关系。查看证据ID、未知日期、事实边界，使用 `discoveries.py preview/apply` 真实预览并应用；任何已绑定发现的证据失效均需复查。可用 `narrative_layout.py preview/apply` 按本页的真实日期四季、地点、事件或已审核类别分区，保持全部照片与原说明，不重做其余八页。此功能不是自动识别实际地理轨迹，也不编造天气或故事。最后 `share_export.py` 可对已核验版本创建只含编号成品PNG/JPG及可选ZIP的本地分享副本，不包含原始资料或项目元数据。

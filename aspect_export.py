@@ -168,6 +168,12 @@ def snapshot(root):
     pages=json.loads(raw.decode('utf-8-sig'))
     assets={a['id']:a for a in json.loads(source.decode('utf-8-sig'))}
     nine.check(len(pages)==9,'nine pages required')
+    if any(p.get('insight') for p in pages):
+        import discoveries
+        discoveries.validate_active(root,pages,assets)
+    if any(p.get('narrative_layout') for p in pages):
+        import narrative_layout
+        narrative_layout.validate_active(pages,assets)
     ids=set();groups=set();hashes=set()
     for i,p in enumerate(pages,1):
         nine.check(p['slots'] and sum(bool(s.get('lead')) for s in p['slots'])==1,'empty page or invalid lead')

@@ -21,6 +21,9 @@ from type_ui import TypeDialog
 import pack_editor
 import pack_ui
 from sticker_ui import StickerDialog
+from share_ui import ShareDialog
+from discovery_ui import DiscoveryDialog
+from narrative_ui import NarrativeDialog
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -43,6 +46,7 @@ def edit_page(project,index,title,subtitle,lead=None):
     title=title.strip()
     if not title: raise ValueError('请填写标题。')
     if len(title)>45 or len(subtitle)>65: raise ValueError('文案较长，请缩短标题或副标题。')
+    if p['title']!=title or p['subtitle']!=subtitle.strip():p.pop('insight',None)
     p.update(title=title,subtitle=subtitle.strip())
     if lead is not None and lead!=next(s['id'] for s in p['slots'] if s['lead']):
         if lead not in {s['id'] for s in p['slots']}: raise ValueError('主图不在本页。')
@@ -91,6 +95,9 @@ class Studio:
         ttk.Button(left,text='生成年度草稿',style='Accent.TButton',command=self.start_prepare).pack(fill='x',pady=9)
         ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,16))
         ttk.Button(left,text='照片级审核、分类和说明',command=self.open_reviewer).pack(fill='x',pady=(0,10))
+        storybar=ttk.Frame(left);storybar.pack(fill='x',pady=(0,5))
+        ttk.Button(storybar,text='年度发现',command=self.open_discoveries).pack(side='left',fill='x',expand=True)
+        ttk.Button(storybar,text='本页叙事分组',command=self.open_narrative).pack(side='right',fill='x',expand=True,padx=(5,0))
         ttk.Button(left,text='Annual story / 文案审核',command=self.open_story).pack(fill='x',pady=(0,10))
         ttk.Label(left,text='02   选页与文案',font=('Microsoft YaHei UI',15,'bold')).pack(anchor='w')
         self.listbox=tk.Listbox(left,height=9,selectmode='browse',exportselection=False,bd=0,
@@ -121,6 +128,7 @@ class Studio:
         ttk.Button(refine2,text='文字设计',command=self.open_type).pack(side='left',padx=6)
         ttk.Button(refine2,text='组合风格',command=self.open_pack).pack(side='left')
         ttk.Button(refine2,text='情境贴纸',command=self.open_stickers).pack(side='left',padx=6)
+        ttk.Button(refine2,text='分享九图',command=self.open_share).pack(side='right')
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
         ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
         self.root.after(100,self.poll)
@@ -239,6 +247,9 @@ class Studio:
         if manifest['unavailable']:
             ttk.Label(body,text='不适用或重复的构图已隐藏。可保留当前版式。',style='Small.TLabel').pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='取消，不修改任何内容',command=win.destroy).pack(anchor='e',pady=(8,0))
+    def open_share(self):
+        if not self.project or self.busy:return
+        ShareDialog(self)
     def open_stickers(self):
         if not self.project or self.busy:return
         current=self.pages[self.i]
@@ -373,6 +384,20 @@ class Studio:
             return messagebox.showinfo('有未保存修改','请先保存并预览本页，再打开照片审核。')
         dlg=PhotoReview(self.root,self.project,lambda:self.load(self.project,nine.read(self.project/'board_plan.json')))
         dlg.win.grab_set()
+    def open_narrative(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案与主图，再进行叙事分组。')
+        NarrativeDialog(self)
+    def open_discoveries(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存文案与主图，再查看年度发现。')
+        DiscoveryDialog(self)
     def open_story(self):
         if not self.project or self.busy:return
         current=self.pages[self.i]

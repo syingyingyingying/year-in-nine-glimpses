@@ -169,6 +169,7 @@ def approve(project,payload,selected=None):
     revised=copy.deepcopy(pages); byid={a['id']:a for a in assets}; changed=[]
     for n in sorted(wanted):
         p=revised[n-1];x=proposals[n]
+        if p['title']!=x['title'].strip() or p['subtitle']!=x['subtitle'].strip():p.pop('insight',None)
         p.update(title=x['title'].strip(),subtitle=x['subtitle'].strip())
         if p!=pages[n-1]:
             nine.poster(root,p,n,byid);changed.append(n)
