@@ -16,6 +16,7 @@ import photo_edit
 import aspect_export
 from quick_edit_ui import QuickEdit
 from style_ui import StyleDialog
+from crop_ui import CropDialog
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -111,6 +112,8 @@ class Studio:
         ttk.Button(refine,text='相框 / 字体',command=self.open_style).pack(side='left',padx=5)
         ttk.Button(refine,text='其他比例',command=self.open_aspect).pack(side='left',padx=5)
         ttk.Button(refine,text='打开最新成品目录',command=self.open_output).pack(side='right')
+        refine2=ttk.Frame(right);refine2.pack(fill='x',pady=(4,0))
+        ttk.Button(refine2,text='照片裁剪 / 恢复整图',command=self.open_crop).pack(side='left')
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
         ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
         self.root.after(100,self.poll)
@@ -229,6 +232,13 @@ class Studio:
         if manifest['unavailable']:
             ttk.Label(body,text='不适用或重复的构图已隐藏。可保留当前版式。',style='Small.TLabel').pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='取消，不修改任何内容',command=win.destroy).pack(anchor='e',pady=(8,0))
+    def open_crop(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案与主图，再裁剪照片。')
+        CropDialog(self)
     def open_style(self):
         if not self.project or self.busy:return
         current=self.pages[self.i]

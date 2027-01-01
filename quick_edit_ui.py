@@ -125,4 +125,5 @@ class QuickEdit:
 def review_photo(project,a):
     # Only display the same privacy-processed photo that the poster uses.
     from review import load_photo
-    return load_photo(project,a)
+    import photo_crop
+    return photo_crop.extract(load_photo(project,a),a)

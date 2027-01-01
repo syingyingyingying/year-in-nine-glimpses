@@ -4,6 +4,7 @@ from math import sin, cos, pi
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import os
 import visual_styles
+import photo_crop
 
 # left inset, right inset, heading position (number of preceding bands), title face
 DESIGNS = [
@@ -31,7 +32,7 @@ def compose(page, assets):
     left,right,header_after,_ = DESIGNS[style]
     width = 1080-left-right
     slots = page['slots']
-    ratios = [assets[s['id']]['width']/assets[s['id']]['height'] for s in slots]
+    ratios = [photo_crop.ratio(assets[s['id']]) for s in slots]
     hero = next(i for i,s in enumerate(slots) if s['lead'])
     pad = max(visual_styles.pad_for(PADS[style],page,s) for s in slots)
     height = 1806-HEAD

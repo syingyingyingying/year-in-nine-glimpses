@@ -168,3 +168,9 @@ Studio 新增照片精修入口：追加本地照片到素材池；换图、添�
 The default 9:16 master is untouched. Preview a real reflow for 3:4, 4:5 or 1:1; each export has its own version, layout and QA report. The source photos and captions are not cropped or discarded. A crowded page may require manual edits or a taller ratio.
 
 下一步设计方向：按主题变化的标题位置、字体角色（标题／注释／日期／英文）、可预览的局部裁切与更丰富的原始手账元素；默认保留全图，用户明确选择才裁切，不自动遮挡人物。保持九页不同视觉重心，不做通用海报编辑器。
+
+### P12 · Selective photo crop / 自选裁剪
+
+Studio 中选择“照片裁剪 / 恢复整图”，在原图上拖动矩形选区，预览实际整页效果，确认才保存。照片的源文件不动；仅记录竖正后的像素坐标。允许用户主动突出人物或移除无关背景，默认完整保留照片，不自动裁剪。移动、交换、重新分配及多比例导出均按同一素材已确认的选区处理；可随时恢复整图。其它八页保持不变，原成品不会覆盖。
+
+The photo crop is explicit, local, reversible and shared by the chosen asset across aspect ratios. The engine uses the cropped dimensions to reflow, and applies previously authorized privacy regions in original coordinates before cropping. For uncropped photos all prior full-frame behavior is retained.

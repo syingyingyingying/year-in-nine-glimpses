@@ -7,6 +7,7 @@ import copy
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from editorial import star
 import visual_styles
+import photo_crop
 
 # Paper, ink, accent, alternate. Titles use local fonts with the engine fallback.
 PALETTE = [
@@ -48,7 +49,7 @@ def _predicted_sizes(page,assets):
     for s in page['slots']:
         pad=visual_styles.pad_for([6,5,3,8,4,6,4,3,4][page['style']],page,s)
         a=assets[s['id']]
-        ratio=a['width']/a['height']
+        ratio=photo_crop.ratio(a)
         _,_,w,h=s['box']
         r=abs(radians(s['angle']));ca,sa=cos(r),sin(r)
         fit=min((w-2*pad-2)/(ratio*ca+sa),
@@ -150,7 +151,7 @@ def mosaic(slots, assets, rect, gap, hero_focus=False, revision=1, gallery=False
     weights=[max(7.0,float(s['weight'])) if s.get('lead') else float(s['weight']) for s in slots]
     if gallery:
         weights=[1.35 if assets[s['id']].get('people') else 1. for s in slots]
-    ratios=[assets[s['id']]['width']/assets[s['id']]['height'] for s in slots]
+    ratios=[photo_crop.ratio(assets[s['id']]) for s in slots]
     @lru_cache(None)
     def trees(a,b):
         if b-a==1:
@@ -493,6 +494,6 @@ def render(canvas,p,assets,load_photo,line, *, background_fn=background,end_y=EN
         records.append(dict(id=a['id'],box=s['box'],pixels=[left,top,*tilted.size],
                             angle=angle,photo_size=[width,height],border=pad,
                             original_size=list(im.size),redactions=len(a['redact']),
-                            lead=s['lead'],hash=a['hash']))
+                            lead=s['lead'],hash=a['hash'],**photo_crop.report(a)))
     return records
 

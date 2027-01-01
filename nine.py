@@ -14,6 +14,7 @@ import album
 import smart
 import photo_insights
 import visual_styles
+import photo_crop
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
@@ -235,7 +236,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
         path=root/'images'/(a['id']+'.png')
         check(digest(path.read_bytes())==a['hash'],'changed image')
         with Image.open(path) as src:
-            return protect(src.convert('RGB'),a['redact'])
+            return photo_crop.extract(protect(src.convert('RGB'),a['redact']),a)
     if p.get('edition')==3:
         records=album.render(canvas,p,assets,load_photo,line,background_fn=background_fn or album.background,end_y=end_y)
         return canvas,photo_report(records,texts,style,canvas.size)
@@ -327,7 +328,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
                 line(caption,(x+16,y+h-41,w-24,40),30,ink,style in (6,8))
         records.append(dict(id=a['id'],box=s['box'],pixels=[left,top,*pic.size],
                             original_size=list(im.size),redactions=len(a['redact']),
-                            lead=s.get('lead',j==0),hash=a['hash']))
+                            lead=s.get('lead',j==0),hash=a['hash'],**photo_crop.report(a)))
     return canvas,photo_report(records,texts,style)
 
 def photo_report(records,texts,style,canvas_size=(1080,1920)):
