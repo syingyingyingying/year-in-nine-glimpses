@@ -41,8 +41,8 @@ def groups(rows,key):
     return [{'value':v,'photo_count':len(ids),'photo_ids':ids}
             for v,ids in sorted(out.items(),key=lambda kv:(-len(kv[1]),kv[0]))]
 
-def build_brief(project):
-    assets,pages,basis=state(project)
+def build_brief(project, *, snapshot=None):
+    assets,pages,basis=state(project) if snapshot is None else snapshot
     byid={a['id']:a for a in assets}
     ids=[s['id'] for p in pages for s in p['slots']]
     if len(ids)!=len(set(ids)) or len(pages)!=9:raise ValueError('invalid nine-page plan')

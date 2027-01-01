@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P21 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P22 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -225,3 +225,7 @@ Each available text role is independently editable. The engine fits text inside 
 ### P21 · 九种视角，不套同一份总结
 
 年度发现中的“九角度整册策划”会根据现有照片证据与本人选择的回顾重点，匹配不同主题到九页；全册最多一个同类主题，反差需要同页两张支持照片，四季需要同页至少两个季节。没有足够证据的页保留原样，不编经历、不强行凑九个发现。对照当前文案与建议，勾选、真实渲染预览、确认后才修改选中的标题和副标题；照片、主图、原说明、构图及旧导出都不变。当前阶段不自动重分配照片，仍可独立调整主题分组。
+
+### P22 · 让照片走向自己的故事
+
+在年度发现中选择回顾重点，再打开“按故事重新选片”。自主选择参与的页面，按已知照片证据交换位置；封面、主图、锁页、优先照片、已有已确认故事和手工分组不动。每页数量不变，原照片说明随照片移动，所有照片仍各出现一次。新旧真实排版、原文与建议、进出照片数量及可核实依据一并呈现。仅在整批确认后保存，可使用撤回最近照片精修恢复；原始素材和旧导出不会修改。缺乏证据不强行重排，也不猜测经历。

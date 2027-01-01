@@ -54,11 +54,12 @@ def choose_title(voice,a,b,c):
     return {'playful':a,'warm':b,'plain':c}[voice]
 
 
-def build(project,voice='playful',hemisphere='north',focus='balanced'):
+def build(project,voice='playful',hemisphere='north',focus='balanced', *, snapshot=None):
     if voice not in VOICES:raise ValueError('未知文案风格')
     if hemisphere not in ('north','south'):raise ValueError('季节选项无效')
     if focus not in FOCUSES:raise ValueError('未知回顾角度')
-    assets,pages,basis=story.state(project);brief=story.build_brief(project)
+    assets,pages,basis=story.state(project) if snapshot is None else snapshot
+    brief=story.build_brief(project,snapshot=snapshot)
     if brief['basis']!=basis:raise ValueError('草稿已变化')
     byid={a['id']:a for a in assets}
     selected=[];loc={};captions={}
@@ -241,7 +242,9 @@ def validate_active(project,pages,assets):
             raise ValueError(f'第{i}页已手动修改发现文案，请重新确认或解除绑定。')
         if claim.get('source_basis')==basis:continue
         settings=(claim.get('voice','playful'),claim.get('hemisphere','north'),claim.get('focus','balanced'))
-        if settings not in cache:cache[settings]=build(project,*settings)['cards']
+        if settings not in cache:
+            rows=list(assets.values()) if isinstance(assets,dict) else assets
+            cache[settings]=build(project,*settings,snapshot=(rows,pages,basis))['cards']
         # Unrelated edits do not force re-approval if the exact claim and
         # evidence set still exist. This is especially useful for counts.
         found=next((c for c in cache[settings] if c['id']==claim.get('id')
