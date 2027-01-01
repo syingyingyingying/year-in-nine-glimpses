@@ -6,6 +6,7 @@ import discoveries
 import review
 from report_planner_ui import ReportPlanner
 from story_replan_ui import StoryReplanDialog
+from story_style_ui import StoryStyleDialog
 
 
 class DiscoveryDialog:
@@ -33,11 +34,16 @@ class DiscoveryDialog:
         self.apply_button=ttk.Button(left,text='确认应用到建议页',command=self.apply,state='disabled');self.apply_button.pack(fill='x')
         ttk.Button(left,text='九角度整册策划',command=self.open_planner).pack(fill='x',pady=4)
         ttk.Button(left,text='按故事重新选片',command=self.open_replan).pack(fill='x',pady=4)
+        ttk.Button(left,text='让故事决定风格',command=self.open_style).pack(fill='x',pady=4)
         self.picture=ttk.Label(right,text='选择一个发现，看看真实海报效果',anchor='center');self.picture.pack()
         self.revision=0;self.manifest=None
         v.bind('<<ComboboxSelected>>',self.refresh);h.bind('<<ComboboxSelected>>',self.refresh);f.bind('<<ComboboxSelected>>',self.refresh)
         self.list.bind('<<ListboxSelect>>',self.select)
         self.refresh()
+    def open_style(self):
+        if self.studio.busy:return
+        try:StoryStyleDialog(self)
+        except (ValueError,OSError,KeyError) as e:messagebox.showerror("无法策划风格",str(e),parent=self.win)
     def open_replan(self):
         if self.studio.busy:return
         try:StoryReplanDialog(self)

@@ -13,6 +13,10 @@ PACKS={
  'airmail':dict(label='邮票旅行',palette=('#f6f2df','#173f4d','#a23b36','#d8e8e4'),frame='stamp',font='serif',caption='hand',panel='#eaf1e7'),
  'pop':dict(label='撞色杂志',palette=('#fff4ce','#34244a','#a33463','#f6b9aa'),frame='color',font='display',caption='sans',panel='#fff0d9'),
  'minimal':dict(label='极简画册',palette=('#faf8f4','#292e2d','#53695c','#e8e8df'),frame='fine',font='serif',caption='sans',panel='#f1efe9'),
+ 'memory_wall':dict(label='友情相片墙',palette=('#f2dfc2','#532f27','#a13f36','#f7c9a8'),frame='white',font='hand',caption='hand',panel='#fdf2df'),
+ 'quest_log':dict(label='人生存档卡',palette=('#122b3d','#f6f8e9','#d9e780','#2c4559'),frame='fine',font='display',caption='sans',panel='#23394b'),
+ 'menu':dict(label='觅食小票',palette=('#fff2d9','#503329','#9b392a','#f8d9a5'),frame='white',font='display',caption='hand',panel='#fffaf0'),
+ 'season_album':dict(label='四季色卡',palette=('#f9f5e7','#244c3d','#8d4831','#dae9d6'),frame='fine',font='hand',caption='serif',panel='#f2efe8'),
 }
 
 
@@ -81,6 +85,35 @@ def paper(canvas,page):
         d.polygon([(w,0),(w,h*.49),(w*.6,h*.29)],colors[(variant+1)%3])
         d.polygon([(0,h*.73),(w,h*.58),(w,h),(0,h)],colors[(variant+2)%3])
         for x in range(22,w-10,24):d.ellipse((x,h-24,x+5,h-19),'#d193a7')
+    elif key=='memory_wall':
+        # Tiny pin marks on margins, warm textured paper.
+        for x in range(9,w,26):
+            for y in range(8,h,28):
+                if x<37 or x>w-37 or y<68:d.ellipse((x,y,x+2,y+2),'#d8b995')
+        d.polygon([(0,0),(w*.74,0),(w*.5,h*.11),(0,h*.16)],'#fbe9d1')
+        for x,y in ((23,160),(w-24,254),(23,h-120),(w-24,h-88)):
+            d.ellipse((x-8,y-8,x+8,y+8),fill='#ba6250',outline='#8a463b',width=2)
+    elif key=='quest_log':
+        # Original game-log chrome, no fabricated progress bars.
+        for y in range(22,h,52):d.line((9,y,w-9,y),'#19384c',1)
+        d.line((15,15,w-15,15),c,3);d.line((15,h-15,w-15,h-15),c,3)
+        for x in (16,w-17):
+            for y in (35,h-35):d.rectangle((x-4,y-4,x+4,y+4),fill=c)
+        d.polygon([(0,h*.79),(w,h*.55),(w,h),(0,h)],alt)
+    elif key=='menu':
+        for y in range(14,h,34):
+            d.line((9,y,25,y),'#e2c69e',2);d.line((w-25,y,w-9,y),'#e2c69e',2)
+        d.rectangle((0,0,w,13),'#b24a36')
+        for x in range(0,w,34):d.ellipse((x,h-9,x+19,h+9),fill='#e3bb83')
+        d.line((28,19,w-28,19),'#9b392a',2)
+    elif key=='season_album':
+        colors=('#dcebd2','#fff0b9','#f6d9c6','#dce8f3')
+        for i,col in enumerate(colors):
+            x0=round(i*w/4);x1=round((i+1)*w/4)
+            d.rectangle((x0,0,x1,14),col)
+            d.rectangle((x0,h-14,x1,h),col)
+        d.polygon([(0,0),(w*.7,0),(w*.28,h*.12),(0,h*.10)],'#e6edd9')
+        for y in range(24,h,34):d.ellipse((15,y,17,y+2),fill='#d8d7cc')
     else:
         d.line((32,17,w-32,17),'#c5cec1',2)
         d.line((32,h-18,w-32,h-18),'#c5cec1',2)
@@ -109,5 +142,20 @@ def motif(draw,page,x,y):
         for r,col in [(31,c),(15,alt)]:
             pts=[(x+math.cos(i*math.pi/4)*(r if i%2==0 else r*.3),y+math.sin(i*math.pi/4)*(r if i%2==0 else r*.3)) for i in range(8)]
             draw.polygon(pts,col)
+    elif key=='memory_wall':
+        draw.rounded_rectangle((x-35,y-25,x+17,y+28),4,fill='#fffaf0',outline=c,width=3)
+        draw.rounded_rectangle((x-14,y-31,x+36,y+22),4,fill='#fffaf0',outline=c,width=3)
+        draw.ellipse((x+5,y-19,x+19,y-5),fill=alt)
+        draw.polygon([(x-8,y+10),(x+7,y-3),(x+30,y+10)],fill=alt)
+    elif key=='quest_log':
+        draw.polygon([(x,y-36),(x+32,y-18),(x+27,y+15),(x,y+34),(x-27,y+15),(x-32,y-18)],outline=c,fill=alt)
+        draw.line((x-14,y,x-3,y+11,x+17,y-13),fill=c,width=5)
+    elif key=='menu':
+        draw.rounded_rectangle((x-31,y-33,x+31,y+33),5,outline=c,width=3)
+        for dy in (-15,0,15):draw.line((x-19,y+dy,x+19,y+dy),fill=c,width=3)
+    elif key=='season_album':
+        for dx,dy,col in [(-10,-10,'#a9c7a2'),(10,-10,'#e7c36d'),(-10,10,'#dca380'),(10,10,'#8eb5d7')]:
+            draw.ellipse((x+dx-15,y+dy-15,x+dx+15,y+dy+15),fill=col)
+        draw.ellipse((x-6,y-6,x+6,y+6),fill=c)
     else:
         draw.line((x-28,y,x+28,y),c,3);draw.ellipse((x-5,y-5,x+5,y+5),c)

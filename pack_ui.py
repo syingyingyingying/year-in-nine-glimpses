@@ -12,7 +12,12 @@ def show(studio,project,index,result):
     win.transient(studio.root);win.grab_set()
     body=ttk.Frame(win,padding=10);body.pack()
     ttk.Label(body,text='不换图、不改文案，保留已有单张相框及独立文字设置。').pack(anchor='w')
-    grid=ttk.Frame(body);grid.pack()
+    holder=ttk.Frame(body);holder.pack(fill='both',expand=True)
+    canvas=tk.Canvas(holder,width=765,height=510,highlightthickness=0)
+    scrollbar=ttk.Scrollbar(holder,orient='vertical',command=canvas.yview)
+    canvas.configure(yscrollcommand=scrollbar.set);canvas.pack(side='left',fill='both',expand=True);scrollbar.pack(side='right',fill='y')
+    grid=ttk.Frame(canvas);canvas.create_window((0,0),window=grid,anchor='nw')
+    grid.bind('<Configure>',lambda _:canvas.configure(scrollregion=canvas.bbox('all')))
     win.pics=[]
     def choose(mode):
         warnings=manifest['choices'][mode]['warnings']

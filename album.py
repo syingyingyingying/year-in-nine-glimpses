@@ -391,6 +391,8 @@ def section(canvas,p,b,line,j):
     pack=style_packs.get(p)
     if pack:
         paper=pack['panel'] if st not in (0,3,5) or not p.get('auto_sections') else None
+        if p.get('style_pack')=='season_album' and p.get('narrative_layout',{}).get('mode')=='seasons':
+            paper=b['paper']
     if paper:
         d.rounded_rectangle((x,y,right,end),15 if st in (5,8) else 3,paper,
                             outline='#daa986' if st==8 else None,width=3)

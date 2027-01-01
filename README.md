@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P22 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P23 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -229,3 +229,7 @@ Each available text role is independently editable. The engine fits text inside 
 ### P22 · 让照片走向自己的故事
 
 在年度发现中选择回顾重点，再打开“按故事重新选片”。自主选择参与的页面，按已知照片证据交换位置；封面、主图、锁页、优先照片、已有已确认故事和手工分组不动。每页数量不变，原照片说明随照片移动，所有照片仍各出现一次。新旧真实排版、原文与建议、进出照片数量及可核实依据一并呈现。仅在整批确认后保存，可使用撤回最近照片精修恢复；原始素材和旧导出不会修改。缺乏证据不强行重排，也不猜测经历。
+
+### P23 · 让故事决定视觉语言
+
+年度发现中的“让故事决定风格”：不是给九页随机换模板，而是结合已确认故事和本页真实证据，推荐旅途明信片、四季色卡、友情相片墙、人生存档卡、觅食小票、胶片或留白画册等。新增四套原创视觉组合；已确认或已有不同手动风格的页不被覆盖。地点、四季等只有分组依据与实际排版都通过检查才重新分组。默认不改文案，用户可选择同时采用有据的建议标题。真实新旧对比后确认，原图、已有单张相框、每页照片及其说明保留；密集页可预览窄边框以保留图片面积；可撤回。
