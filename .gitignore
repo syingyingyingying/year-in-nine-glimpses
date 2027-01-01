@@ -37,3 +37,6 @@ models/
 
 # Local private interview drafts
 .ying-recap-draft.json*
+
+# WeChat developer-local configuration
+miniprogram/project.private.config.json

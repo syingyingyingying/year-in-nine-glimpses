@@ -1,0 +1,110 @@
+const P=require('../../core/planner'), L=require('../../core/local'), R=require('../../core/render')
+const message=e=>e&&(e.message||e.errMsg)||'操作未完成'
+function modal(content){return L.wxCall(wx.showModal.bind(wx),{title:'YING',content,confirmText:'确定'})}
+function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCancel:false})}
+function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
+async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
+Page({
+ data:{draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ onLoad(){
+  try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
+ },
+ refresh(d,selected=this.data.selected){
+   const assigned={};d.memories.forEach(m=>m.photoIds.forEach(id=>assigned[id]=m.id))
+   const set=new Set(selected)
+   this.setData({draft:d,selected,tiles:d.photos.map(p=>({...p,selected:set.has(p.id),assigned:assigned[p.id]||''})),missing:L.missing(wx,d)})
+ },
+ commit(d){L.write(wx,d);this.refresh(d)},
+ keepPending(pending){const d=P.clone(this.data.draft);d.pending=pending;L.write(wx,d);this.setData({editing:pending?pending.editing:'',memoryTitle:pending?pending.title:'',memoryText:pending?pending.text:''});this.refresh(d,pending?pending.selected:[])},
+ working(overrides={}){return {editing:this.data.editing,title:this.data.memoryTitle,text:this.data.memoryText,selected:this.data.selected,...overrides}},
+ selectScope(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d.scope=Number(e.detail.value);try{this.commit(d)}catch(e){fail(e)}},
+ selectRatio(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d.ratio=this.data.ratios[Number(e.detail.value)];try{this.commit(d)}catch(e){fail(e)}},
+ changeCount(e){if(this.data.busy||this.data.blocked)return;const value=e.detail.value.trim();const d=P.clone(this.data.draft);d.count=value?Number(value):0;try{this.commit(d)}catch(e){fail(e);this.setData({draft:this.data.draft})}},
+ changeText(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d[e.currentTarget.dataset.key]=e.detail.value;try{this.commit(d)}catch(e){fail(e)}},
+ async addPhotos(){
+  if(this.data.busy||this.data.blocked)return
+  if(this.data.draft.photos.length>=P.MAX_PHOTOS){fail(Error('本版最多60张'));return}
+  this.setData({busy:true,status:''})
+  try{
+   await privacy()
+   const result=await L.wxCall(wx.chooseMedia.bind(wx),{count:Math.min(9,P.MAX_PHOTOS-this.data.draft.photos.length),mediaType:['image'],sourceType:['album'],sizeType:['compressed']})
+   const added=await L.add(wx,this.data.draft,result.tempFiles)
+   this.refresh(added.draft)
+   this.setData({status:'新增 '+added.added+' 张 · 重复跳过 '+added.duplicateCount+' 张'+(added.errors.length?' · 未导入 '+added.errors.length+' 张：'+added.errors[0]:'')})
+  }catch(e){if(!/cancel/i.test(message(e)))fail(e)}finally{this.setData({busy:false})}
+ },
+ togglePhoto(e){if(this.data.busy||this.data.blocked)return;
+  const id=e.currentTarget.dataset.id,selected=new Set(this.data.selected)
+  if(selected.has(id))selected.delete(id);else selected.add(id)
+  try{this.keepPending(this.working({selected:[...selected]}))}catch(e){fail(e)}
+ },
+ setHero(e){if(this.data.busy||this.data.blocked)return;const id=e.currentTarget.dataset.id,d=P.clone(this.data.draft),p=d.photos.find(x=>x.id===id);if(!p)return
+  p.priority=!p.priority;try{this.commit(d)}catch(e){fail(e)}},
+ async remove(e){if(this.data.busy||this.data.blocked)return;
+  const id=e.currentTarget.dataset.id
+  try{const r=await modal('从当前草稿移除这张照片？手机相册原图不会删除。');if(!r.confirm)return
+   const d=L.deletePhoto(wx,this.data.draft,id);this.refresh(d,this.data.selected.filter(x=>x!==id))
+  }catch(e){fail(e)}
+ },
+ inputMemoryTitle(e){if(this.data.busy||this.data.blocked)return;try{this.keepPending(this.working({title:e.detail.value}))}catch(e){fail(e)}},
+ inputMemoryText(e){if(this.data.busy||this.data.blocked)return;try{this.keepPending(this.working({text:e.detail.value}))}catch(e){fail(e)}},
+ openMemory(e){if(this.data.busy||this.data.blocked)return;
+  const m=this.data.draft.memories.find(x=>x.id===e.currentTarget.dataset.id)
+  if(m){if(this.data.draft.pending&&(this.data.memoryText||this.data.memoryTitle||this.data.editing)){fail(Error('请先保存或取消当前正在编辑的回忆'));return}try{this.keepPending({editing:m.id,title:m.title,text:m.text,selected:m.photoIds.slice()})}catch(e){fail(e)}}
+ },
+ async cancelMemory(){if(this.data.busy||this.data.blocked)return;try{if(this.data.memoryTitle||this.data.memoryText||this.data.editing){const r=await modal('放弃本次尚未保存的回忆编辑？原已保存的回忆不会改变。');if(!r.confirm)return}this.keepPending(null)}catch(e){fail(e)}},
+ saveMemory(){if(this.data.busy||this.data.blocked)return;
+   try{
+    const {editing,selected,memoryTitle,memoryText}=this.data
+    const d=P.upsertMemory(this.data.draft,{id:editing||L.uid(),photoIds:selected,title:memoryTitle.trim(),text:memoryText.trim()})
+    d.pending=null;L.write(wx,d);this.setData({editing:'',memoryTitle:'',memoryText:'',status:'回忆已保存'});this.refresh(d,[])
+   }catch(e){fail(e)}
+ },
+ async deleteMemory(e){if(this.data.busy||this.data.blocked)return;const id=e.currentTarget.dataset.id
+   try{const r=await modal('删除这段回忆文字？关联照片会留在草稿，回到生活碎片。');if(!r.confirm)return
+    const d=P.clone(this.data.draft);d.memories=d.memories.filter(m=>m.id!==id);if(this.data.editing===id){d.pending=null;this.setData({editing:'',memoryTitle:'',memoryText:''});L.write(wx,d);this.refresh(d,[])}else this.commit(d)
+   }catch(e){fail(e)}
+ },
+ async clear(){
+  if(this.data.busy)return
+  try{const r=await modal('清除当前小程序的全部草稿、回忆文字及本地照片副本？手机原图不会删除。');if(!r.confirm)return;this.refresh(L.clear(wx,this.data.draft),[]);this.setData({editing:'',memoryTitle:'',memoryText:'',blocked:false,status:'草稿已清除'})}catch(e){fail(e)}
+ },
+ async begin(){
+   if(this.data.busy||this.data.blocked)return
+   try{
+    if(this.data.missing.length)throw Error('草稿中有 '+this.data.missing.length+' 张本地副本不可读，请修复或移除后再生成')
+    if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
+    this.pages=P.plan(this.data.draft)
+    const size=P.RATIOS[this.data.draft.ratio]
+    this.setData({step:'preview',pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
+    await this.draw(0)
+   }catch(e){this.setData({step:'edit',busy:false});fail(e)}
+ },
+ async draw(index){
+  const page=this.pages[index];if(!page)return
+  this.setData({busy:true,status:'正在生成第 '+(index+1)+' 张',ready:false})
+  try{
+    await new Promise(resolve=>wx.nextTick(resolve))
+    const canvas=await new Promise((resolve,reject)=>wx.createSelectorQuery().in(this).select('#poster').fields({node:true,size:true}).exec(res=>res&&res[0]&&res[0].node?resolve(res[0].node):reject(Error('画布未就绪'))))
+    const [w,h]=P.RATIOS[this.data.draft.ratio];canvas.width=w;canvas.height=h
+    const images={};for(const p of page.photos)images[p.id]=await downloadImage(canvas,p.path)
+    const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images)
+    this.canvas=canvas;this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+P.THEMES[page.theme].label})
+  }catch(e){this.setData({ready:false,status:message(e)});throw e}
+  finally{this.setData({busy:false})}
+ },
+ async previous(){if(!this.data.busy&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
+ async next(){if(!this.data.busy&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
+ back(){if(!this.data.busy){this.canvas=null;this.setData({step:'edit',status:'可修改草稿后重新生成',ready:false})}},
+ async saveImage(){
+  if(this.data.busy||!this.data.ready||!this.canvas)return
+  this.setData({busy:true})
+  try{
+    await privacy()
+    const [w,h]=P.RATIOS[this.data.draft.ratio]
+    const f=await new Promise((resolve,reject)=>wx.canvasToTempFilePath({canvas:this.canvas,destWidth:w,destHeight:h,fileType:'png',success:resolve,fail:reject},this))
+    await L.wxCall(wx.saveImageToPhotosAlbum.bind(wx),{filePath:f.tempFilePath})
+    wx.showToast({title:'已保存这张',icon:'success'})
+  }catch(e){fail(Error(message(e)+'；可检查微信相册权限后重试。'))}finally{this.setData({busy:false})}
+ }
+})

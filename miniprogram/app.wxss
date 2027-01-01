@@ -1,0 +1,3 @@
+page{background:#f4f0e7;color:#233c34;font-family:system-ui,sans-serif;font-size:28rpx}
+button{font-size:28rpx;border-radius:18rpx;margin:0;padding:16rpx 24rpx;line-height:1.4}
+button::after{border:0}

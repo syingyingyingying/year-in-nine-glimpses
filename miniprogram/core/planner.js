@@ -1,0 +1,115 @@
+/* Portable local planner, adapted from recap.py's explicit story associations.
+   No network, invented dates, relationships, scores, or captions. */
+const MAX_PHOTOS=60, PER_PAGE=8, MAX_PAGES=12
+const SCOPES=['年度','季度','月度','旅行','任意阶段']
+const RATIOS={'9:16':[1080,1920],'3:4':[1080,1440]}
+const THEMES={
+  memory:{label:'友情相片墙',paper:'#fcf1df',ink:'#53362c',accent:'#bb6350',panel:'#eacdb3',font:'serif',words:['朋友','家人','同学','室友','合照','合影','相聚','搭子','分别']},
+  travel:{label:'旅行明信片',paper:'#edf4ea',ink:'#244e4b',accent:'#b94b3e',panel:'#cfe4dd',font:'serif',words:['旅行','出发','城市','机场','火车','海边','看海','徒步','风景']},
+  food:{label:'觅食小票',paper:'#fff1d7',ink:'#54382b',accent:'#ba492b',panel:'#efc38d',font:'sans-serif',words:['美食','吃饭','咖啡','奶茶','甜点','火锅','餐厅','觅食','小吃','喝茶']},
+  milestone:{label:'成长存档',paper:'#173b48',ink:'#fff6d8',accent:'#dce890',panel:'#31556a',font:'sans-serif',words:['第一次','毕业','成长','工作','学会','入学','通关','答辩']},
+  season:{label:'四季色卡',paper:'#f5f3e3',ink:'#315447',accent:'#be7759',panel:'#d7e4bd',font:'serif',words:['春天','夏天','秋天','冬天','四季','赏花','花开','日出','落日']},
+  scrapbook:{label:'生活手账',paper:'#fff6df',ink:'#473a32',accent:'#ac4a55',panel:'#e8d7f0',font:'sans-serif',words:[]}
+}
+function initial(){return {v:1,scope:0,ratio:'9:16',count:0,title:'',reflection:'',photos:[],memories:[],pending:null}}
+function theme(text){
+  const hits=[]
+  for(const [key,t] of Object.entries(THEMES)) for(const w of t.words){const at=text.indexOf(w);if(at>=0)hits.push({key,at,len:w.length})}
+  hits.sort((a,b)=>a.at-b.at||b.len-a.len||a.key.localeCompare(b.key))
+  return hits.length?hits[0].key:'scrapbook'
+}
+function clean(s){return String(s||'').trim().replace(/\s+/g,' ')}
+function validate(d){
+ if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
+ if(!Array.isArray(d.photos)||!Array.isArray(d.memories)||d.photos.length>MAX_PHOTOS)throw Error('照片数量超出本版范围')
+ const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
+ for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');ids.add(p.id);digest.add(p.hash)}
+ for(const m of d.memories){if(!m.id||memIds.has(m.id)||!clean(m.text)||!Array.isArray(m.photoIds)||!m.photoIds.length)throw Error('请为每段回忆选择照片并填写原话');memIds.add(m.id)
+   for(const id of m.photoIds){if(!ids.has(id)||assigned.has(id))throw Error('同一照片只能关联一段回忆');assigned.add(id)}
+ }
+ if(d.pending&&(!Array.isArray(d.pending.selected)||d.pending.selected.some(id=>!ids.has(id))||typeof d.pending.title!=='string'||typeof d.pending.text!=='string'))throw Error('未保存的回忆格式不正确')
+ return d
+}
+function clone(d){return JSON.parse(JSON.stringify(d))}
+function removePhoto(d,id){
+ const n=clone(d);if(n.memories.some(m=>m.photoIds.length===1&&m.photoIds[0]===id))throw Error('这张是某段回忆的唯一照片。请先修改该回忆的关联，避免丢失原话。');n.photos=n.photos.filter(p=>p.id!==id)
+ if(n.pending)n.pending.selected=n.pending.selected.filter(k=>k!==id)
+ n.memories=n.memories.map(m=>({...m,photoIds:m.photoIds.filter(k=>k!==id)})).filter(m=>m.photoIds.length)
+ return validate(n)
+}
+function upsertMemory(d,m){
+ const n=clone(d); const chosen=new Set(m.photoIds)
+ if(chosen.size!==m.photoIds.length)throw Error('选图重复')
+ // Require explicit removal from old memory instead of silently moving; retain all old wording.
+ for(const old of n.memories)if(old.id!==m.id&&old.photoIds.some(x=>chosen.has(x)))throw Error('有照片已关联其他回忆，请先在原回忆中取消')
+ const at=n.memories.findIndex(x=>x.id===m.id)
+ if(at<0)n.memories.push(clone(m));else n.memories[at]=clone(m)
+ return validate(n)
+}
+function splitGroups(d){
+ const by=new Map(d.photos.map(p=>[p.id,p])); const linked=new Set()
+ const groups=d.memories.map(m=>{m.photoIds.forEach(id=>linked.add(id));return {key:m.id,title:clean(m.title)||'值得记住的事',quote:clean(m.text),theme:theme(clean(m.title)+' '+clean(m.text)),photos:m.photoIds.map(id=>by.get(id))}})
+ const others=d.photos.filter(p=>!linked.has(p.id))
+ if(others.length)groups.push({key:'unlinked',title:'生活碎片',quote:'',theme:'scrapbook',photos:others})
+ return groups
+}
+function plan(d){
+ validate(d);if(!d.photos.length)throw Error('先选择照片')
+ const groups=splitGroups(d), min=groups.reduce((s,g)=>s+Math.ceil(g.photos.length/PER_PAGE),0)
+ if(min>MAX_PAGES)throw Error('回忆分组过多，请减少或合并同类回忆')
+ const count=d.count||min
+ if(count<min||count>d.photos.length)throw Error('这批照片适合 '+min+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；不能因压缩张数丢照片或混写不同回忆')
+ const counts=groups.map(g=>Math.ceil(g.photos.length/PER_PAGE))
+ for(let i=min;i<count;i++){
+  const options=groups.map((g,j)=>({j,load:g.photos.length/counts[j]})).filter(x=>groups[x.j].photos.length>counts[x.j]).sort((a,b)=>b.load-a.load||a.j-b.j)
+  counts[options[0].j]++
+ }
+ const pages=[]
+ groups.forEach((g,j)=>{
+   for(let i=0;i<counts[j];i++){
+    const start=Math.round(i*g.photos.length/counts[j]),end=Math.round((i+1)*g.photos.length/counts[j])
+    const photos=g.photos.slice(start,end),hero=photos.find(x=>x.priority)||photos[0]
+    pages.push({theme:g.theme,group:g.key,title:g.title+(counts[j]>1?' '+(i+1)+'/'+counts[j]:''),quote:g.quote,photos,heroId:hero.id,refl:''})
+   }
+ })
+ if(clean(d.title)){const first=pages[0];first.chapter=first.title;first.title=clean(d.title)}
+ else if(pages[0].group==='unlinked')pages[0].title=SCOPES[d.scope]+'回忆'
+ pages[pages.length-1].refl=clean(d.reflection)
+ const ids=pages.flatMap(p=>p.photos.map(x=>x.id));if(ids.length!==d.photos.length||new Set(ids).size!==ids.length)throw Error('素材覆盖核验失败')
+ return pages
+}
+function fit(p,b){const f=Math.min(b.w/p.width,b.h/p.height);const w=p.width*f,h=p.height*f;return {x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h}}
+function rowPatterns(n){if(!n)return [[]];const out=[];for(let k=1;k<=Math.min(3,n);k++)for(const rest of rowPatterns(n-k))out.push([k,...rest]);return out}
+function layout(page,rect){
+ const gap=22,frame=12,photos=page.photos
+ let best=null
+ for(const pattern of rowPatterns(photos.length)){
+   let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:(rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2}})
+   const available=rect.h-(rows.length-1)*gap
+   const total=rows.reduce((s,r)=>s+r.height,0)
+   if(available<=0||total<=0)continue
+   let y=rect.y;const boxes=[]
+   for(const row of rows){
+     const rh=row.height*available/total
+     const weights=row.list.map(p=>Math.max(.18,Math.min(5,p.width/p.height))*(p.id===page.heroId?1.22:1)),sum=weights.reduce((a,b)=>a+b,0)
+     let x=rect.x
+     for(let i=0;i<row.list.length;i++){
+       const p=row.list[i],w=(rect.w-(row.list.length-1)*gap)*weights[i]/sum
+       if(w<=frame*2||rh<=frame*2)break
+       const b={x,y,w,h:rh},photo=fit(p,{x:x+frame,y:y+frame,w:w-2*frame,h:rh-2*frame})
+       boxes.push({id:p.id,box:b,photo});x+=w+gap
+     }
+     y+=rh+gap
+   }
+   if(boxes.length!==photos.length)continue
+   const areas=boxes.map(b=>b.photo.w*b.photo.h),heroArea=areas[boxes.findIndex(b=>b.id===page.heroId)]
+   const smallest=Math.min(...boxes.map(b=>Math.min(b.photo.w,b.photo.h)))
+   const coverage=areas.reduce((a,b)=>a+b,0)/(rect.w*rect.h)
+   const heroRelative=heroArea/Math.max(...areas)
+   const score=coverage+.15*Math.min(1,smallest/150)+.19*heroRelative
+   if(!best||score>best.score)best={boxes,score,coverage,smallest,heroRelative}
+ }
+ if(!best)throw Error('这页无法安全排版，请增加张数')
+ return best
+}
+module.exports={initial,validate,clone,upsertMemory,removePhoto,theme,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

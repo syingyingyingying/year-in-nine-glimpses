@@ -1,0 +1,62 @@
+<view class="shell">
+ <view class="brand"><text class="brandmark">YING</text><text class="brandname">YEAR IN NINE GLIMPSES</text></view>
+ <block wx:if="{{step==='edit'}}">
+  <view class="cover">
+   <text class="eyebrow">把回忆做成礼物</text>
+   <view class="headline"><view>有些日子，</view><view>值得再看一遍。</view></view>
+   <view class="lede">不是让照片排队，是把你亲口讲的故事放进画面。照片和草稿只保存在小程序本地。</view>
+  </view>
+  <view class="card">
+   <view class="section"><text class="number">01</text> 这次回顾什么？</view>
+   <picker range="{{scopes}}" value="{{draft.scope}}" bindchange="selectScope"><view class="pick">{{scopes[draft.scope]}}回顾 <text>⌄</text></view></picker>
+   <input class="input" maxlength="36" value="{{draft.title}}" data-key="title" bindinput="changeText" placeholder="给这段日子起个名字（可选）"/>
+   <view class="row">
+    <picker class="flex" range="{{ratios}}" value="{{draft.ratio==='3:4'?1:0}}" bindchange="selectRatio"><view class="pick">{{draft.ratio}} 比例 <text>⌄</text></view></picker>
+    <input class="input flex" type="number" value="{{draft.count||''}}" bindblur="changeCount" placeholder="张数：自动"/>
+   </view>
+   <text class="hint">首版支持 1–12 张成品，每页最多 8 张照片。留空按故事自动分配。</text>
+  </view>
+  <view class="card">
+   <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / 60</text></view>
+   <button class="accent" disabled="{{busy||blocked}}" bindtap="addPhotos">＋ 从相册加入照片</button>
+   <text class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。</text>
+   <view wx:if="{{missing.length}}" class="alert">有 {{missing.length}} 张本地副本不可用，需修复或移除才能继续。</view>
+   <view class="grid">
+    <view class="tile {{item.selected?'chosen':''}}" wx:for="{{tiles}}" wx:key="id">
+     <image class="thumb" mode="aspectFit" src="{{item.path}}" data-id="{{item.id}}" bindtap="togglePhoto"/>
+     <view class="tilebar"><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
+      <text class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
+      <text class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
+     </view>
+    </view>
+   </view>
+  </view>
+  <view class="card">
+    <view class="section"><text class="number">03</text> 这些照片背后有什么故事？</view>
+    <view class="prompt">最想记住的人和事是什么？有没有一句只有当时的你才懂的话？可以只讲一件小事。</view>
+    <view class="label">已选 {{selected.length}} 张照片 · {{editing?'编辑回忆':'添加回忆'}}</view>
+    <input class="input" maxlength="28" value="{{memoryTitle}}" bindinput="inputMemoryTitle" placeholder="例如：第一次一个人出发"/>
+    <textarea class="input textarea" maxlength="120" value="{{memoryText}}" bindinput="inputMemoryText" placeholder="写你自己的话，我们不替你编造。"/>
+    <view class="row"><button class="accent flex" bindtap="saveMemory">保存这段回忆</button><button class="soft" bindtap="cancelMemory">取消编辑</button></view>
+    <view class="memory" wx:for="{{draft.memories}}" wx:key="id">
+      <view class="flex"><text class="memtitle">{{item.title||'一段回忆'}}</text><view class="hint">{{item.photoIds.length}} 张 · {{item.text}}</view></view>
+      <text class="link" data-id="{{item.id}}" bindtap="openMemory">修改</text>
+      <text class="link delete" data-id="{{item.id}}" bindtap="deleteMemory">删除</text>
+    </view>
+    <textarea class="input smalltextarea" maxlength="90" value="{{draft.reflection}}" data-key="reflection" bindinput="changeText" placeholder="想留给自己的一句话（可选）"/>
+  </view>
+  <view wx:if="{{status}}" class="status">{{status}}</view>
+  <view class="actions"><button class="primary" disabled="{{busy||blocked}}" bindtap="begin">生成我的回忆礼物 →</button><button class="quiet" disabled="{{busy}}" bindtap="clear">清除本地草稿</button></view>
+ </block>
+ <block wx:else>
+  <view class="previewtop">
+   <text class="section">回忆礼物 · {{pageIndex+1}} / {{pageCount}}</text>
+   <text class="hint">{{status}}</text>
+  </view>
+  <view class="canvasframe"><canvas type="2d" id="poster" style="width:664rpx;height:{{canvasHeight}}rpx"/></view>
+  <view class="row controls"><button class="soft flex" disabled="{{busy||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>
+  <button class="primary" disabled="{{busy||!ready}}" bindtap="saveImage">保存当前海报到相册</button>
+  <button class="quiet" disabled="{{busy}}" bindtap="back">返回改故事和照片</button>
+ </block>
+ <view class="foot">本地开发预览 · 不上传照片 · 不虚构经历</view>
+</view>
