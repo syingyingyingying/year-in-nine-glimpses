@@ -67,6 +67,19 @@ def normalize_input(raw):
         value=raw.get(key,'')
         if not isinstance(value,str) or len(value)>12000:raise ValueError('每个故事输入框最多12000字')
         out[key]=value
+    memories=raw.get('memories',[])
+    if not isinstance(memories,list) or len(memories)>24:raise ValueError('最多记录24段照片回忆')
+    out['memories']=[];linked=set()
+    for item in memories:
+        if not isinstance(item,dict):raise ValueError('回忆记录格式无效')
+        title=item.get('title','');text=item.get('text','');ids=item.get('photo_ids',[])
+        if not isinstance(title,str) or len(title)>120 or not isinstance(text,str) or not text.strip() or len(text)>12000:
+            raise ValueError('请填写自己的回忆文字（最多12000字）')
+        if not isinstance(ids,list) or any(not isinstance(k,str) or not re.fullmatch(r'[0-9]{4,}',k) for k in ids):
+            raise ValueError('回忆照片编号无效')
+        if len(ids)!=len(set(ids)) or linked.intersection(ids):raise ValueError('同一张照片只能指定给一段回忆')
+        linked.update(ids)
+        out['memories'].append(dict(title=title,text=text,photo_ids=ids))
     return out
 
 
@@ -246,10 +259,13 @@ def _partition(rows,count,assignment,*,story_order=False):
 def _design(text,rows,look,used):
     # Aesthetic suggestion only. Keywords never create facts or relationships.
     t=text.casefold()
-    for pack,words in DESIGN_WORDS:
-        if any(word in t for word in words):
-            alternatives={'airmail':'scrapbook','menu':'pop','memory_wall':'scrapbook','season_album':'pop','quest_log':'cinema','pop':'scrapbook'}
-            return alternatives.get(pack,pack) if used and pack==used[-1] else pack
+    matches=[(t.find(word),-len(word),pack) for pack,words in DESIGN_WORDS for word in words if word in t]
+    if matches:
+        # The beginning of the user's heading is usually the chosen topic;
+        # incidental mentions later in a sentence should not override it.
+        pack=min(matches)[2]
+        alternatives={'airmail':'scrapbook','menu':'pop','memory_wall':'scrapbook','season_album':'pop','quest_log':'cinema','pop':'scrapbook'}
+        return alternatives.get(pack,pack) if used and pack==used[-1] else pack
     labels=Counter(k for a in rows for k in smart.visual_labels(a))
     for key,n in labels.most_common():
         pack={'food':'menu','person':'memory_wall','city':'airmail','nature':'season_album',
@@ -271,10 +287,17 @@ def _build(project,raw):
     root=Path(project);basis,assets,board=snapshot(root);raw=normalize_input(raw)
     chosen=_select(assets,board);rows,range_excluded,undated_kept=_period_filter(chosen,raw)
     if not rows:raise ValueError('这个时间范围没有可选照片；可更改范围或保留未知时间照片')
-    n=len(rows);entries=timeline_entries(raw['timeline']);year_set={int(m[:4]) for a in rows if (m:=date_info.valid_month(a))}
+    n=len(rows);entries=timeline_entries(raw['timeline']);memory_start=len(entries)
+    entries.extend(dict(label=m['title'],text=m['text'],raw=m['text'],period=None,explicit_photo_ids=m['photo_ids']) for m in raw['memories'])
+    year_set={int(m[:4]) for a in rows if (m:=date_info.valid_month(a))}
     year=next(iter(year_set)) if len(year_set)==1 else None
     assignment={};match_basis={}
+    eligible_ids={a['id'] for a in rows}
+    explicit={key:memory_start+j for j,m in enumerate(raw['memories']) for key in m['photo_ids']}
+    missing_memory_ids=sorted(set(explicit)-eligible_ids)
     for a in rows:
+        if a['id'] in explicit:
+            assignment[a['id']]=explicit[a['id']];match_basis[a['id']]='owner_link';continue
         candidates=[(i,e) for i,e in enumerate(entries) if e['period'] and _matches(a,e['period'],year)]
         if candidates:
             i,_=min(candidates,key=lambda x:(not bool(x[1]['period']['day']),x[1]['period']['end']-x[1]['period']['start'],x[0]))
@@ -282,6 +305,7 @@ def _build(project,raw):
             continue
         notes=[]
         for i,e in enumerate(entries):
+            if 'explicit_photo_ids' in e:continue
             # Do not override actual date evidence with a word match.
             if e['period'] and date_info.valid_month(a):continue
             strength=_note_match(a,e)
@@ -305,7 +329,7 @@ def _build(project,raw):
         if other_pages<1 or other_pages>len(others):raise ValueError('无法安排当前张数，请调整张数')
         buckets=_partition(matched,matched_pages,assignment,story_order=True)+_partition(others,other_pages,assignment)
     else:
-        buckets=_partition(rows,count,assignment)
+        buckets=_partition(rows,count,assignment,story_order=bool(assignment))
     pages=[];details=[];used_packs=[];shown=set()
     # High-level user words are quotes, not descriptions inferred from a photograph.
     highlights=[s.strip() for s in raw['highlights'].splitlines() if s.strip()]
@@ -327,7 +351,7 @@ def _build(project,raw):
                 title=' / '.join(e['label'] or '记忆' for e in selected_entries)
                 subtitle=' / '.join(excerpt(e['text'],25) for e in selected_entries)
             shown.update(chosen);linked=[a['id'] for a in bucket if assignment.get(a['id']) in chosen]
-            quote_source='本人叙述；仅依据已知时间或本人已有说明匹配，不推断照片中的经历'
+            quote_source=('本人指定回忆照片与原话' if linked and all(match_basis[k]=='owner_link' for k in linked) else '本人叙述；仅依据已知时间、本人指定照片或已有说明匹配，不推断照片中的经历')
         elif next(((j,e) for j,e in unlinked if j not in shown),None):
             j,e=next((j,e) for j,e in unlinked if j not in shown);shown.add(j)
             title='记忆｜'+excerpt(e['text'],18);subtitle=excerpt(e['raw'],54);quote_source='本人叙述；无可核实时间对应，不假装照片与事件相符'
@@ -363,7 +387,7 @@ def _build(project,raw):
                  matched_timeline_index=i,title=page['title'],subtitle=page['subtitle'],reflection_excerpt=footer,
                  all_matches=sorted(matches),photo_count=len(bucket)))
     return dict(format='ying-recap-draft-1',basis=basis,story=raw,selected=n,range_excluded=range_excluded,undated_kept=undated_kept,source_selected=len(chosen),page_count=count,
-        timeline=entries,matched_photo_count=len(assignment),match_basis=match_basis,displayed_timeline=sorted(shown),
+        timeline=entries,matched_photo_count=len(assignment),owner_link_count=sum(v=='owner_link' for v in match_basis.values()),missing_memory_ids=missing_memory_ids,match_basis=match_basis,displayed_timeline=sorted(shown),
         unplaced_timeline=[i for i in range(len(entries)) if i not in shown],
         unused_highlights=[i for i in range(len(highlights)) if i not in hi_used],
         details=details),pages,{a['id']:a for a in rows}

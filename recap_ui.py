@@ -5,11 +5,12 @@ import tkinter as tk
 from tkinter import ttk,messagebox
 from PIL import ImageTk
 import recap
+from recap_interview_ui import InterviewDialog
 
 
 class RecapDialog:
     def __init__(self,studio,project):
-        self.studio=studio;self.project=project;self.manifest=None;self.images={}
+        self.studio=studio;self.project=project;self.manifest=None;self.images={};self.memories=[]
         self.win=tk.Toplevel(studio.root);self.win.title('YING · 把自己的故事变成一份礼物')
         self.win.transient(studio.root);self.win.grab_set()
         body=ttk.Frame(self.win,padding=14);body.pack(fill='both',expand=True)
@@ -35,6 +36,10 @@ class RecapDialog:
         ttk.Label(left,text='如 2026-11 或 2026-11-28；留空用全部已选素材。',style='Small.TLabel').pack(anchor='w')
         ttk.Label(left,text='给这段日子起个名字（可选）').pack(anchor='w')
         ttk.Entry(left,textvariable=self.title).pack(fill='x',pady=(2,5))
+        interview=ttk.Frame(left);interview.pack(fill='x',pady=4)
+        ttk.Button(interview,text='跟着照片聊几句（推荐）',style='Accent.TButton',command=self.open_interview).pack(side='left')
+        ttk.Button(interview,text='我的回答',command=self.manage).pack(side='left',padx=5)
+        self.memory_label=ttk.Label(left,text='尚未记录照片回忆，也可以直接自由讲述。',wraplength=420);self.memory_label.pack(anchor='w')
         self.fields={}
         for key,label,prompt,height in [
             ('timeline','经历了什么？','可以直接讲，或每行写“3月：……”“6月12日：……”；只知道大概时间也可以。',6),
@@ -56,6 +61,48 @@ class RecapDialog:
         for v in (self.scope,self.count,self.look,self.title,self.period_start,self.period_end):v.trace_add('write',lambda *_:self.changed())
         for box in self.fields.values():
             box.bind('<<Modified>>',self.edited)
+    def open_interview(self):
+        if self.studio.busy:return
+        try:InterviewDialog(self)
+        except (ValueError,KeyError,OSError) as e:messagebox.showerror('无法打开回忆',str(e),parent=self.win)
+    def memory_changed(self):
+        n=sum(len(m['photo_ids']) for m in self.memories)
+        self.memory_label.configure(text=f'已记录 {len(self.memories)} 段本人回忆，明确关联 {n} 张照片。')
+        self.changed()
+    def manage(self):
+        if self.studio.busy:return
+        if not self.memories:return messagebox.showinfo('我的回答','暂时还没有照片回忆。',parent=self.win)
+        win=tk.Toplevel(self.win);win.title('查看与修改我的回忆');win.transient(self.win);win.grab_set()
+        body=ttk.Frame(win,padding=12);body.pack(fill='both',expand=True)
+        listing=tk.Listbox(body,width=46,height=8,exportselection=False);listing.pack(fill='x')
+        box=tk.Text(body,width=46,height=6,wrap='word');box.pack(fill='x',pady=4)
+        info=ttk.Label(body,text='',wraplength=420);info.pack(anchor='w')
+        def choose(*_):
+            if not listing.curselection():return
+            m=self.memories[listing.curselection()[0]]
+            box.delete('1.0','end');box.insert('end',m['text'])
+            info.configure(text='已关联照片：'+('、'.join(m['photo_ids']) or '无，作为本人原话'))
+        def refresh():
+            listing.delete(0,'end')
+            for m in self.memories:listing.insert('end',f"{len(m['photo_ids'])}张 · {m['text'][:25]}")
+            if self.memories:listing.selection_set(0);choose()
+            else:box.delete('1.0','end');info.configure(text='没有更多回忆')
+        def update():
+            if not listing.curselection():return
+            value=box.get('1.0','end-1c').strip()
+            if not value:return messagebox.showinfo('请填写','可删除此段，或保留一段原话。',parent=win)
+            i=listing.curselection()[0];self.memories[i]['text']=value;self.memory_changed();refresh()
+        def remove():
+            if listing.curselection():self.memories.pop(listing.curselection()[0]);self.memory_changed();refresh()
+        def close():
+            win.destroy()
+            if self.win.winfo_exists():self.win.grab_set()
+        listing.bind('<<ListboxSelect>>',choose)
+        t=ttk.Frame(body);t.pack(fill='x')
+        ttk.Button(t,text='保存这段原话',command=update).pack(side='left')
+        ttk.Button(t,text='移除这段回忆',command=remove).pack(side='left',padx=5)
+        ttk.Button(t,text='返回',command=close).pack(side='right')
+        win.protocol('WM_DELETE_WINDOW',close);refresh()
     def edited(self,event):
         if event.widget.edit_modified():
             event.widget.edit_modified(False);self.changed()
@@ -66,7 +113,7 @@ class RecapDialog:
     def input(self):
         return recap.normalize_input(dict(scope=self.scope_map[self.scope.get()],look=self.look_map[self.look.get()],
             count='auto' if self.count.get()=='自动' else int(self.count.get()),title=self.title.get(),
-            period_start=self.period_start.get(),period_end=self.period_end.get(),include_undated=self.include_undated.get(),
+            period_start=self.period_start.get(),period_end=self.period_end.get(),include_undated=self.include_undated.get(),memories=self.memories,
             **{k:v.get('1.0','end-1c') for k,v in self.fields.items()}))
     def preview(self):
         if self.studio.busy:return
@@ -82,8 +129,8 @@ class RecapDialog:
         self.chooser['values']=[f'{r["page"]:02d}｜{r["title"][:18]}' for r in m['details']]
         self.chooser.current(0);self.show_page()
         extras=len(m['unplaced_timeline'])+len(m['unused_highlights'])
-        self.info.configure(text=f"{m['selected']} 张照片 → {m['page_count']} 张回忆成品；{m['matched_photo_count']} 张由真实时间或本人已有说明匹配故事。{(' 范围筛除 '+str(m['range_excluded'])+' 张；保留时间未知 '+str(m['undated_kept'])+' 张。') if m['story']['period_start'] or m['story']['period_end'] else ''}"+(f" {extras} 条原话未进入图面，完整保留在私人故事文件；可增张数。"
-            if extras else " 原话完整留存，感受不由程序代写。")+(f" {len(m['small_photo_warning_pages'])} 页有小图提醒，可选更多张数。" if m['small_photo_warning_pages'] else ""))
+        self.info.configure(text=f"{m['selected']} 张照片 → {m['page_count']} 张回忆成品；{m['matched_photo_count']} 张有依据关联故事（其中 {m['owner_link_count']} 张本人亲自关联）。{(' 范围筛除 '+str(m['range_excluded'])+' 张；保留时间未知 '+str(m['undated_kept'])+' 张。') if m['story']['period_start'] or m['story']['period_end'] else ''}"+(f" {extras} 条原话未进入图面，完整保留在私人故事文件；可增张数。"
+            if extras else " 原话完整留存，感受不由程序代写。")+(f" {len(m['missing_memory_ids'])} 张关联照片不在当前范围，原话仍保留。" if m['missing_memory_ids'] else "")+(f" {len(m['small_photo_warning_pages'])} 页有小图提醒，可选更多张数。" if m['small_photo_warning_pages'] else ""))
         self.save_btn.configure(state='normal')
     def show_page(self,*_):
         if not self.manifest:return
