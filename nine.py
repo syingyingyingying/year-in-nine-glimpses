@@ -206,10 +206,10 @@ def protect(im,regions):
         im.paste(block.resize((1,1)).resize(block.size),rect)
     return im
 
-def poster(root,p,index,assets):
+def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.END):
     style=p['style']
     ink,accent=p['ink'],p['accent']
-    canvas=Image.new('RGB',(1080,1920),p['bg'])
+    canvas=Image.new('RGB',(1080,height),p['bg'])
     d=ImageDraw.Draw(canvas)
     texts=[]
     modern=p.get('edition')==2
@@ -237,8 +237,8 @@ def poster(root,p,index,assets):
         with Image.open(path) as src:
             return protect(src.convert('RGB'),a['redact'])
     if p.get('edition')==3:
-        records=album.render(canvas,p,assets,load_photo,line)
-        return canvas,photo_report(records,texts,style)
+        records=album.render(canvas,p,assets,load_photo,line,background_fn=background_fn or album.background,end_y=end_y)
+        return canvas,photo_report(records,texts,style,canvas.size)
     if modern:
         editorial.paper(canvas,p)
         editorial.heading(canvas,p,line,index)
@@ -330,7 +330,7 @@ def poster(root,p,index,assets):
                             lead=s.get('lead',j==0),hash=a['hash']))
     return canvas,photo_report(records,texts,style)
 
-def photo_report(records,texts,style):
+def photo_report(records,texts,style,canvas_size=(1080,1920)):
     for record in records:
         x,y,w,h=record['pixels']
         check(not any(editorial.intersects((x,y,x+w,y+h),t[1]) for t in texts),
@@ -338,7 +338,7 @@ def photo_report(records,texts,style):
     sizes=[r.get('photo_size',r['pixels'][2:]) for r in records]
     areas=[w*h for w,h in sizes]
     lead_area=max((area for area,r in zip(areas,records) if r['lead']),default=0)
-    return dict(photos=records,text=texts,coverage=sum(areas)/2073600,
+    return dict(photos=records,text=texts,coverage=sum(areas)/(canvas_size[0]*canvas_size[1]),
                        lead_is_largest=lead_area==max(areas),style=style)
 
 def render(root,only=None,auto=False):
@@ -421,10 +421,13 @@ if __name__=='__main__':
     elif command=='plan':
         plan(root)
     elif command=='export' and args and args[0]=='--approved':
-        if args[1:]==['--changed']:
+        if len(args)==3 and args[1]=='--aspect':
+            import aspect_export
+            aspect_export.export(root,args[2])
+        elif args[1:]==['--changed']:
             render(root,auto=True)
         else:
             render(root,[int(i) for i in args[1:]] or None)
     else:
-        sys.exit('import PROJECT SOURCE [NOTES] | plan PROJECT | export PROJECT --approved [PAGE ... | --changed]')
+        sys.exit('import PROJECT SOURCE [NOTES] | plan PROJECT | export PROJECT --approved [PAGE ... | --changed | --aspect 3:4|4:5|1:1]')
 

@@ -13,6 +13,7 @@ import editorial
 import album
 import layout_choices
 import photo_edit
+import aspect_export
 from quick_edit_ui import QuickEdit
 from style_ui import StyleDialog
 from review_ui import PhotoReview
@@ -71,7 +72,7 @@ class Studio:
         style.map('Accent.TButton',background=[('active','#39776a')])
         header=ttk.Frame(root,padding=(24,18,24,12));header.pack(fill='x')
         ttk.Label(header,text='YING | Year in Nine Glimpses  /  年度九格',style='Title.TLabel').pack(anchor='w')
-        ttk.Label(header,text='本地相册 → 9页可编辑草稿 → 1080 × 1920 成品；不会上传或发布照片。',style='Small.TLabel').pack(anchor='w',pady=(4,0))
+        ttk.Label(header,text='本地相册 → 9页可编辑草稿 → 多比例成品；不会上传或发布照片。',style='Small.TLabel').pack(anchor='w',pady=(4,0))
         body=ttk.Frame(root,padding=(24,0,24,12));body.pack(fill='both',expand=True)
         body.columnconfigure(0,weight=1);body.columnconfigure(1,weight=2)
         left=ttk.Frame(body,padding=(0,0,18,0));left.grid(row=0,column=0,sticky='nsew')
@@ -108,6 +109,7 @@ class Studio:
         ttk.Button(refine,text='换图 / 加图 / 移出 / 换页',command=self.open_quick).pack(side='left')
         ttk.Button(refine,text='撤回最近精修',command=self.undo_quick).pack(side='left',padx=5)
         ttk.Button(refine,text='相框 / 字体',command=self.open_style).pack(side='left',padx=5)
+        ttk.Button(refine,text='其他比例',command=self.open_aspect).pack(side='left',padx=5)
         ttk.Button(refine,text='打开最新成品目录',command=self.open_output).pack(side='right')
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
         ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
@@ -156,7 +158,7 @@ class Studio:
         try:self.load(p,nine.read(Path(p)/'board_plan.json'))
         except Exception as e: messagebox.showerror('无法打开',str(e))
     def load(self,p,pages):
-        self.project=Path(p);self.pages=pages;self.assets={a['id']:a for a in nine.read(self.project/'assets.json')}
+        self.project=Path(p);self.pages=pages;self.last_output=None;self.assets={a['id']:a for a in nine.read(self.project/'assets.json')}
         self.refresh(0)
     def refresh(self,index):
         self.listbox.delete(0,'end')
@@ -256,6 +258,58 @@ class Studio:
         p,i=self.project,self.i
         self.start('正在恢复最近精修前的草稿……',lambda:photo_edit.undo(p),
                    lambda pages:(setattr(self,'pages',pages),self.refresh(i)))
+    def open_aspect(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存并预览本页，再导出其他比例。')
+        project,index=self.project,self.i+1
+        win=tk.Toplevel(self.root);win.title('独立比例导出 · 自动重排')
+        win.transient(self.root);win.grab_set()
+        body=ttk.Frame(win,padding=14);body.pack(fill='both',expand=True)
+        ttk.Label(body,text='不裁切照片，不拉伸原海报。竖版原稿与成品保持不变。').pack(anchor='w')
+        choice=tk.StringVar(value='3:4')
+        combo=ttk.Combobox(body,textvariable=choice,values=list(aspect_export.RATIOS),state='readonly')
+        combo.pack(anchor='w',pady=8)
+        view=ttk.Label(body,text='选择比例后预览当前页',anchor='center')
+        view.pack(fill='both',expand=True)
+        status=tk.StringVar(value='3:4 / 4:5 / 1:1 · 全套九张独立存放')
+        ttk.Label(body,textvariable=status,wraplength=490).pack(pady=5)
+        buttons=ttk.Frame(body);buttons.pack(fill='x')
+        accepted={}
+        def invalidate(*_):
+            accepted.clear();apply.configure(state='disabled')
+            view.configure(image='',text='比例已改变，请重新预览。')
+        def show(result,ratio):
+            if not win.winfo_exists() or choice.get()!=ratio:return
+            basis,im,report=result
+            accepted.update(ratio=ratio,basis=basis)
+            im.thumbnail((460,460));win.image=ImageTk.PhotoImage(im)
+            view.configure(image=win.image,text='')
+            status.set(f'{ratio} · {len(report["photos"])} 张照片 · 照片占比 {report["coverage"]:.0%} · 预览第{index}页'+'\n'+' '.join(report['warnings']))
+            apply.configure(state='normal')
+        def preview():
+            if self.busy:return
+            ratio=choice.get();invalidate()
+            self.start('正在重排并验证当前页……',lambda:aspect_export.preview(project,index,ratio),
+                       lambda result:show(result,ratio))
+        def export():
+            if self.busy or not accepted or accepted['ratio']!=choice.get():return
+            if not messagebox.askyesno('确认独立导出','将按所选比例重新生成九页；过密或文字放不下时停止，不会删照片或覆盖旧成品。确认导出？',parent=win):return
+            ratio,basis=accepted['ratio'],accepted['basis']
+            win.destroy()
+            def done(out):
+                self.last_output=out
+                with Image.open(out/'preview.png') as im:
+                    im.thumbnail((400,540));self.pic=ImageTk.PhotoImage(im.copy())
+                self.preview.configure(image=self.pic,text='');self.info.set(str(out))
+                messagebox.showinfo('九图已导出',str(out/'png'))
+            self.start('正在独立重排并导出九张……',lambda:aspect_export.export(project,ratio,basis),done)
+        ttk.Button(buttons,text='预览所选比例',command=preview).pack(side='left')
+        apply=ttk.Button(buttons,text='确认独立导出九张',state='disabled',command=export);apply.pack(side='right')
+        combo.bind('<<ComboboxSelected>>',invalidate)
+
     def start_export(self):
         if not self.project:return
         if not messagebox.askyesno('确认全套成品','请确认九页文案、照片、日期与隐私均已检查。导出仅写入本地项目，不会发布。'):return
@@ -263,7 +317,7 @@ class Studio:
         def worker():
             pages=edit_page(p,i,t,s,lead);out=nine.render(p,auto=True);return pages,out
         def done(result):
-            self.pages,out=result;self.refresh(i)
+            self.pages,out=result;self.last_output=out;self.refresh(i)
             with Image.open(out/'preview.png') as im:
                 im.thumbnail((320,540));self.pic=ImageTk.PhotoImage(im.copy())
             self.preview.configure(image=self.pic,text='');self.info.set(str(out))
@@ -290,7 +344,7 @@ class Studio:
         dlg.win.grab_set()
     def open_output(self):
         if not self.project:return
-        p=latest_export(self.project)
+        p=getattr(self,'last_output',None) or latest_export(self.project)
         if not p:return messagebox.showinfo('尚无成品','先确认并导出九图。')
         if sys.platform=='win32':os.startfile(p/'png')
         else:messagebox.showinfo('成品路径',str(p/'png'))

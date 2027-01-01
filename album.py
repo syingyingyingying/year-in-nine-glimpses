@@ -77,7 +77,7 @@ def _section_rows(n, style):
     return rows
 
 
-def _place_sections(candidate,rows,boost,adaptive):
+def _place_sections(candidate,rows,boost,adaptive,end_y=END):
     sections=candidate['sections']
     weights=[(b['count'] if adaptive else 1.) * (boost if any(s['lead'] for s in candidate['slots'][b['start']:b['start']+b['count']]) else 1.) for b in sections]
     bands=[]; k=0
@@ -87,7 +87,7 @@ def _place_sections(candidate,rows,boost,adaptive):
     y=TOP; accumulated=0
     for bs,ws in bands:
         accumulated+=sum(ws)
-        end=TOP+round((END-TOP)*accumulated/total)
+        end=TOP+round((end_y-TOP)*accumulated/total)
         x=32; offset=0
         for b,w in zip(bs,ws):
             offset+=w
@@ -420,13 +420,13 @@ def section(canvas,p,b,line,j):
 
 
 
-def render(canvas,p,assets,load_photo,line):
+def render(canvas,p,assets,load_photo,line, *, background_fn=background,end_y=END):
     st=p['style']
-    background(canvas,p,line)
+    background_fn(canvas,p,line)
     sections=p['sections']
     for j,b in enumerate(sections):
         x,y,w,h=b['box']
-        if x<10 or y<TOP or x+w>1070 or y+h>END:
+        if x<10 or y<TOP or x+w>1070 or y+h>end_y:
             raise ValueError('section out of bounds')
         section(canvas,p,b,line,j)
     records=[]
@@ -436,7 +436,7 @@ def render(canvas,p,assets,load_photo,line):
         im=load_photo(a)
         x,y,w,h=s['box']
         angle=s['angle']
-        if not (x>=8 and x+w<=1072 and y>=TOP and y+h<=END and abs(angle)<=8):
+        if not (x>=8 and x+w<=1072 and y>=TOP and y+h<=end_y and abs(angle)<=8):
             raise ValueError('unsafe print')
         pad=visual_styles.pad_for([6,5,3,8,4,6,4,3,4][st],p,s)
         selected_frame=visual_styles.frame_choice(p,s)
@@ -474,7 +474,7 @@ def render(canvas,p,assets,load_photo,line):
         left=x+(w-tilted.width)//2
         top=y+(h-space-tilted.height)//2
         right,bottom=left+tilted.width,top+tilted.height
-        if min(left,top)<0 or right>1080 or bottom>1920:
+        if min(left,top)<0 or right>canvas.width or bottom>canvas.height:
             raise ValueError('print out of bounds')
         if occupied.crop((left,top,right,bottom)).getbbox():
             raise ValueError('print overlap')

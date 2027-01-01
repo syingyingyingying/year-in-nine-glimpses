@@ -153,3 +153,17 @@ python nine.py export private/book --approved --changed
 ```
 
 frame: native/white/stamp/film/color/tape/fine；font: default/sans/serif/hand/display/custom。自定义字体例：{"page":1,"font":"custom","font_file":"C:/Fonts/my-font.ttf"}。逐图相框例：{"page":1,"photo":"0003","frame":"film"}；inherit 恢复本页风格。预览输出必须新目录，含私有内容，不发布。
+
+## P11 | 多比例独立导出
+
+先保存当前页文案、主图及各项精修。在 Studio 点击“其他比例” → 选择 3:4 / 4:5 / 1:1 → 预览当前页 → 确认独立导出整套。预览后如果计划或素材发生变化，需重新预览。CLI:
+
+```bash
+python nine.py export private/book --approved --aspect 3:4
+python nine.py export private/book --approved --aspect 4:5
+python nine.py export private/book --approved --aspect 1:1
+```
+
+成品路径：`private/book/ratios/3x4/v0001/png/`（另有 `4x5`、`1x1`），原 `vXXXX` 9:16版本不变。每个独立版本包含原始计划和素材清单快照、实际重排 `ratio_layout.json`、九张PNG、预览拼图及 `qa.json`。只分享PNG；其余可能含个人信息。重排保留照片分配、源顺序、主图、说明、相框、标题字体及手工分组文字，允许分组位置变化；统一使用新比例的紧凑标题区，不保证还原旧版手工几何。保留源比例，不进行自动裁切。无法满足安全尺寸或文字约束时报告页码并停止整次发布；已生成历史不覆盖。预览只检查当前页，全套导出再验证其余八页。
+
+由 87 张公开 CC0 照片实际验证三个比例；200 张公开测试照片验证 3:4。所有照片保持唯一且完整。极密的方形页面仍可能使小图变小；必要时选更高比例。未实现特殊字形/自选局部裁剪、自由拖拽；桌面 GUI 交互尚待实机验收。
