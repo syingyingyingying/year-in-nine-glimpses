@@ -34,3 +34,6 @@ Thumbs.db
 *.pth
 vision-model/
 models/
+
+# Local private interview drafts
+.ying-recap-draft.json*

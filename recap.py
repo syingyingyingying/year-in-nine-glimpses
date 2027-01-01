@@ -2,7 +2,7 @@
 
 This is an independent output path. Existing nine-page projects, captions,
 cropping, privacy masks, originals, and old exports are never overwritten.
-Dates only link photos to the user's narrative when actually present.
+Dates help find candidates; only user-confirmed links or matching owner notes associate stories.
 """
 import argparse
 from collections import Counter
@@ -291,23 +291,21 @@ def _build(project,raw):
     entries.extend(dict(label=m['title'],text=m['text'],raw=m['text'],period=None,explicit_photo_ids=m['photo_ids']) for m in raw['memories'])
     year_set={int(m[:4]) for a in rows if (m:=date_info.valid_month(a))}
     year=next(iter(year_set)) if len(year_set)==1 else None
-    assignment={};match_basis={}
+    assignment={};match_basis={};date_candidates={}
     eligible_ids={a['id'] for a in rows}
     explicit={key:memory_start+j for j,m in enumerate(raw['memories']) for key in m['photo_ids']}
     missing_memory_ids=sorted(set(explicit)-eligible_ids)
     for a in rows:
         if a['id'] in explicit:
             assignment[a['id']]=explicit[a['id']];match_basis[a['id']]='owner_link';continue
-        candidates=[(i,e) for i,e in enumerate(entries) if e['period'] and _matches(a,e['period'],year)]
-        if candidates:
-            i,_=min(candidates,key=lambda x:(not bool(x[1]['period']['day']),x[1]['period']['end']-x[1]['period']['start'],x[0]))
-            assignment[a['id']]=i;match_basis[a['id']]='time'
-            continue
+        candidates=[i for i,e in enumerate(entries) if e['period'] and _matches(a,e['period'],year)]
+        if candidates:date_candidates[a['id']]=candidates
         notes=[]
         for i,e in enumerate(entries):
             if 'explicit_photo_ids' in e:continue
-            # Do not override actual date evidence with a word match.
-            if e['period'] and date_info.valid_month(a):continue
+            # Matching time is useful for narrowing photos, never proof of
+            # an event. A known conflicting date also prevents a note match.
+            if e['period'] and date_info.valid_month(a) and i not in candidates:continue
             strength=_note_match(a,e)
             if strength:notes.append((strength,-i,i))
         if notes:
@@ -351,13 +349,13 @@ def _build(project,raw):
                 title=' / '.join(e['label'] or '记忆' for e in selected_entries)
                 subtitle=' / '.join(excerpt(e['text'],25) for e in selected_entries)
             shown.update(chosen);linked=[a['id'] for a in bucket if assignment.get(a['id']) in chosen]
-            quote_source=('本人指定回忆照片与原话' if linked and all(match_basis[k]=='owner_link' for k in linked) else '本人叙述；仅依据已知时间、本人指定照片或已有说明匹配，不推断照片中的经历')
+            quote_source=('本人指定回忆照片与原话' if linked and all(match_basis[k]=='owner_link' for k in linked) else '本人叙述与已有文字说明对应；日期只筛选，不证明照片中的经历')
         elif next(((j,e) for j,e in unlinked if j not in shown),None):
             j,e=next((j,e) for j,e in unlinked if j not in shown);shown.add(j)
-            title='记忆｜'+excerpt(e['text'],18);subtitle=excerpt(e['raw'],54);quote_source='本人叙述；无可核实时间对应，不假装照片与事件相符'
+            title='相册片段 '+str(p);subtitle='原话（未关联照片）｜'+excerpt(e['raw'],45);quote_source='本人原话单独展示；未确认照片与这个事件有关'
         elif next((j for j in range(len(highlights)) if j not in hi_used),None) is not None:
             j=next(j for j in range(len(highlights)) if j not in hi_used);hi_used.add(j)
-            title='想记住｜'+excerpt(highlights[j],18);subtitle=excerpt(highlights[j],54) if p==1 or len(_clean(highlights[j]))>18 else '';quote_source='本人原话；未自动关联特定照片'
+            title='相册片段 '+str(p);subtitle='原话（未关联照片）｜'+excerpt(highlights[j],45);quote_source='本人原话单独展示；未自动关联特定照片'
         else:
             # Keep a neutral caption when the user hasn't supplied one.
             months=sorted({m for a in bucket if (m:=date_info.valid_month(a))})
@@ -387,7 +385,7 @@ def _build(project,raw):
                  matched_timeline_index=i,title=page['title'],subtitle=page['subtitle'],reflection_excerpt=footer,
                  all_matches=sorted(matches),photo_count=len(bucket)))
     return dict(format='ying-recap-draft-1',basis=basis,story=raw,selected=n,range_excluded=range_excluded,undated_kept=undated_kept,source_selected=len(chosen),page_count=count,
-        timeline=entries,matched_photo_count=len(assignment),owner_link_count=sum(v=='owner_link' for v in match_basis.values()),missing_memory_ids=missing_memory_ids,match_basis=match_basis,displayed_timeline=sorted(shown),
+        timeline=entries,matched_photo_count=len(assignment),owner_link_count=sum(v=='owner_link' for v in match_basis.values()),missing_memory_ids=missing_memory_ids,match_basis=match_basis,date_candidates=date_candidates,displayed_timeline=sorted(shown),
         unplaced_timeline=[i for i in range(len(entries)) if i not in shown],
         unused_highlights=[i for i in range(len(highlights)) if i not in hi_used],
         details=details),pages,{a['id']:a for a in rows}

@@ -12,9 +12,9 @@ class RecapTest(unittest.TestCase):
         for i in range(count):
             name=f'{i:02}.png';im=Image.new('RGB',(330,260),((i%6)*42,(i//6)*42,130));ImageDraw.Draw(im).rectangle((i*7,10,i*7+21,210),fill='#f2e7d0');im.save(src/name)
             notes[name]=dict(caption=f'原说明{i}')
-            if i==0:notes[name]['date']='2026-06-12'
+            if i==0:notes[name].update(date='2026-06-12',event='一起看海')
             if i==1:notes[name]['date_month']='2026-06'
-            if i==2:notes[name]['date']='2026-06-13'
+            if i==2:notes[name].update(date='2026-06-13',event='回到家')
         nine.save(root/'notes.json',notes);book=recap.prepare(root/'book',src,root/'notes.json');return book
 
     def test_interview_variable_number_and_preserve(self):
@@ -48,7 +48,7 @@ class RecapTest(unittest.TestCase):
             a=nine.read(b/'assets.json');a[4]['date']='2025-06-12';nine.save(b/'assets.json',a)
             raw=(b/'board_plan.json').read_bytes()
             m,_=recap.preview(b,dict(scope='month',count=2,title='这段日子',
-                timeline='6月12日：自己的故事\n2026年6月13日：另一件事',reflection='继续生活'))
+                timeline='6月12日：一起看海\n2026年6月13日：回到家',reflection='继续生活'))
             self.assertEqual(m['matched_photo_count'],1) # no guessed year
             self.assertEqual(m['selected'],12)
             self.assertEqual((b/'board_plan.json').read_bytes(),raw)
@@ -58,7 +58,7 @@ class RecapTest(unittest.TestCase):
         with TemporaryDirectory() as temp:
             b=self.make(Path(temp),5)
             raw=dict(scope='month',count=1,period_start='2026-06-12',period_end='2026-06-12',
-                include_undated=False,title='一天的记录',timeline='6月12日：出门走走')
+                include_undated=False,title='一天的记录',timeline='6月12日：一起看海')
             m,_=recap.preview(b,raw)
             # One exact match plus a month-only overlap, no fabricated day.
             self.assertEqual(m['selected'],2);self.assertEqual(m['range_excluded'],3)

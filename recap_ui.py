@@ -5,14 +5,15 @@ import tkinter as tk
 from tkinter import ttk,messagebox
 from PIL import ImageTk
 import recap
-from recap_interview_ui import InterviewDialog
+import recap_draft
+from recap_interview_ui import InterviewDialog,PhotoPicker
 
 
 class RecapDialog:
     def __init__(self,studio,project):
-        self.studio=studio;self.project=project;self.manifest=None;self.images={};self.memories=[]
+        self.studio=studio;self.project=project;self.manifest=None;self.images={};self.memories=[];self.pending=None;self._loading=True;self._draft_error=False
         self.win=tk.Toplevel(studio.root);self.win.title('YING · 把自己的故事变成一份礼物')
-        self.win.transient(studio.root);self.win.grab_set()
+        self.win.transient(studio.root);self.win.grab_set();self.win.protocol('WM_DELETE_WINDOW',self.close)
         body=ttk.Frame(self.win,padding=14);body.pack(fill='both',expand=True)
         left=ttk.Frame(body);left.pack(side='left',anchor='n',padx=(0,14))
         right=ttk.Frame(body);right.pack(side='left',anchor='n')
@@ -58,9 +59,12 @@ class RecapDialog:
         self.chooser.bind('<<ComboboxSelected>>',self.show_page)
         self.picture=ttk.Label(right,text='作品将在这里出现');self.picture.pack()
         self.detail=ttk.Label(right,text='',wraplength=330);self.detail.pack(anchor='w',pady=4)
+        self.draft_status=ttk.Label(left,text='私人草稿保存在当前项目中。',wraplength=420);self.draft_status.pack(anchor='w')
+        self.restore()
         for v in (self.scope,self.count,self.look,self.title,self.period_start,self.period_end):v.trace_add('write',lambda *_:self.changed())
         for box in self.fields.values():
-            box.bind('<<Modified>>',self.edited)
+            box.edit_modified(False);box.bind('<<Modified>>',self.edited)
+        self._loading=False
     def open_interview(self):
         if self.studio.busy:return
         try:InterviewDialog(self)
@@ -69,6 +73,30 @@ class RecapDialog:
         n=sum(len(m['photo_ids']) for m in self.memories)
         self.memory_label.configure(text=f'已记录 {len(self.memories)} 段本人回忆，明确关联 {n} 张照片。')
         self.changed()
+    def restore(self):
+        try:data=recap_draft.read(self.project)
+        except (ValueError,OSError) as e:
+            self._draft_error=True;self.draft_status.configure(text='旧草稿无法读取，原文件保留：'+str(e));return
+        if not data:return
+        raw=data['story']
+        self.scope.set(next((k for k,v in self.scope_map.items() if v==raw.get('scope')),self.scope.get()))
+        self.look.set(next((k for k,v in self.look_map.items() if v==raw.get('look')),self.look.get()))
+        self.count.set('自动' if raw.get('count','auto')=='auto' else str(raw['count']))
+        for k in ('title','period_start','period_end'):getattr(self,k).set(raw.get(k,''))
+        self.include_undated.set(raw.get('include_undated',True))
+        self.memories=raw.get('memories',[]);self.pending=data.get('pending')
+        for k,box in self.fields.items():box.insert('1.0',raw.get(k,''))
+        self.memory_changed();self.draft_status.configure(text='已恢复私人草稿。'+(' 有一段未完成访谈，点击跟着照片聊几句继续。' if self.pending else ''))
+    def persist(self):
+        if self._loading:return True
+        if self._draft_error:return False
+        try:
+            recap_draft.write(self.project,self.raw_input(),self.pending)
+            self.draft_status.configure(text='草稿已保存在本地。'+(' 未完成访谈也已保存。' if self.pending else ''));return True
+        except (ValueError,OSError) as e:self.draft_status.configure(text='草稿未能保存：'+str(e));return False
+    def close(self):
+        if not self.persist() and not messagebox.askyesno('草稿未保存','无法保存草稿。确认仍要关闭并放弃本次尚未保存的输入吗？',parent=self.win):return
+        self.win.destroy()
     def manage(self):
         if self.studio.busy:return
         if not self.memories:return messagebox.showinfo('我的回答','暂时还没有照片回忆。',parent=self.win)
@@ -77,29 +105,46 @@ class RecapDialog:
         listing=tk.Listbox(body,width=46,height=8,exportselection=False);listing.pack(fill='x')
         box=tk.Text(body,width=46,height=6,wrap='word');box.pack(fill='x',pady=4)
         info=ttk.Label(body,text='',wraplength=420);info.pack(anchor='w')
+        active=[None]
+        def retain_edit():
+            i=active[0];value=box.get('1.0','end-1c').strip()
+            if i is not None and i<len(self.memories) and value and value!=self.memories[i]['text']:
+                self.memories[i]['text']=value;self.memory_changed()
         def choose(*_):
             if not listing.curselection():return
-            m=self.memories[listing.curselection()[0]]
+            retain_edit();active[0]=listing.curselection()[0]
+            m=self.memories[active[0]]
             box.delete('1.0','end');box.insert('end',m['text'])
             info.configure(text='已关联照片：'+('、'.join(m['photo_ids']) or '无，作为本人原话'))
-        def refresh():
+        def refresh(index=0):
+            active[0]=None
             listing.delete(0,'end')
             for m in self.memories:listing.insert('end',f"{len(m['photo_ids'])}张 · {m['text'][:25]}")
-            if self.memories:listing.selection_set(0);choose()
+            if self.memories:listing.selection_set(min(index,len(self.memories)-1));choose()
             else:box.delete('1.0','end');info.configure(text='没有更多回忆')
         def update():
             if not listing.curselection():return
             value=box.get('1.0','end-1c').strip()
             if not value:return messagebox.showinfo('请填写','可删除此段，或保留一段原话。',parent=win)
-            i=listing.curselection()[0];self.memories[i]['text']=value;self.memory_changed();refresh()
+            i=listing.curselection()[0];self.memories[i]['text']=value;self.memory_changed();refresh(i)
+        def relink():
+            if not listing.curselection():return
+            i=listing.curselection()[0]
+            # Preserve text being edited before opening the photo picker.
+            value=box.get('1.0','end-1c').strip()
+            if value:self.memories[i]['text']=value;self.memory_changed()
+            def done(ids):
+                self.memories=recap_draft.change_links(self.memories,i,ids);self.memory_changed();refresh(i)
+            PhotoPicker(win,self,self.memories[i]['photo_ids'],done,exclude_memory=i)
         def remove():
             if listing.curselection():self.memories.pop(listing.curselection()[0]);self.memory_changed();refresh()
         def close():
-            win.destroy()
+            retain_edit();win.destroy()
             if self.win.winfo_exists():self.win.grab_set()
         listing.bind('<<ListboxSelect>>',choose)
         t=ttk.Frame(body);t.pack(fill='x')
         ttk.Button(t,text='保存这段原话',command=update).pack(side='left')
+        ttk.Button(t,text='更换关联照片',command=relink).pack(side='left',padx=5)
         ttk.Button(t,text='移除这段回忆',command=remove).pack(side='left',padx=5)
         ttk.Button(t,text='返回',command=close).pack(side='right')
         win.protocol('WM_DELETE_WINDOW',close);refresh()
@@ -107,20 +152,25 @@ class RecapDialog:
         if event.widget.edit_modified():
             event.widget.edit_modified(False);self.changed()
     def changed(self):
-        self.manifest=None;self.images={};self.save_btn.configure(state='disabled')
+        if self._loading:return
+        self.persist();self.manifest=None;self.images={};self.save_btn.configure(state='disabled')
         self.picture.configure(image='',text='故事或设置已变化，请重新预览')
         self.detail.configure(text='')
-    def input(self):
-        return recap.normalize_input(dict(scope=self.scope_map[self.scope.get()],look=self.look_map[self.look.get()],
+    def raw_input(self):
+        return dict(scope=self.scope_map[self.scope.get()],look=self.look_map[self.look.get()],
             count='auto' if self.count.get()=='自动' else int(self.count.get()),title=self.title.get(),
             period_start=self.period_start.get(),period_end=self.period_end.get(),include_undated=self.include_undated.get(),memories=self.memories,
-            **{k:v.get('1.0','end-1c') for k,v in self.fields.items()}))
+            **{k:v.get('1.0','end-1c') for k,v in self.fields.items()})
+    def input(self):
+        return recap.normalize_input(self.raw_input())
     def preview(self):
         if self.studio.busy:return
+        if self.pending and self.pending.get('text','').strip():
+            if messagebox.askyesno('还有一段未完成的回忆','要继续写完它再预览吗？选否只预览已记录的内容，未完成原话仍留在草稿。',parent=self.win):return self.open_interview()
         try:raw=self.input()
         except ValueError as e:return messagebox.showinfo('检查输入',str(e),parent=self.win)
         self.changed()
-        self.studio.start('正在阅读本人原话、匹配时间并真实渲染回忆册……',lambda:recap.preview(self.project,raw),self.result)
+        self.studio.start('正在根据本人原话及已确认照片真实渲染回忆册……',lambda:recap.preview(self.project,raw),self.result)
     def result(self,result):
         if not self.win.winfo_exists():return
         m,images=result

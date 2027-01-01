@@ -94,7 +94,10 @@ YING 的目标是把真实生活的故事放进九张图片，不是通用拼图
 用 Studio 制作向导的排版体检或 visual_qa.py，查看实际渲染的小图/主图/照片面积/字号/估算对比度/贴纸指标。提醒是可读性建议不是审美或隐私认证。仅在已存在布局选项确实改善具体提醒、未损害其他指标且不减少可见文字或照片时提出优化；确认后应用，可撤回。无安全改善就保留原版式。
 
 ## P26｜用户讲故事，自动自由成册
-优先引导本人讲述大概时间线、最想记住的人和事、感受；语义与价值观不由程序代写。recap.py/Studio 自由成册支持年、季、月、旅行或任意主题，自选或自动张数（1–24），从真实已知时间或明确本人已有说明匹配，未匹配照样展示但不捏造事件。用户故事原话保留，按故事设计不同视觉语言。真实预览后才保存独立 recaps 版本，旧九图/原件不改，PNG 目录不含私人故事 JSON。
+优先引导本人讲述大概时间线、最想记住的人和事、感受；语义与价值观不由程序代写。recap.py/Studio 自由成册支持年、季、月、旅行或任意主题，自选或自动张数（1–24），从本人确认或明确本人已有说明匹配，已知时间仅用于筛选，未匹配照样展示但不捏造事件。用户故事原话保留，按故事设计不同视觉语言。真实预览后才保存独立 recaps 版本，旧九图/原件不改，PNG 目录不含私人故事 JSON。
 
 ## P27｜由照片引出的短访谈
 用 recap_interview.py/Studio 的照片访谈，依据真实日期、已填写地点和事件、已审核类别给出少量可跳过的开放问题。用户亲自写回答并明确关联所选照片（支持整组或分页选择），无日期也可形成真实故事。memories 字段中的本人明确关联优先，不自动重贴未勾选照片，不猜身份、感受或经历；可不关联只留原话。自定义故事和旧九图继续保留。
+
+
+- For the local recap interview, keep the private working draft in the project. Resume incomplete answers and let the owner revise photo links without rewriting. Dates narrow candidates and never prove an event; unlinked quotes must be displayed as such, not as photo captions.
