@@ -23,6 +23,8 @@ import workbench
 from workbench_ui import WorkbenchDialog
 import visual_qa
 from visual_qa_ui import VisualQADialog
+import recap
+from recap_ui import RecapDialog
 import pack_ui
 from sticker_ui import StickerDialog
 from share_ui import ShareDialog
@@ -97,7 +99,8 @@ class Studio:
         self.pathfield(left,'照片文件夹或ZIP',self.source,self.pick_source,self.pick_zip)
         self.pathfield(left,'日期 / 说明 JSON 或 CSV（可选）',self.notes,self.pick_notes)
         self.pathfield(left,'新项目目录（不能已存在）',self.dest,self.pick_dest)
-        ttk.Button(left,text='生成年度草稿',style='Accent.TButton',command=self.start_prepare).pack(fill='x',pady=9)
+        ttk.Button(left,text='讲故事 · 自由成册',style='Accent.TButton',command=self.start_recap).pack(fill='x',pady=(9,3))
+        ttk.Button(left,text='生成传统年度九图草稿',command=self.start_prepare).pack(fill='x',pady=(0,5))
         ttk.Button(left,text='打开已有项目',command=self.open_project).pack(fill='x',pady=(0,5))
         ttk.Button(left,text='制作向导 · 查看下一步',command=self.open_workbench,style='Accent.TButton').pack(fill='x',pady=(0,10))
         notebar=ttk.Frame(left);notebar.pack(fill='x',pady=(0,10))
@@ -172,6 +175,21 @@ class Studio:
                 self.status.set('请核对输入');messagebox.showerror('无法完成',value)
         except queue.Empty:pass
         self.root.after(100,self.poll)
+    def start_recap(self):
+        if self.busy:return
+        if not self.source.get().strip() or not self.dest.get().strip():
+            if self.project:return self.open_recap()
+            return messagebox.showinfo('开始自由成册','先选择照片文件夹或 ZIP，以及新项目目录。')
+        p,s,n=self.dest.get(),self.source.get(),self.notes.get()
+        if Path(p).is_dir() and self.project==Path(p):return self.open_recap()
+        self.start('正在导入素材，准备回忆访谈……',lambda:recap.prepare(p,s,n),lambda root:RecapDialog(self,root))
+    def open_recap(self):
+        if self.busy or not self.project:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle'] or
+            self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','请先保存当前文案与主图。')
+        RecapDialog(self,self.project)
     def start_prepare(self):
         if not self.source.get().strip() or not self.dest.get().strip():
             return messagebox.showerror('缺少位置','请选择照片和新项目目录。')
@@ -183,7 +201,10 @@ class Studio:
         if self.busy:return
         p=filedialog.askdirectory()
         if not p:return
-        try:self.load(p,nine.read(Path(p)/'board_plan.json'))
+        try:
+            if (Path(p)/'board_plan.json').is_file():self.load(p,nine.read(Path(p)/'board_plan.json'))
+            elif (Path(p)/'assets.json').is_file():RecapDialog(self,Path(p))
+            else:raise ValueError('不是 YING 项目目录')
         except Exception as e: messagebox.showerror('无法打开',str(e))
     def load(self,p,pages):
         self.project=Path(p);self.pages=pages;self.last_output=None;self.assets={a['id']:a for a in nine.read(self.project/'assets.json')}

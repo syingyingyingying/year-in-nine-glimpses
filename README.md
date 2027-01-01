@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P25 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P26 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -241,3 +241,7 @@ Each available text role is independently editable. The engine fits text inside 
 ### P25 · 九图排版体检
 
 制作向导中的“排版体检”逐页真实渲染，指出小图（含照片编号）、主图是否最大、照片占比、实际字号、估算文字对比度与贴纸缩小情况。阈值是手机阅读提示，不是审美评级；有意留白可以保留。对有提示的页面可比较既有安全构图，只有确实改善相关问题且没有明显损害其他指标、照片和可见文字不减少才推荐。应用前真实新旧对比，可撤回；不自动移动、裁剪、删除照片或改文案。九页原始资料、旧成品与其它页保持原样。
+
+### P26 · 先讲故事，再收到自己的回忆礼物
+
+“讲故事 · 自由成册”是与传统九图并行的入口：选照片文件夹或 ZIP，选择年度、季度、月度、旅行或任意阶段；像聊天一样讲时间线、想记住的人和事、自己的感受。可输入 1–24 张成品，或让系统依素材量自动选择。既支持“6月12日：……”也支持“四月赏花，七月去海边……”的明确时间短语；可选起止月份或日期，透明统计筛除及保留未知时间的照片；原话不改写，只有实际日期或本人已有地点/事件/照片说明等明确词语才关联照片，其余照样排版、但不推断照片里的事件。按故事组织设计，自动选择多种视觉方向、真实预览所有成品。单次确认保存为独立回忆册，不覆盖原九图或原件。完整输入留在私人故事文件，图片目录只有成品。

@@ -18,7 +18,7 @@ class WorkbenchDialog:
             ('notes','2  补充真实回忆',f"{status['exact_date']} 张精确日期 · {status['month_only']} 张仅知月份 · {status['unknown_month']} 张未知；{status['with_notes']} 张有本人说明",[
                 ('批量补备注',studio.open_batch_notes)]),
             ('story','3  发现和设计故事',f"{status['supported_lenses']} 种当前有据角度 · {status['story_pages']} 页已应用故事 · {status['styled_pages']} 页已选风格",[
-                ('年度发现 / 选片 / 风格',studio.open_discoveries),('本页文案与构图',self.close)]),
+                ('讲故事成册',studio.open_recap),('年度发现 / 选片 / 风格',studio.open_discoveries)]),
             ('export','4  核对成品',self.version_text(),[
                 ('确认导出 9:16',studio.start_export),('排版体检',studio.open_visual_qa),('其他比例',studio.open_aspect)]),
             ('share','5  分享九张图','只复制 01–09 成品，不包含原照片与项目说明；不会发布。',[
