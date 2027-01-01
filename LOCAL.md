@@ -311,3 +311,7 @@ python batch_notes.py preview private/book operation.json private/batch-preview.
 python batch_notes.py apply private/book private/batch-preview.json --approved
 ```
 本地保留恢复快照，不上传项目元数据。若之前应用的报告发现或叙事分组与后补证据冲突，重新查看并生成对应页，不强行展示已过时的结论。87张公开样本以12条明确虚构的月份备注测试：12张仅月份、0张精确日期、75张未知，四季各3张且实际渲染；不将测试备注作为真实经历。
+
+## P21｜九角度整册策划
+
+在年度发现中选语气、回顾重点与南北半球，点“九角度整册策划”。查看当前与建议文案、实际本页支持数量及证据说明。没有支持的页面显示“保留原页”；勾选后真实预览，确认应用。只更改勾选页的文案，原照片配置保持原样；手动改过的页也不会自动覆盖。CLI：`python report_planner.py PROJECT --focus friends` 可输出本地建议 JSON（含个人信息，不直接发布）。

@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P20 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P21 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -221,3 +221,7 @@ Each available text role is independently editable. The engine fits text inside 
 ### P20 · 一段回忆，一次补记
 
 选中多张属于同一事件的照片，批量补充真实月份、地点、事件和标签，先检查已有记录与拟修改清单，再确认。个人照片原说明不被覆盖，默认只补空白，精确日期不会被批量月份覆盖。仅知道月份即可参与四季和月份回顾，但绝不自动构造具体日期。当前九页的照片分配不变，年度发现基于新增证据刷新。
+
+### P21 · 九种视角，不套同一份总结
+
+年度发现中的“九角度整册策划”会根据现有照片证据与本人选择的回顾重点，匹配不同主题到九页；全册最多一个同类主题，反差需要同页两张支持照片，四季需要同页至少两个季节。没有足够证据的页保留原样，不编经历、不强行凑九个发现。对照当前文案与建议，勾选、真实渲染预览、确认后才修改选中的标题和副标题；照片、主图、原说明、构图及旧导出都不变。当前阶段不自动重分配照片，仍可独立调整主题分组。
