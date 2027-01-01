@@ -256,22 +256,46 @@ def _partition(rows,count,assignment,*,story_order=False):
     return [rows[a:b] for a,b in dp[count,n][1]]
 
 
-def _design(text,rows,look,used):
-    # Aesthetic suggestion only. Keywords never create facts or relationships.
+def _word_design(text):
+    # The owner's heading is usually the chosen topic; incidental prose is weaker.
     t=text.casefold()
-    matches=[(t.find(word),-len(word),pack) for pack,words in DESIGN_WORDS for word in words if word in t]
-    if matches:
-        # The beginning of the user's heading is usually the chosen topic;
-        # incidental mentions later in a sentence should not override it.
-        pack=min(matches)[2]
-        alternatives={'airmail':'scrapbook','menu':'pop','memory_wall':'scrapbook','season_album':'pop','quest_log':'cinema','pop':'scrapbook'}
-        return alternatives.get(pack,pack) if used and pack==used[-1] else pack
-    labels=Counter(k for a in rows for k in smart.visual_labels(a))
-    for key,n in labels.most_common():
-        pack={'food':'menu','person':'memory_wall','city':'airmail','nature':'season_album',
-              'milestone':'quest_log','activity':'cinema'}.get(key)
-        if pack and n>=max(2,(len(rows)+1)//2) and (not used or pack!=used[-1]):return pack
-    return next((k for k in FALLBACK[look] if k not in used),FALLBACK[look][len(used)%9])
+    matches=[]
+    for pack,words in DESIGN_WORDS:
+        for word in words:
+            found=re.search(r'(?<![a-z])'+re.escape(word)+r'(?![a-z])',t) if word.isascii() else re.search(re.escape(word),t)
+            if found:matches.append((found.start(),-len(word),pack))
+    return min(matches)[2] if matches else None
+
+
+def _design_choice(text,rows,look,used):
+    """Select appearance, not facts. Confirmed wording beats a generic album title."""
+    pack=_word_design(text)
+    if pack:return pack,'story'
+    # An owner caption/tag is stronger than an image classifier. Count each
+    # photo only once, so one very long caption cannot dominate a whole page.
+    votes=Counter()
+    for a in rows:
+        tags=a.get('tags') or []
+        if isinstance(tags,str):tags=[tags]
+        description=' '.join(str(x or '') for x in [a.get('event'),a.get('caption'),*tags])
+        candidate=_word_design(description)
+        if not candidate and a.get('people'):candidate='memory_wall'
+        if candidate:votes[candidate]+=1
+    if votes:
+        pack,n=votes.most_common(1)[0]
+        if n*2>=len(rows) and list(votes.values()).count(n)==1:return pack,'photo_notes'
+    visual_packs={'food':'menu','person':'memory_wall','city':'airmail','nature':'season_album',
+                  'milestone':'quest_log','activity':'cinema'}
+    labels=Counter(k for a in rows for k in sorted(set(smart.visual_labels(a))) if k in visual_packs)
+    if labels:
+        key,n=labels.most_common(1)[0]
+        if n>=max(1,(len(rows)+1)//2) and list(labels.values()).count(n)==1:
+            return visual_packs[key],'visual'
+    return next((k for k in FALLBACK[look] if k not in used),FALLBACK[look][len(used)%9]),'fallback'
+
+
+def _design(text,rows,look,used):
+    return _design_choice(text,rows,look,used)[0]
 
 
 def _count(n,requested,scope,entries):
@@ -337,18 +361,21 @@ def _build(project,raw):
         matches=Counter(assignment[a['id']] for a in bucket if a['id'] in assignment)
         fresh=[k for k,_ in matches.most_common() if k not in shown]
         i=fresh[0] if fresh else next(iter(matches),None)
-        linked=[];quote_source='';title='';subtitle=''
+        linked=[];quote_source='';title='';subtitle='';design_text=''
         if i is not None:
             chosen=[i]+[k for k,_ in matches.most_common() if k!=i and k not in shown][:1]
             selected_entries=[entries[k] for k in chosen]
+            design_text=' '.join([selected_entries[0]['label'],selected_entries[0]['text']])
             if len(chosen)==1:
                 e=selected_entries[0];label=e['label'] or '记忆'
-                title=label+'｜'+excerpt(e['text'],18) if e['text'] else label
-                subtitle=excerpt(e['text'],54) if p==1 or len(_clean(e['text']))>18 else ''
+                title=e['label'] or excerpt(e['text'],18) or label
+                subtitle=excerpt(e['text'],54) if p==1 or e['label'] or len(_clean(e['text']))>18 else ''
             else:
                 title=' / '.join(e['label'] or '记忆' for e in selected_entries)
                 subtitle=' / '.join(excerpt(e['text'],25) for e in selected_entries)
             shown.update(chosen);linked=[a['id'] for a in bucket if assignment.get(a['id']) in chosen]
+            if len(chosen)==1 and len(linked)<len(bucket):
+                subtitle='主图回忆｜'+excerpt(selected_entries[0]['text'],48)
             quote_source=('本人指定回忆照片与原话' if linked and all(match_basis[k]=='owner_link' for k in linked) else '本人叙述与已有文字说明对应；日期只筛选，不证明照片中的经历')
         elif next(((j,e) for j,e in unlinked if j not in shown),None):
             j,e=next((j,e) for j,e in unlinked if j not in shown);shown.add(j)
@@ -362,14 +389,18 @@ def _build(project,raw):
             title='相册片段 '+str(p)
             subtitle=('记录月份：'+'、'.join(months[:4])) if months else f'这一页留下了{len(bucket)}张照片'
         if p==1:
-            title=excerpt(raw['title'],32) or SCOPES[raw['scope']]
+            title=excerpt(raw['title'],32) or (entries[i]['label'] if i is not None else '') or SCOPES[raw['scope']]
             if not quote_source:subtitle=f'{n}张照片 · {count}页回忆'
         footer='「'+excerpt(raw['reflection'],44)+'」' if p==count and raw['reflection'].strip() else ''
         # The user's words guide visual choices; actual captions remain facts.
-        design_text=title+' '+subtitle
-        pack=_design(design_text,bucket,raw['look'],used_packs);used_packs.append(pack)
+        # A generic album title / unlinked quote must not disguise the photographed subject.
+        # Where several stories share a page, the lead story supplies the design
+        # and the actual linked photo supplies the hero, not an unrelated favorite.
+        primary=[a for a in bucket if i is not None and assignment.get(a['id'])==i]
+        pack,design_basis=_design_choice(design_text,primary or bucket,raw['look'],used_packs)
+        used_packs.append(pack)
         st=PACK_STYLE[pack];_,_,bg,ink,accent,label=nine.styles[st]
-        lead=max(bucket,key=lambda a:(a.get('priority',0),bool(a.get('_recap_lead')),smart.hero_rank(a)))
+        lead=max(primary or bucket,key=lambda a:(a.get('priority',0),bool(a.get('_recap_lead')),smart.hero_rank(a)))
         slots=[]
         for a in bucket:
             slot=dict(id=a['id'],caption=_clean(a.get('caption','')),lead=a['id']==lead['id'],swatch=a.get('swatch','#abadad'))
@@ -377,11 +408,12 @@ def _build(project,raw):
             slots.append(slot)
         page=dict(style=st,title=excerpt(title,35),subtitle=excerpt(subtitle,65),bg='#'+bg,ink='#'+ink,accent='#'+accent,label=label,
                   slots=slots,style_pack=pack)
+        if primary:page['story_hero']=lead['id']
         if p==1 and raw['scope']=='year' and year:page['year']=str(year)
         album.configure(page,{a['id']:a for a in bucket})
         if footer:page['footer']=footer
         pages.append(page)
-        details.append(dict(page=p,theme=pack,source=quote_source,matched_photo_ids=linked,
+        details.append(dict(page=p,theme=pack,design_basis=design_basis,story_hero=page.get('story_hero'),source=quote_source,matched_photo_ids=linked,
                  matched_timeline_index=i,title=page['title'],subtitle=page['subtitle'],reflection_excerpt=footer,
                  all_matches=sorted(matches),photo_count=len(bucket)))
     return dict(format='ying-recap-draft-1',basis=basis,story=raw,selected=n,range_excluded=range_excluded,undated_kept=undated_kept,source_selected=len(chosen),page_count=count,
@@ -429,7 +461,7 @@ def _best_render(root,page,n,assets):
     m=visual_qa.metrics(q)
     # When users mark a favorite/person, preserve the deliberate hero. Otherwise
     # prefer an elegant balance of actual photo area and readability.
-    important=any(assets[s['id']].get('priority') or assets[s['id']].get('people')
+    important=bool(page.get('story_hero')) or any(assets[s['id']].get('priority') or assets[s['id']].get('people')
                   or assets[s['id']].get('_recap_lead') for s in page['slots'] if s['lead'])
     def rank(metric):
         return (bool(metric['hero_is_largest']) if important else True,

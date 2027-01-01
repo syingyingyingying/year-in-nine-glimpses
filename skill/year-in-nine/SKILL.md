@@ -101,3 +101,7 @@ YING 的目标是把真实生活的故事放进九张图片，不是通用拼图
 
 
 - For the local recap interview, keep the private working draft in the project. Resume incomplete answers and let the owner revise photo links without rewriting. Dates narrow candidates and never prove an event; unlinked quotes must be displayed as such, not as photo captions.
+
+
+## P29｜让回忆照片成为主角
+自由成册按已关联的本人原话选择视觉主题，不能让相册大标题或尚未关联的感受代替照片证据。优先关联照片作主图；其余照片完整保留。未关联时先看本人照片说明，再考虑明确视觉标签；主题相同可以保持连贯，不为轮换模板而偏离故事。检查成册记录的 design_basis、story_hero、真实图片面积与文字可读性。

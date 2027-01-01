@@ -59,6 +59,50 @@ class InterviewTest(unittest.TestCase):
             self.assertEqual(m['owner_link_count'],8)
             self.assertEqual([set(d['matched_photo_ids']) for d in m['details']],[set(first),set(second)])
             self.assertEqual([set(s['id'] for s in page['slots']) for page in m['pages']],[set(first),set(second)])
+            self.assertEqual(m['pages'][1]['title'],'后一段')
+            self.assertEqual(m['pages'][1]['subtitle'],'好好吃饭')
+
+    def test_confirmed_story_drives_cover_style_and_hero(self):
+        with TemporaryDirectory() as t:
+            p=self.make(Path(t));rows=nine.read(p/'assets.json')
+            # The generic travel title and an unrelated favorite must not
+            # hide the photo the owner explicitly selected to tell the story.
+            for a in rows:
+                if a['id']=='0008':a['priority']=100;a['people']=True
+            nine.save(p/'assets.json',rows)
+            raw=dict(scope='trip',count=1,title='三天旅行手记',
+                memories=[dict(title='咖啡时间',text='这里的咖啡意外好喝',photo_ids=['0002'])])
+            m,_=recap.preview(p,raw)
+            page=m['pages'][0]
+            self.assertEqual(page['title'],'三天旅行手记')
+            self.assertEqual(page['style_pack'],'menu')
+            self.assertIn('主图回忆',page['subtitle'])
+            self.assertTrue(m['details'][0]['metrics']['hero_is_largest'])
+            self.assertEqual(m['details'][0]['design_basis'],'story')
+            self.assertEqual(page['story_hero'],'0002')
+            self.assertEqual([s['id'] for s in page['slots'] if s['lead']],['0002'])
+            self.assertEqual(m['selected'],8)
+            self.assertEqual(m['story']['memories'],raw['memories'])
+
+    def test_unlinked_words_do_not_determine_photo_style(self):
+        with TemporaryDirectory() as t:
+            p=self.make(Path(t));rows=nine.read(p/'assets.json')
+            for a in rows:a['caption']='家人合照'
+            nine.save(p/'assets.json',rows)
+            m,_=recap.preview(p,dict(scope='trip',count=1,title='旅行手记',
+                memories=[dict(title='咖啡时间',text='这里的咖啡意外好喝',photo_ids=[])]))
+            self.assertIn('未关联照片',m['pages'][0]['subtitle'])
+            self.assertEqual(m['pages'][0]['style_pack'],'memory_wall')
+            self.assertEqual(m['details'][0]['design_basis'],'photo_notes')
+            self.assertEqual(m['matched_photo_count'],0)
+
+    def test_single_photo_visual_and_repeated_story(self):
+        food=dict(visual_annotation=dict(confidence=.9,labels=['food']))
+        self.assertEqual(recap._design_choice('',[food],'auto',[]),('menu','visual'))
+        ambiguous=dict(visual_annotation=dict(confidence=.9,labels=['food','person']))
+        self.assertEqual(recap._design_choice('',[ambiguous],'auto',[]),('scrapbook','fallback'))
+        self.assertEqual(recap._design_choice('咖啡',[food],'auto',['menu']),('menu','story'))
+        self.assertIsNone(recap._word_design('firstly a friendship'))
 
     def test_filtered_links_remain_as_words(self):
         with TemporaryDirectory() as t:
