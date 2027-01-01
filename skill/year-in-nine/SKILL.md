@@ -60,3 +60,12 @@ Generate `story.py brief` and `story.py draft` locally. The brief contains suppo
 
 ## YING (Year in Nine Glimpses) / P5
 Optional local CPU inference is available via local_vision.py after explicit setup_vision.py download. Keep the skill ID year-in-nine for compatibility. Generate classification suggestions locally, review or correct every uncertain label, and only approve after consent. Never send private inputs to outside APIs without specific permission. Do not interpret model score as certainty. For unlabelled/uncertain images, use neutral themes. See LOCAL.md.
+
+## 当前本地工作流（P16）
+
+可先运行 `python doctor.py` 检查是否具备 Pillow、实际简体中文字体及窗口显示；它不安装依赖、不联网。核心命令行不要求桌面显示。具体参数以仓库 LOCAL.md 为准。
+
+- `python studio.py`：打开本地界面。按已确认内容导入、审核并计划；先保存当前页再精修。原图在本地，不能把未经授权的私照或项目元数据提交公共仓库。
+- 真正的局部修改：`photo_edit.py` 换图/添加/移除/说明，`layout_choices.py` 版式对比，`style_editor.py` 相框/标题字体，`crop_editor.py` 显式选区裁剪与恢复，`type_editor.py` 六类文字角色，`pack_editor.py` 五种组合主题，`sticker_editor.py` 原创情境贴纸。先生成实际预览，再批准对应修改；用户明确委托可逆编辑时可直接按其授权执行并核验。不得把模板、模拟小样或计划称为真实最终海报。
+- `nine.py export PROJECT --approved --changed`：仅对变化的页面重新渲染并验证；`--aspect 3:4`、`--aspect 4:5`、`--aspect 1:1`：独立生成实际重排，不拉伸、不自动裁切、不删图，保留已获批准的显式裁剪。若照片过密、文字溢出或贴纸无安全留白，提示而不是静默省略。
+- 检验 qa.json 的图片尺寸、记录、重复、裁剪框、实际文字字体、贴纸位置、哈希及未用素材。组合主题只是外观默认层，个别文字/相框设置优先。注意桌面界面实机交互与引擎自动化测试是不同验收项目。

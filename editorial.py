@@ -5,6 +5,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import os
 import visual_styles
 import photo_crop
+import style_packs
+import font_config
 
 # left inset, right inset, heading position (number of preceding bands), title face
 DESIGNS = [
@@ -132,7 +134,7 @@ def typeface(size,name,bold=False):
     try:
         return ImageFont.truetype(os.environ.get(env,name),size)
     except OSError:
-        return ImageFont.truetype('msyhbd.ttc' if bold else 'msyh.ttc',size)
+        return font_config.default_font(size,bold)
 
 
 def intersects(a,b):
@@ -149,6 +151,7 @@ def star(draw,x,y,r,color):
 
 
 def paper(canvas,page):
+    if style_packs.paper(canvas,page):return
     d=ImageDraw.Draw(canvas)
     st=page['style']
     accent=page['accent']
@@ -211,42 +214,44 @@ def heading(canvas,p,line,index):
             d.rounded_rectangle((x,y0,x+79,y0+103),8,'#fff9e7')
             line(ch,(x+13,y0+11,61,87),91,
                  ['#cc3a28','#184992','#e07b2a','#156852'][k],True,'impact.ttf',role='label')
-    if st==0 and p.get('motif')=='orbit':
+    themed=style_packs.get(p)
+    if themed:style_packs.motif(d,p,975,y+75)
+    if not themed and st==0 and p.get('motif')=='orbit':
         # Printed orbit and satellite in the cover margin.
         d.ellipse((810,y+9,1035,y+125),outline=ink,width=4)
         d.ellipse((866,y+5,980,y+119),accent)
         d.arc((810,y+9,1035,y+125),3,172,ink,4)
         star(d,1022,y+30,22,ink)
-    if st==1:
+    if not themed and st==1:
         d.rectangle((left-6,y+5,1044,y+144),'#cae6ca')
         for x in range(868,1021,62):
             d.ellipse((x,y+30,x+44,y+74),accent)
             d.ellipse((x+8,y+38,x+36,y+66),'#cae6ca')
-    if st==2:
+    if not themed and st==2:
         d.polygon([(930,y+42),(930,y+125),(1000,y+84)],accent)
         d.line((left,y+154,1014,y+154),accent,2)
-    if st==3:
+    if not themed and st==3:
         for r in (67,56):
             d.ellipse((950-r,y+73-r,950+r,y+73+r),outline=accent,width=3)
         d.polygon([(902,y+82),(998,y+33),(965,y+117),(945,y+86)],accent)
         d.line((944,y+86,998,y+33),p['bg'],3)
-    if st==4:
+    if not themed and st==4:
         for i,s in enumerate(p['slots']):
             x=1014-i*30
             d.rectangle((x,y+64,x+28,y+126),s['swatch'])
-    if st==5:
+    if not themed and st==5:
         for x in (896,970):
             star(d,x,y+80 if x==896 else y+48,48 if x==896 else 24,accent)
-    if st==6:
+    if not themed and st==6:
         d.polygon([(898,y+12),(1020,y+12),(953,y+130),(837,y+130)],accent)
         star(d,929,y+71,43,'white')
-    if st==7 and p.get('motif')=='pizza':
+    if not themed and st==7 and p.get('motif')=='pizza':
         d.line((left,y+149,1080-right,y+149),accent,4)
         d.polygon([(870,y+26),(1012,y+58),(902,y+137)],'#efa926')
         for x,v in ((902,58),(956,66),(914,98)):
             d.ellipse((x-12,y+v-12,x+12,y+v+12),accent)
         d.line((870,y+26,1012,y+58),'#994328',11)
-    if st==8:
+    if not themed and st==8:
         for k in range(9):
             x=left+k*111
             d.rectangle((x,y+219,x+94,y+235),accent if k<index else '#646c86')

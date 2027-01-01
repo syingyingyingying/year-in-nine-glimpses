@@ -16,6 +16,9 @@ import photo_insights
 import visual_styles
 import photo_crop
 import typography
+import style_packs
+import stickers
+import font_config
 try:
     from pillow_heif import register_heif_opener
     register_heif_opener()
@@ -37,8 +40,7 @@ def read(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 def font(size, bold=False):
-    return ImageFont.truetype(os.getenv('NINE_BOLD' if bold else 'NINE_FONT',
-                                         'msyhbd.ttc' if bold else 'msyh.ttc'), size)
+    return font_config.default_font(size,bold)
 
 def sources(source):
     if source.is_dir():
@@ -209,6 +211,9 @@ def protect(im,regions):
     return im
 
 def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.END):
+    pack=style_packs.get(p)
+    if pack:
+        p=dict(p);p['bg'],p['ink'],p['accent'],_=pack['palette']
     style=p['style']
     ink,accent=p['ink'],p['accent']
     canvas=Image.new('RGB',(1080,height),p['bg'])
@@ -253,7 +258,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
         records=album.render(canvas,p,assets,load_photo,line,background_fn=background_fn or album.background,end_y=end_y)
         report=photo_report(records,texts,style,canvas.size)
         if type_records:report['typography']=type_records
-        return canvas,report
+        return canvas,stickers.decorate(canvas,p,report)
     if modern:
         editorial.paper(canvas,p)
         editorial.heading(canvas,p,line,index)
@@ -345,7 +350,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
                             lead=s.get('lead',j==0),hash=a['hash'],**photo_crop.report(a)))
     report=photo_report(records,texts,style)
     if type_records:report['typography']=type_records
-    return canvas,report
+    return canvas,stickers.decorate(canvas,p,report)
 
 def photo_report(records,texts,style,canvas_size=(1080,1920)):
     for record in records:

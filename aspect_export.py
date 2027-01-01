@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 import album
 import nine
 import visual_styles
+import style_packs
 
 RATIOS={'3:4':1440,'4:5':1350,'1:1':1080}
 
@@ -35,9 +36,10 @@ def content_end(p,height):
 def background(canvas,p,line):
     """Draw the new artwork directly at the requested canvas geometry."""
     d=ImageDraw.Draw(canvas);w,h=canvas.size;st=p['style']
-    bg,ink,accent,alt=album.PALETTE[st]
+    bg,ink,accent,alt=style_packs.palette(p,album.PALETTE[st])
     d.rectangle((0,0,w,h),bg)
-    if st==0:
+    if style_packs.paper(canvas,p):pass
+    elif st==0:
         d.polygon([(0,0),(w,0),(w,h*.30),(0,h*.13)],'#ffda85')
         d.polygon([(740,0),(w,0),(w,h*.23)],'#f49f9f')
         d.polygon([(0,h*.72),(w,h*.88),(w,h),(0,h)],'#c7e3cd')
@@ -73,7 +75,8 @@ def background(canvas,p,line):
         left=270
     line(p['title'],(left,30,925-left,76),76,ink,True,face,role='title')
     if p.get('subtitle'):line(p['subtitle'],(36,111,1004,40),37,ink,False,'STKAITI.TTF',role='subtitle')
-    album.icon(d,['camera','cap','plane','plane','flower','heart','star','cup','game'][st],990,70,accent,ink)
+    if style_packs.get(p):style_packs.motif(d,p,990,70)
+    else:album.icon(d,['camera','cap','plane','plane','flower','heart','star','cup','game'][st],990,70,accent,ink)
     # The sparse editorial edition has a printed English label; retain it.
     if p.get('_original_edition')!=3 and p.get('label'):
         line(p['label'],(35,3,890,25),26,accent,True,'arialbd.ttf',role='label')
@@ -149,6 +152,8 @@ def render_page(root,page,index,assets,ratio):
             shortest=min(min(r['photo_size']) for r in report['photos'])
             report['min_photo_side']=shortest
             report['warnings']=([f'最小照片边长 {shortest}px；手机上可能较小，可选择较高比例。'] if shortest<120 else [])
+            if any(r['actual_size']<r['size'] for r in report.get('stickers',[])):
+                report['warnings'].append('部分贴纸缩小以适应当前比例。')
             if not report['lead_is_largest']:
                 report['warnings'].append('主图并非本页最大，建议检查布局。')
             return im,report,q

@@ -3,7 +3,12 @@
 **把一年的照片，变成九种视角的人生报告。**  
 Turn a year of photos into nine story-driven, shareable recap posters.
 
-> **P10 preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P16 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+
+<img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
+
+*真实引擎输出的公开素材演示，不是开发者个人相册；87 张照片来源见 [素材署名与许可](docs/public-demo-credits.md)。*
+
 
 ## 为什么做这个项目？
 
@@ -53,13 +58,23 @@ flowchart LR
 ```bash
 git clone https://github.com/syingyingyingying/year-in-nine-glimpses.git
 cd year-in-nine-glimpses
-python -m pip install Pillow
+python -m pip install -r requirements.txt
+python doctor.py
 python studio.py
 ```
 
-For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Studio requires Tkinter; on systems without Tkinter, use the CLI. Optional HEIC/HEIF support requires pillow-heif. Configure a locally installed CJK font with NINE_FONT and NINE_BOLD if needed.
+For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Studio requires Tkinter; on systems without Tkinter, use the CLI. Optional HEIC/HEIF support requires pillow-heif. Windows 默认微软雅黑；Linux/macOS 尝试可用简体中文字体（如思源黑体 SC）。使用 doctor.py 检查实际字体、CLI、窗口显示和可选 HEIC/离线识图支持。如果需要，可设置 NINE_FONT、NINE_BOLD 指向本机字体。不会自动安装字体或联网。
 
 **Verified development milestones:** unit tests; 60 / 120 / 200 photo regression runs; 200-photo semantic-label demo used agent-reviewed labels, not a built-in recognition model. Automated checks do not replace a visual review on a phone.
+
+### 当前可用的主要编辑能力
+
+- 整页排版对比，以及只重排有变化的页；照片快速换图、加图、移除和跨页交换。
+- 7种相框、5种组合风格、6类可独立设计的文字、11种情境贴纸；自定义设置优先于主题默认，贴纸自动避让内容。
+- 手动选区裁剪并恢复整图，4种输出比例独立保存。所有操作都可预览，不修改原始照片。
+- 首次运行可用 `doctor.py` 检查 Python、Pillow、实际中文字体和窗口显示。60张原创演示可离线生成九图。
+
+开发状态：核心渲染与本地命令行已实测；桌面界面已集成，实际 Windows/macOS 窗口操作仍待独立验收。项目不自动发朋友圈或上传私照。
 
 ## Roadmap / 开发路线
 
@@ -79,11 +94,11 @@ For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Stu
 - No private user photos, personal chat logs, real ID cards, API keys, private paths, or generated personal reports belong in this public repository.
 - Public examples must be synthetic, original, or properly licensed. The project does not auto-post to social media.
 
-**输出目标：** 9 张独立的 9:16 高清 PNG，默认 1080×1920，优先保护人物和重要照片，支持逐页审核与局部修改。
+**输出目标：** 9 张独立的高清 PNG，默认 9:16（1080×1920），也可无拉伸重排为 3:4、4:5、1:1。优先保留完整照片，支持独立页编辑、手动可逆裁剪、风格、文字及贴纸。
 
 ## English summary
 
-YING | Year In Nine Glimpses is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, face-safe cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
+YING | Year In Nine Glimpses is an early-stage, local-first open-source project and reusable Agent Skill for transforming personal photo collections into nine visually distinct recap posters. The workflow emphasizes user-approved facts and captions, thoughtful global photo selection, no unnecessary duplication, user-approved non-destructive cropping, diverse layouts, editable plans, and export verification. Run nine.py locally with Pillow.
 
 Contributions that improve the story planner, design systems, deterministic rendering, accessibility, localization, licensing, testing, and privacy are welcome.
 
@@ -180,3 +195,7 @@ The photo crop is explicit, local, reversible and shared by the chosen asset acr
 Studio 新增“文字设计”：主标题、副标题、照片批注、英文标签/年份、分区小标题、页内/页末注释（按页面实际内容提供）均可独立选择字体、颜色、字号比例与安全区内的左／中／右对齐。支持系统字体及本地 TTF/OTF/TTC；预览显示实际字体、实际字号、低对比度与缩小警告。确认后仅修改本页，可按角色恢复原版；多比例重排继承该页文字设置，不改变原图和旧成品。已有相框/标题字体工具仍可用。
 
 Each available text role is independently editable. The engine fits text inside the existing safe box rather than covering the photos; it reports actual font family and size, warns about approximate low-background contrast, and rejects missing glyphs or overflow. The UI previews before approval and never requires a paid font.
+
+### P14–P16 · 组合风格、贴纸与首次运行
+
+五款原创建议主题（奶油手账、复古胶片、邮票旅行、撞色杂志、极简画册）同步改变底纸、相框、配色、文字默认及装饰标记；在同一页真实对比，保留个人精修。11 款原创情境贴纸按用户指定大致区域与大小寻找留白，不遮照片和标题，紧凑页面可缩小或安全停止。首次运行前执行 `python doctor.py`，会报告实际简体中文字体、Pillow、Tkinter 类别及可选依赖，不执行安装和联网。Linux 无字体环境变量时已实测发现 Noto Sans CJK SC，并生成60张原创样本的九幅成品；Windows/macOS实际交互未验收。

@@ -213,3 +213,44 @@ python nine.py export private/book --approved --changed
 角色名：title, subtitle, caption, label, section, note。spec 为 null 恢复原版；font=custom 时提供 font_file。批准后保存私有 text_styles 及字体 SHA；字体文件不打包、安装或上传。可从字体原始项目自行下载开源字体，例如 [站酷快乐体](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile) 和 [马善政毛笔体](https://github.com/google/fonts/tree/main/ofl/mashanzheng)（按相应许可使用）。
 
 P13 的实际渲染报告包含已自定义角色的实际字体、颜色、对齐和字号；对比度是采样近似，不是完整无障碍认证。87 张 CC0 素材实测三种实际字体混搭、3:4继承；原版九张 PNG 与 P12 完全一致，局部修改后其它八张字节一致。桌面 GUI 实机点击尚待验收。
+
+## P14｜组合风格
+
+保存本页内容后，Studio “组合风格”可对比当前与五个主题的真实效果：奶油手账、复古胶片、邮票旅行、撞色杂志、极简画册。组合风格改变底纸、默认配色、默认字体角色及相框；已明确指定单张或整页相框、字体、颜色等设置优先保留。选“原版风格”仅移除主题层，不清空已有精修。不会修改照片、文案和构图框。若既有自选文字颜色在另一个背景上对比度太低，对应方案会提示不可用；可先恢复主题默认字色。主题默认角色可通过 P13 继续精修。
+
+```bash
+python pack_editor.py compare private/book 1 private/pack-preview
+python pack_editor.py apply private/book private/pack-preview/packs.json airmail --approved
+```
+选项：scrapbook, cinema, airmail, pop, minimal, native, current。
+
+## P15｜情境贴纸
+
+Studio “情境贴纸”选择11种原创图标（爱心、星芒、纸飞机、定位针、车票、学士帽、相机、咖啡杯、小花、叶子、音符），选择大致位置与大小。实际位置由留白搜索决定，优先避让相纸/图片、批注和标题区。每页最多6枚，支持预览添加/移除/清空；不会盖住照片。如果受限，自动缩小到36px并显示实际尺寸及提示；仍放不下时拒绝本次输出。其他比例会重新选位置，过密时安全退出，而不是自动丢弃贴纸。CLI 操作 JSON：
+```json
+{"page":4,"action":"add","sticker":{"kind":"plane","anchor":"ul","size":72}}
+```
+位置：auto, ul, ur, ml, mr, ll, lr。移除：action=remove，index 为从0开始的已用贴纸索引；清空：action=clear。
+```bash
+python sticker_editor.py preview private/book operation.json private/sticker-preview
+python sticker_editor.py apply private/book private/sticker-preview/sticker.json --approved
+```
+导出 QA 记录每枚实际位置与尺寸；透明贴纸为项目原生绘制，无网络资源。
+
+## P16｜首次运行排查
+
+使用 Python 3.11 或更高版本。建议在项目目录使用独立虚拟环境，Windows PowerShell:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python doctor.py
+.\.venv\Scripts\python studio.py
+```
+macOS / Linux:
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python doctor.py
+.venv/bin/python studio.py
+```
+doctor 只检查环境，不安装依赖。若没有桌面显示环境，可直接使用本文开头 CLI 演示；`doctor.py --json` 提供机器可读诊断。字体优先保持微软雅黑的既定 Windows 行为，其它平台检测 Noto CJK SC / PingFang SC 等本机简体中文字体。找不到字体时说明如何设置 NINE_FONT/NINE_BOLD；不会自动下载。显式设置的路径仍优先。无环境变量的 Linux 实测成功选择 Noto Sans CJK SC 正常/粗体，并完整导出60张原创演示素材的九张海报；本次云端没有窗口显示、HEIC或离线识图运行时，CLI 不依赖这些可选能力。

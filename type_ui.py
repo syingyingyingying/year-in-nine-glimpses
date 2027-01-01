@@ -38,7 +38,7 @@ class TypeDialog:
         selector('文字在原安全区内的位置',self.align,self.aligns)
         ttk.Label(left,text='每次保存一个角色，其他文字与照片保持原样。',wraplength=300).pack(anchor='w',pady=3)
         ttk.Button(left,text='预览当前设置',command=self.preview,style='Accent.TButton').pack(fill='x',pady=5)
-        ttk.Button(left,text='预览恢复该角色原版',command=lambda:self.preview(reset=True)).pack(fill='x',pady=4)
+        ttk.Button(left,text='预览恢复该角色默认',command=lambda:self.preview(reset=True)).pack(fill='x',pady=4)
         self.confirm=ttk.Button(left,text='确认应用',command=self.apply,state='disabled');self.confirm.pack(fill='x',pady=4)
         self.info=ttk.Label(left,text='',wraplength=310);self.info.pack(anchor='w',pady=5)
         self.picture=ttk.Label(right,text='先预览整张海报',anchor='center');self.picture.pack()
@@ -87,7 +87,7 @@ class TypeDialog:
             families=' / '.join(dict.fromkeys(r['actual_font'] for r in rows))
             pt=[r['size'] for r in rows]
             detail=f'实际字体：{families}\n实际字号：{min(pt)}–{max(pt)} px'
-        else:detail='已预览恢复原版角色样式'
+        else:detail='已预览恢复当前主题默认角色样式'
         self.info.configure(text=detail+'\n'+'\n'.join(m['warnings']))
         self.confirm.configure(state='normal')
     def apply(self):

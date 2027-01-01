@@ -2,6 +2,7 @@
 from PIL import Image,ImageDraw,ImageOps
 from pathlib import Path
 import hashlib
+import style_packs
 
 FRAMES={'native':'原版','white':'白色相纸','stamp':'邮票齿孔','film':'复古胶片',
         'color':'彩色撞色','tape':'手账胶带','fine':'极简细线'}
@@ -13,7 +14,8 @@ COLOR=['#e96c67','#e3bb52','#6ab6a1','#728cc4','#c282a5']
 
 
 def frame_choice(page,slot=None):
-    key=(slot or {}).get('frame_style',page.get('frame_style','native'))
+    pack=style_packs.get(page)
+    key=(slot or {}).get('frame_style',page.get('frame_style',pack['frame'] if pack else 'native'))
     if key not in FRAMES:raise ValueError('unknown frame style')
     return key
 

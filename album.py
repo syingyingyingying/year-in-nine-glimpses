@@ -9,6 +9,7 @@ from editorial import star
 import visual_styles
 import photo_crop
 import typography
+import style_packs
 
 # Paper, ink, accent, alternate. Titles use local fonts with the engine fallback.
 PALETTE = [
@@ -288,8 +289,9 @@ def icon(d,kind,x,y,c,ink):
 def background(canvas,p,line):
     d=ImageDraw.Draw(canvas)
     st=p['style']
-    bg,ink,c,alt=PALETTE[st]
-    if st==0:
+    bg,ink,c,alt=style_packs.palette(p,PALETTE[st])
+    if style_packs.paper(canvas,p):pass
+    elif st==0:
         d.polygon([(0,0),(1080,0),(1080,690),(0,230)],'#ffda85')
         d.polygon([(730,0),(1080,0),(1080,520)],'#f49f9f')
         d.polygon([(0,970),(1080,1420),(1080,1920),(0,1920)],'#c7e3cd')
@@ -353,10 +355,11 @@ def background(canvas,p,line):
     if p['subtitle']:
         line(p['subtitle'],(36,120,993,44 if st!=8 else 32),38,
              c if st in (1,2,5,7,8) else ink,False,'STKAITI.TTF',role='subtitle')
-    icon(d,['camera','cap','plane','plane','flower','heart','star','cup','game'][st],
+    if style_packs.get(p):style_packs.motif(d,p,990,69)
+    else:icon(d,['camera','cap','plane','plane','flower','heart','star','cup','game'][st],
          990,69,c,ink if st!=8 else '#292d4e')
     if p.get('footer'):
-        if st in (6,7):
+        if st in (6,7) and not style_packs.get(p):
             d.rounded_rectangle((18,1853,1062,1910),12,ink if st==6 else c)
         line(p['footer'],(36,1862,1008,43),39,'#fff7da' if st in (6,7) else ink,
              True,'STXINWEI.TTF' if st in (0,3,5) else 'msyhbd.ttc',role='note')
@@ -367,7 +370,7 @@ def section(canvas,p,b,line,j):
     d=ImageDraw.Draw(canvas)
     x,y,w,h=b['box']
     right,end=x+w-1,y+h-1
-    bg,ink,c,alt=PALETTE[st]
+    bg,ink,c,alt=style_packs.palette(p,PALETTE[st])
     paper=b['paper']
     dark=st==2
     if st==0:
@@ -385,6 +388,9 @@ def section(canvas,p,b,line,j):
             paper=['#dcebd1','#ffe0ae','#dedaf3','#d5e9ee'][j%4]
         elif st==6:
             paper=['#e4edf5','#ffedbf'][j%2]
+    pack=style_packs.get(p)
+    if pack:
+        paper=pack['panel'] if st not in (0,3,5) or not p.get('auto_sections') else None
     if paper:
         d.rounded_rectangle((x,y,right,end),15 if st in (5,8) else 3,paper,
                             outline='#daa986' if st==8 else None,width=3)
@@ -398,7 +404,7 @@ def section(canvas,p,b,line,j):
     if st==7:
         for u in range(x,right-17,18):
             d.polygon([(u,end),(u+9,end-6),(u+18,end)],'#e8c69b')
-    if not dark:
+    if not dark and not pack:
         ink='#262336' if st==8 else ink
         c=['#b13828','#1c604a','#2a5582','#93324d'][j%4] if st in (1,4,5,6,8) else c
     if b['title']:
@@ -490,7 +496,7 @@ def render(canvas,p,assets,load_photo,line, *, background_fn=background,end_y=EN
         canvas.paste('#1a1112',window,shadow)
         canvas.paste(tilted,(left,top),tilted)
         if caption:
-            ink='#fff6de' if st==2 else '#342523'
+            ink=style_packs.get(p)['palette'][1] if style_packs.get(p) else '#fff6de' if st==2 else '#342523'
             line(caption,(x+2,y+h-32,w-4,31),28,ink,False,'STKAITI.TTF',role='caption')
         records.append(dict(id=a['id'],box=s['box'],pixels=[left,top,*tilted.size],
                             angle=angle,photo_size=[width,height],border=pad,

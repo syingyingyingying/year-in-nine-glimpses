@@ -4,6 +4,7 @@ import hashlib
 import re
 from PIL import ImageColor
 import visual_styles
+import style_packs
 
 ROLES={'title':'主标题','subtitle':'副标题','caption':'照片批注',
        'label':'英文标签 / 年份','section':'分区小标题','note':'页内注释 / 页末文字'}
@@ -12,10 +13,11 @@ ALIGNS={'left':'左对齐','center':'居中','right':'右对齐'}
 
 def options(page,role):
     spec=page.get('text_styles',{}).get(role)
-    if spec is None:return {}
+    inherited=style_packs.role_defaults(page,role)
+    if spec is None:return inherited
     if not isinstance(spec,dict) or set(spec)-{'font','font_file','font_sha','color','size_pct','align'}:
         raise ValueError('无效的文字样式')
-    return spec
+    return dict(inherited,**spec)
 
 
 def resolve(page,role,face,color,size,bold):

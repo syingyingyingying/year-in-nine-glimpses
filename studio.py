@@ -18,6 +18,9 @@ from quick_edit_ui import QuickEdit
 from style_ui import StyleDialog
 from crop_ui import CropDialog
 from type_ui import TypeDialog
+import pack_editor
+import pack_ui
+from sticker_ui import StickerDialog
 from review_ui import PhotoReview
 from story_ui import StoryReview
 
@@ -116,6 +119,8 @@ class Studio:
         refine2=ttk.Frame(right);refine2.pack(fill='x',pady=(4,0))
         ttk.Button(refine2,text='照片裁剪 / 恢复整图',command=self.open_crop).pack(side='left')
         ttk.Button(refine2,text='文字设计',command=self.open_type).pack(side='left',padx=6)
+        ttk.Button(refine2,text='组合风格',command=self.open_pack).pack(side='left')
+        ttk.Button(refine2,text='情境贴纸',command=self.open_stickers).pack(side='left',padx=6)
         self.status=tk.StringVar(value='就绪 · 用户确认后才生成成品')
         ttk.Label(root,textvariable=self.status,style='Small.TLabel',padding=(24,9)).pack(fill='x',side='bottom')
         self.root.after(100,self.poll)
@@ -234,6 +239,22 @@ class Studio:
         if manifest['unavailable']:
             ttk.Label(body,text='不适用或重复的构图已隐藏。可保留当前版式。',style='Small.TLabel').pack(anchor='w',pady=(8,0))
         ttk.Button(body,text='取消，不修改任何内容',command=win.destroy).pack(anchor='e',pady=(8,0))
+    def open_stickers(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案和主图，再添加贴纸。')
+        StickerDialog(self)
+    def open_pack(self):
+        if not self.project or self.busy:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle']
+            or self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','先保存本页文案和主图，再对比组合风格。')
+        project,index=self.project,self.i
+        self.start('正在生成组合风格真实预览……',lambda:pack_editor.compare(project,index),
+                   lambda result:pack_ui.show(self,project,index,result))
     def open_type(self):
         if not self.project or self.busy:return
         current=self.pages[self.i]
