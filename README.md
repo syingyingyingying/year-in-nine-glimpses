@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P24 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P25 development preview (2027-01-01)** | Local desktop and CLI | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -237,3 +237,7 @@ Each available text role is independently editable. The engine fits text inside 
 ### P24 · 从素材到年报的制作向导
 
 新建项目后自动打开制作向导，也可随时从 Studio 打开。显示真实导入、去重与未选素材数量、有效月份、原说明、可用故事角度、已应用风格及各比例成品状态，给出下一步入口。没有日期或备注并非错误，可以跳过直接做相册。导出版本不仅核验九张成品的哈希、尺寸及元数据，并区分当前草稿与历史版本；分享默认优先当前，选择旧版需明确确认。所有操作只在本地，不自动发布。
+
+### P25 · 九图排版体检
+
+制作向导中的“排版体检”逐页真实渲染，指出小图（含照片编号）、主图是否最大、照片占比、实际字号、估算文字对比度与贴纸缩小情况。阈值是手机阅读提示，不是审美评级；有意留白可以保留。对有提示的页面可比较既有安全构图，只有确实改善相关问题且没有明显损害其他指标、照片和可见文字不减少才推荐。应用前真实新旧对比，可撤回；不自动移动、裁剪、删除照片或改文案。九页原始资料、旧成品与其它页保持原样。

@@ -225,7 +225,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
     ink,accent=p['ink'],p['accent']
     canvas=Image.new('RGB',(1080,height),p['bg'])
     d=ImageDraw.Draw(canvas)
-    texts=[];type_records=[]
+    texts=[];type_records=[];text_quality=[]
     modern=p.get('edition')==2
     def line(string,area,size,color=ink,bold=False,face=None,role=None):
         x,y,w,h=area
@@ -250,7 +250,9 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
         actual=d.textbbox(at,string,font=f)
         check(inside(actual,area),'text overflow')
         check(not any(editorial.intersects(actual,t[1]) for t in texts),'overlapping text')
-        contrast=typography.contrast_warning(canvas,actual,color) if override else None
+        measured=typography.contrast_warning(canvas,actual,color) if string.strip() and actual[2]>actual[0] and actual[3]>actual[1] else None
+        contrast=measured if override else None
+        if measured is not None:text_quality.append(dict(role=role or 'text',size=pt,contrast=measured,box=list(actual)))
         d.text(at,string,font=f,fill=color)
         texts.append([string,actual,pt])
         if custom:
@@ -265,6 +267,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
         records=album.render(canvas,p,assets,load_photo,line,background_fn=background_fn or album.background,end_y=end_y)
         report=photo_report(records,texts,style,canvas.size)
         if type_records:report['typography']=type_records
+        report['text_quality']=text_quality
         return canvas,stickers.decorate(canvas,p,report)
     if modern:
         editorial.paper(canvas,p)
@@ -357,6 +360,7 @@ def poster(root,p,index,assets, *, height=1920, background_fn=None, end_y=album.
                             lead=s.get('lead',j==0),hash=a['hash'],**photo_crop.report(a)))
     report=photo_report(records,texts,style)
     if type_records:report['typography']=type_records
+    report['text_quality']=text_quality
     return canvas,stickers.decorate(canvas,p,report)
 
 def photo_report(records,texts,style,canvas_size=(1080,1920)):

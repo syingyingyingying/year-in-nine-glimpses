@@ -21,6 +21,8 @@ from type_ui import TypeDialog
 import pack_editor
 import workbench
 from workbench_ui import WorkbenchDialog
+import visual_qa
+from visual_qa_ui import VisualQADialog
 import pack_ui
 from sticker_ui import StickerDialog
 from share_ui import ShareDialog
@@ -382,6 +384,16 @@ class Studio:
             self.preview.configure(image=self.pic,text='');self.info.set(str(out))
             messagebox.showinfo('九图已导出',str(out/'png'))
         self.start('正在生成并验证9张成品……',worker,done)
+    def open_visual_qa(self):
+        if self.busy or not self.project:return
+        current=self.pages[self.i]
+        if (self.title.get()!=current['title'] or self.subtitle.get()!=current['subtitle'] or
+            self.lead.get().split('  ',1)[0]!=next(s['id'] for s in current['slots'] if s['lead'])):
+            return messagebox.showinfo('有未保存修改','请先保存当前文案与主图。')
+        project=self.project
+        def done(result):
+            if self.project==project:VisualQADialog(self,result)
+        self.start('正在逐页真实渲染和体检……',lambda:visual_qa.scan(project),done)
     def open_workbench(self):
         if self.busy:return
         if not self.project:return messagebox.showinfo("开始制作","先选择照片文件夹或 ZIP，生成草稿；再按向导补备注、策划故事和导出。")

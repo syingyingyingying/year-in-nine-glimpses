@@ -20,7 +20,7 @@ class WorkbenchDialog:
             ('story','3  发现和设计故事',f"{status['supported_lenses']} 种当前有据角度 · {status['story_pages']} 页已应用故事 · {status['styled_pages']} 页已选风格",[
                 ('年度发现 / 选片 / 风格',studio.open_discoveries),('本页文案与构图',self.close)]),
             ('export','4  核对成品',self.version_text(),[
-                ('确认导出 9:16',studio.start_export),('其他比例',studio.open_aspect)]),
+                ('确认导出 9:16',studio.start_export),('排版体检',studio.open_visual_qa),('其他比例',studio.open_aspect)]),
             ('share','5  分享九张图','只复制 01–09 成品，不包含原照片与项目说明；不会发布。',[
                 ('生成分享副本',studio.open_share),('打开成品目录',studio.open_output)])]
         for key,title,detail,buttons in steps:
@@ -31,7 +31,7 @@ class WorkbenchDialog:
             ttk.Label(text,text=detail,wraplength=420).pack(anchor='w',pady=(2,0))
             for label,fn in buttons:
                 state='disabled' if key=='share' and not any(v['verified'] for v in status['versions']) else 'normal'
-                if key=='export' and status['blockers']:state='disabled'
+                if key=='export' and status['blockers'] and label!='排版体检':state='disabled'
                 ttk.Button(row,text=label,command=lambda f=fn:self.launch(f),state=state).pack(side='right',padx=3)
             ttk.Separator(frame).pack(fill='x')
         if status['blockers']:
