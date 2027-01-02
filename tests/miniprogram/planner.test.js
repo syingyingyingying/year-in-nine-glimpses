@@ -193,3 +193,30 @@ test('numbered batch caption paste only updates matching IDs; conflict and typo 
  assert.throws(()=>P.setCaptionsFromText(d,'6. 越界'),/不存在/)
  assert.throws(()=>P.setCaptionsFromText(d,'没有编号'),/编号/)
 })
+
+test('aspect-derived columns reclaim empty space while keeping a middle starred photo dominant',()=>{
+ const photos=[900,600,900,400,1100,750,900].map((width,i)=>({id:String(i),width,height:1000,priority:i===3}))
+ const page={photos,heroId:'3',theme:'memory'},rect={x:42,y:200,w:950,h:950}
+ const l=P.layout(page,rect)
+ // P36 baseline on this exact fixture: 66.76% image area, shortest
+ // side 177px, starred area only 58.65% of largest. P37 keeps the order.
+ assert.ok(l.coverage>.79);assert.ok(l.smallest>=210);assert.equal(l.heroRelative,1)
+ assert.deepEqual(l.boxes.map(b=>b.id),photos.map(p=>p.id))
+ for(const b of l.boxes){
+  const p=photos.find(p=>p.id===b.id);assert.ok(Math.abs(b.photo.w/b.photo.h-p.width/p.height)<1e-6)
+  assert.ok(b.photo.x>=rect.x&&b.photo.y>=rect.y&&b.photo.x+b.photo.w<=rect.x+rect.w+1e-5&&b.photo.y+b.photo.h<=rect.y+rect.h+1e-5)
+  for(const c of l.boxes.filter(c=>c!==b))assert.ok(b.box.x>=c.box.x+c.box.w-1e-5||c.box.x>=b.box.x+b.box.w-1e-5||b.box.y>=c.box.y+c.box.h-1e-5||c.box.y>=b.box.y+b.box.h-1e-5)
+ }
+})
+test('adaptive column caption bands remain measured below the original image',()=>{
+ const photos=[400,750,900,400,900].map((width,i)=>({id:String(i),width,height:1000,priority:i===3,captionMeasure:w=>w>=84?{height:49,lines:['图注'],size:30}:null}))
+ const page={photos,heroId:'3',theme:'memory',minSide:120},rect={x:42,y:160,w:950,h:700}
+ const l=P.layout(page,rect)
+ assert.ok(l.safe);assert.ok(l.smallest>=120);assert.ok(l.coverage>.70)
+ assert.deepEqual(l.boxes.map(b=>b.id),photos.map(p=>p.id))
+ for(const b of l.boxes){
+  assert.equal(b.caption.height,49)
+  assert.ok(b.photo.y+b.photo.h+13+b.caption.height-2<=b.box.y+b.box.h+1e-5)
+  assert.ok(b.photo.x>=b.box.x+12-1e-5&&b.photo.x+b.photo.w<=b.box.x+b.box.w-12+1e-5)
+ }
+})

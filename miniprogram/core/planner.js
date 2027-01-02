@@ -226,6 +226,61 @@ function rowLayouts(photos,rect,heroId){
  }
  return out
 }
+// Adaptive, contiguous columns: their widths are computed from the actual
+// aspect ratios and caption budgets, not a fixed 50/50 split. We keep an
+// order-preserving row baseline and compare both. Photos are fitted, never
+// cropped. Unlike transposing rows, captions always stay BELOW their photo.
+function adaptiveColumns(photos,rect,heroId,explicit){
+ const out=[],gap=22,frame=12,n=photos.length
+ if(n<2)return out
+ const patterns=rowPatterns(n).filter(p=>p.length>=2&&p.length<=3)
+ for(const pattern of patterns){
+   let start=0
+   const cols=pattern.map(k=>{const list=photos.slice(start,start+k);start+=k;return list})
+   const available=rect.w-(cols.length-1)*gap
+   if(available<=cols.length*frame*2)continue
+   // Equal-height columns: ideal widths follow the total inverse aspect
+   // ratios. Measure captions at the estimated actual cell width, then refine.
+   const ideal=cols.map(list=>{
+     const inv=list.reduce((sum,p)=>sum+p.height/p.width,0)
+     let width=(rect.h-(list.length-1)*gap-list.length*2*frame)/inv+2*frame
+     for(let t=0;t<3;t++){
+       const inner=Math.max(32,Math.min(available-24,width-2*frame))
+       const bands=list.map(p=>p.captionMeasure?p.captionMeasure(inner):null)
+       const text=bands.reduce((sum,c,i)=>sum+(c?c.height:list[i].captionMeasure?166:0),0)
+       width=Math.max(2*frame+32,(rect.h-(list.length-1)*gap-list.length*2*frame-text)/inv+2*frame)
+     }
+     return width
+   })
+   for(const boost of explicit?[1,1.18,1.36]:[1]){
+     const weights=ideal.map((w,i)=>w*(cols[i].some(p=>p.id===heroId)?boost:1))
+     const sum=weights.reduce((a,b)=>a+b,0),boxes=[];let x=rect.x,failed=false
+     for(let i=0;i<cols.length;i++){
+       const list=cols[i],w=available*weights[i]/sum,inner=w-2*frame
+       if(inner<=0){failed=true;break}
+       const bands=list.map(p=>p.captionMeasure?p.captionMeasure(inner):null)
+       if(list.some((p,j)=>p.captionMeasure&&!bands[j])){failed=true;break}
+       const fixed=(list.length-1)*gap+list.length*2*frame+bands.reduce((s,c)=>s+(c?c.height:0),0)
+       const capacity=rect.h-fixed
+       if(capacity<=0){failed=true;break}
+       const heights=list.map(p=>inner*p.height/p.width),natural=heights.reduce((a,b)=>a+b,0)
+       // A narrow column's natural image heights can be smaller than the
+       // allocated height. Center that stack, instead of making every cell
+       // unnecessarily tall and burying its caption in blank space.
+       const scale=Math.min(1,capacity/natural),used=fixed+natural*scale
+       let y=rect.y+(rect.h-used)/2
+       for(let j=0;j<list.length;j++){
+         const p=list[j],caption=bands[j],ph=heights[j]*scale,h=ph+2*frame+(caption?caption.height:0)
+         const photo=fit(p,{x:x+frame,y:y+frame,w:inner,h:ph})
+         boxes.push({id:p.id,box:{x,y,w,h},photo,caption});y+=h+gap
+       }
+       x+=w+gap
+     }
+     if(!failed&&boxes.length===n)out.push({boxes,adaptive:true,composition:Math.max(...weights)/Math.min(...weights)>1.10?'asymmetric':'columns'})
+   }
+ }
+ return out
+}
 function metrics(boxes,heroId,rect){
  const areas=boxes.map(b=>b.photo.w*b.photo.h)
  const heroArea=areas[boxes.findIndex(b=>b.id===heroId)]||0
@@ -258,16 +313,31 @@ function layout(page,rect){
      }
    }
  }
- let best=null
- for(const candidate of candidates){
+ let baseline=null,best=null,heroBest=null
+ const evaluated=[]
+ for(const candidate of candidates.concat(adaptiveColumns(photos,rect,heroId,explicit))){
    const m=metrics(candidate.boxes,heroId,rect)
    const preference=candidate.composition==='asymmetric'&&['memory','travel','scrapbook','milestone'].includes(page.theme)?.026:0
    const score=m.coverage+.25*Math.min(1,m.smallest/300)+(explicit?.36:.12)*m.heroRelative+preference
    // Never choose a decorative alternative at the expense of readable photos.
    const safe=m.smallest>=(page.minSide||90)
-   if(!best||(safe&&!best.safe)||(safe===best.safe&&score>best.score))best={...candidate,...m,score,safe}
+   const value={...candidate,...m,score,safe}
+   evaluated.push(value)
+   if(!candidate.adaptive&&(!baseline||(safe&&!baseline.safe)||(safe===baseline.safe&&score>baseline.score)))baseline=value
  }
- if(!best)throw Error('这页无法安全排版，请增加张数')
+ if(!baseline)throw Error('这页无法安全排版，请增加张数')
+ best=baseline
+ for(const v of evaluated){
+   // Adopt improved columns only if the baseline's photo readability is
+   // kept: no crossing the 300px design target, no more than 5% loss on
+   // the shortest side, no material loss of total area or starred prominence.
+   const noRegression=v.safe&&v.smallest>=Math.max(baseline.smallest*.95,Math.min(300,baseline.smallest))&&v.coverage>=baseline.coverage-.01&&(!explicit||v.heroRelative>=baseline.heroRelative-.01)
+   if(v.adaptive&&v.safe&&(!best.safe||!baseline.safe&&v.score>best.score||noRegression&&v.score>best.score))best=v
+   if(explicit&&v.safe&&v.heroRelative>=.985&&v.coverage>=baseline.coverage-.02&&v.smallest>=Math.max(baseline.smallest*.95,Math.min(300,baseline.smallest))&&(!heroBest||v.score>heroBest.score))heroBest=v
+ }
+ // Prefer the author's actual star to a larger incidental photo when
+ // a comparable, readable arrangement exists. Never force it on dense pages.
+ if(best.heroRelative<.985&&heroBest&&heroBest.coverage>=best.coverage-.02&&heroBest.smallest>=best.smallest*.95)return heroBest
  return best
 }
 module.exports={initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

@@ -162,19 +162,33 @@ function compactGeometry(ctx,page,ratio,images){
  // The horizontal and vertical proportions may vary, but their reading order
  // remains spring/summer on top, autumn/winter below. Text bands stay distinct.
  if(page.grammar==='four-seasons'){
-   const gutter=24
-   for(const topSplit of [.40,.45,.5,.55,.60])for(const bottomSplit of [.40,.45,.5,.55,.60])for(const vertical of [.42,.5,.58]){
-     const split=[topSplit,bottomSplit]
+   const gutter=24,cache=new Map()
+   function seasonPanel(index,fraction,vertical){
+     const key=[index,fraction,vertical].join(':')
+     if(cache.has(key))return cache.get(key)
+     const c=index%2,r=Math.floor(index/2)
      const row=[(bottom-top-gutter)*vertical,(bottom-top-gutter)*(1-vertical)]
-     const result=[];let failed=false
-     for(let i=0;i<4;i++){
-       const c=i%2,r=Math.floor(i/2),col=[(w-gutter)*split[r],(w-gutter)*(1-split[r])],px=x+(c?col[0]+gutter:0),py=top+(r?row[0]+gutter:0)
-       const pw=col[c],ph=row[r],p=measurePart(sourceParts[i],pw)
-       const photoHeight=ph-p.headHeight-14
-       if(photoHeight<120){failed=true;break}
-       try{const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight});result.push({...p,x:px,y:py,w:pw,h:ph,grid})}catch(_){failed=true;break}
+     const col=[(w-gutter)*fraction,(w-gutter)*(1-fraction)]
+     const px=x+(c?col[0]+gutter:0),py=top+(r?row[0]+gutter:0)
+     const pw=col[c],ph=row[r],p=measurePart(sourceParts[index],pw)
+     const photoHeight=ph-p.headHeight-14
+     let value=null
+     if(photoHeight>=120)try{
+       const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight})
+       value={...p,x:px,y:py,w:pw,h:ph,grid}
+     }catch(_){}
+     cache.set(key,value);return value
+   }
+   // Portraits and landscapes need unequal panel allocations. Search the
+   // familiar central splits first, then the more asymmetric alternatives;
+   // cache independent panels so the additional combinations are inexpensive.
+   const original=[.40,.45,.50,.55,.60]
+   const extended=[.34,.37,...original,.63,.66]
+   for(const vertical of [.42,.5,.58,.35,.65]){
+     for(const topSplit of extended)for(const bottomSplit of extended){
+       const result=[seasonPanel(0,topSplit,vertical),seasonPanel(1,topSplit,vertical),seasonPanel(2,bottomSplit,vertical),seasonPanel(3,bottomSplit,vertical)]
+       if(result.every(Boolean))consider(result,'season-quadrants')
      }
-     if(!failed)consider(result,'season-quadrants')
    }
    if(!best||best.smallest<120)throw Error('四季回忆在当前比例过密，请增加成品张数或精简文字；不会丢弃照片和图注')
    return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
