@@ -693,3 +693,67 @@ test('3:4 proof uses correct dimensions and bad source is never replaced with st
  await p.buildProof();assert.deepEqual(calls,[0,2]);assert.equal(p.data.proofCount,2);assert.equal(p.data.reviewPages[1].state,'failed');assert.equal(p.data.pageIndex,0);assert.equal(p.data.ready,true)
  w.files.set(path,bytes);await p.buildProof();assert.deepEqual(calls,[0,2,1]);assert.equal(p.data.proofCount,3)
 })
+
+test('edit caption from actual poster, retain other page proofs and album receipts, only redraw changed page',async()=>{
+ const {w,p}=await exportFixture()
+ w.canvasToTempFilePath=o=>o.success({tempFilePath:'/tmp/'+o.fileType+'-'+p.data.pageIndex})
+ await p.buildProof();await p.saveAll();await p.jumpPage({currentTarget:{dataset:{index:1}}})
+ assert.equal(p.data.exportSaved,3);assert.equal(p.data.proofCount,3)
+ const before=p.pages.slice(),otherReviews=[p.data.reviewPages[0],p.data.reviewPages[2]],id=p.pages[1].photos[0].id,num=w.drawn.length
+ p.openPageCaptions();assert.equal(p.data.pageCaptionEdits.length,1)
+ p.inputPageCaption({currentTarget:{dataset:{id}},detail:{value:'新的图注'}})
+ await p.applyPageCaptions();assert.equal(p.data.pageIndex,1);assert.equal(p.data.ready,true);assert.equal(p.data.pageCaptionsOpen,false)
+ assert.equal(p.pages[1].photos[0].caption,'新的图注');assert.equal(p.data.draft.photos[1].caption,'新的图注')
+ assert.equal(p.pages[0],before[0]);assert.equal(p.pages[2],before[2]);assert.equal(w.drawn.length,num+1)
+ assert.deepEqual([p.data.reviewPages[0],p.data.reviewPages[2]],otherReviews)
+ assert.equal(p.data.exportSaved,2);assert.equal(p.data.proofCount,2);assert.equal(p.data.reviewPages[1].exportState,'pending')
+ assert.equal(w.saved.length,3);await p.saveAll();assert.equal(w.saved.length,4);assert.equal(p.data.exportSaved,3)
+ const restored=page(w);assert.equal(restored.data.draft.photos[1].caption,'新的图注')
+})
+test('page caption panel blocks navigation/export, cancel and unchanged input are inert',async()=>{
+ const {w,p}=await exportFixture(),old=JSON.stringify(p.data.draft),num=w.drawn.length
+ p.openPageCaptions();const id=p.data.pageCaptionEdits[0].id
+ p.inputPageCaption({currentTarget:{dataset:{id}},detail:{value:'不保留'}})
+ await p.next();await p.buildProof();await p.saveImage();await p.saveAll();p.back()
+ assert.equal(p.data.pageIndex,0);assert.equal(p.data.step,'preview');assert.equal(w.saved.length,0);assert.equal(w.drawn.length,num)
+ p.cancelPageCaptions();assert.equal(JSON.stringify(p.data.draft),old)
+ p.openPageCaptions();await p.applyPageCaptions();assert.equal(JSON.stringify(p.data.draft),old);assert.equal(w.drawn.length,num)
+})
+test('invalid page captions or storage failure do not invalidate proof or current canvas; author can retry',async()=>{
+ const {w,p}=await exportFixture(),id=p.pages[0].photos[0].id,old=JSON.stringify(p.data.draft),proofs=JSON.stringify(p.data.reviewPages)
+ p.openPageCaptions()
+ p.inputPageCaption({currentTarget:{dataset:{id}},detail:{value:'长'.repeat(25)}});await p.applyPageCaptions()
+ assert.equal(p.data.pageCaptionsOpen,true);assert.equal(p.data.ready,true);assert.equal(JSON.stringify(p.data.reviewPages),proofs)
+ assert.equal(JSON.stringify(p.data.draft),old)
+ p.inputPageCaption({currentTarget:{dataset:{id}},detail:{value:'短图注'}})
+ const write=w.setStorageSync;w.setStorageSync=()=>{throw Error('quota')};await p.applyPageCaptions()
+ assert.equal(p.data.pageCaptionsOpen,true);assert.equal(p.data.ready,true);assert.equal(JSON.stringify(p.data.reviewPages),proofs);assert.equal(JSON.stringify(p.data.draft),old)
+ w.setStorageSync=write;await p.applyPageCaptions();assert.equal(p.data.ready,true);assert.equal(p.data.pageCaptionsOpen,false)
+})
+test('compact page caption update follows source id across independent sections, not adjacent caption order',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ for(const [pic,title] of [[a,'1月｜跨年'],[b,'2月｜朋友']]){p.togglePhoto(evt(pic.id));p.inputMemoryTitle({detail:{value:title}});p.inputMemoryText({detail:{value:'本人原话'+title}});p.saveMemory()}
+ p.changeCount({detail:{value:'1'}});await p.begin()
+ assert.equal(p.pages[0].sections.length,3);const memories=JSON.stringify(p.data.draft.memories),ids=p.pages[0].photos.map(x=>x.id)
+ p.openPageCaptions();p.inputPageCaption({currentTarget:{dataset:{id:b.id}},detail:{value:'第二段图注'}});await p.applyPageCaptions()
+ assert.equal(p.data.ready,true);assert.equal(p.pages[0].sections[1].photos[0].caption,'第二段图注');assert.equal(p.pages[0].sections[0].photos[0].caption,undefined)
+ assert.deepEqual(p.pages[0].photos.map(x=>x.id),ids);assert.equal(JSON.stringify(p.data.draft.memories),memories)
+})
+test('declining overwrite of a local album copy preserves existing save receipt and unsaved edit',async()=>{
+ const {w,p}=await exportFixture();await p.saveImage();const id=p.pages[0].photos[0].id
+ p.openPageCaptions();p.inputPageCaption({currentTarget:{dataset:{id}},detail:{value:'新版'}})
+ w.showModal=o=>o.success({confirm:false});await p.applyPageCaptions()
+ assert.equal(p.data.pageCaptionsOpen,true);assert.equal(p.data.exportSaved,1);assert.equal(p.data.draft.photos[0].caption,undefined)
+ assert.equal(p.data.ready,true);assert.equal(p.data.pageCaptionEdits[0].caption,'新版')
+})
+test('failed geometry preflight keeps original canvas and page caption draft available for retry',async()=>{
+ const {w,p}=await exportFixture();await p.next()
+ const id=p.pages[1].photos[0].id,old=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages)
+ p.openPageCaptions();p.inputPageCaption({currentTarget:{dataset:{id}},detail:{value:'图注'}})
+ const renderer=require('../../miniprogram/core/render'),preflight=renderer.preflight
+ renderer.preflight=()=>{throw Error('第 1 张：空间不足')}
+ try{await p.applyPageCaptions()}finally{renderer.preflight=preflight}
+ assert.equal(p.data.pageCaptionsOpen,true);assert.equal(p.data.ready,true);assert.equal(JSON.stringify(p.data.draft),old);assert.equal(JSON.stringify(p.data.reviewPages),review)
+ assert.match(w.notifications.at(-1),/第 2 张：空间不足/)
+ await p.applyPageCaptions();assert.equal(p.data.pageCaptionsOpen,false);assert.equal(p.pages[1].photos[0].caption,'图注')
+})

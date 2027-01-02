@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P51 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P52 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P52 | Fix a caption right from the finished poster
+- Edit all captions on the currently viewed poster beside their actual photos. Apply only to that page, keeping every photo identity, story boundary, other page, and confirmed album receipt intact.
+- Preflight before persisting; cancel, invalid text, failed geometry, and failed local storage leave the existing preview untouched. The modified page is rendered again and only its proof and save receipt are invalidated. If its previous version was saved to the album, warn that the old file remains there.
+- 106 mini-program automated tests passed. Using nine documented CC0 photos and the actual Page flow with a desktop canvas adapter, both 9:16 and 3:4 produced three pages each: the two unchanged full-size PNGs were byte-identical before/after, a changed page rendered the new caption, only one proof was regenerated, and no album writes occurred. Native device verification remains pending.
 
 ### P51 | See the finished booklet before saving
 - Generate a real, full-design proof sheet from rendered pages in one action. Small 360px-wide, ratio-correct JPEG snapshots show the photo layout, not just source thumbnails. Tap a page to inspect the full-size canvas.
