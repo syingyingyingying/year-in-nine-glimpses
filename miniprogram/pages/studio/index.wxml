@@ -1,12 +1,12 @@
 <view class="shell">
  <view class="brand"><text class="brandmark">YING</text><text class="brandname">YEAR IN NINE GLIMPSES</text></view>
  <block wx:if="{{step==='edit'}}">
-  <view class="cover">
+  <view wx:if="{{!transferMode}}" class="cover">
    <text class="eyebrow">把回忆做成礼物</text>
    <view class="headline"><view>有些日子，</view><view>值得再看一遍。</view></view>
    <view class="lede">不是让照片排队，是把你亲口讲的故事放进画面。照片和草稿只保存在小程序本地。</view>
   </view>
-  <view class="card">
+  <view wx:if="{{!transferMode}}" class="card">
    <view class="section"><text class="number">01</text> 这次回顾什么？</view>
    <picker range="{{scopes}}" value="{{draft.scope}}" bindchange="selectScope"><view class="pick">{{scopes[draft.scope]}}回顾 <text>⌄</text></view></picker>
    <input class="input" maxlength="36" value="{{draft.title}}" data-key="title" bindinput="changeText" placeholder="给这段日子起个名字（可选）"/>
@@ -19,17 +19,25 @@
   </view>
   <view class="card">
    <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / 60</text></view>
-   <button class="accent" disabled="{{busy||blocked}}" bindtap="addPhotos">＋ 从相册加入照片</button>
-   <text class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。合照、人物照等可标为重点图，多张一起优先放大，空间不足时保持安全排版。换图保留故事位置，可撤销最近一次。</text>
-   <view wx:if="{{missing.length}}" class="alert">有 {{missing.length}} 张本地副本不可用，点击对应照片的「换图」修复，或移除后继续。</view>
-   <button wx:if="{{draft.replaceUndo}}" class="soft" disabled="{{busy||blocked}}" bindtap="undoReplace">撤销上次换图（恢复原图和图注）</button>
-   <button class="soft" disabled="{{busy||blocked}}" bindtap="toggleCaptions">{{captionMode?'完成图注编辑':'批量写图注（可选）'}}</button>
-   <block wx:if="{{captionMode}}">
+   <button wx:if="{{!transferMode}}" class="accent" disabled="{{busy||blocked}}" bindtap="addPhotos">＋ 从相册加入照片</button>
+   <text wx:if="{{!transferMode}}" class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。合照、人物照等可标为重点图，多张一起优先放大，空间不足时保持安全排版。换图保留故事位置，可撤销最近一次。</text>
+   <button wx:if="{{!transferMode&&draft.memories.length}}" class="soft" disabled="{{busy||blocked}}" bindtap="enterTransfer">批量调整照片归属</button>
+   <button wx:if="{{!transferMode&&undoTransferAvailable}}" class="soft" disabled="{{busy||blocked||editing||selected.length||memoryTitle||memoryText}}" bindtap="undoPhotoTransfer">撤销上次归类</button>
+   <view wx:if="{{transferMode}}" class="transfer-panel">
+    <view class="label">调整归属 · 选好要移动的照片</view>
+    <text class="hint">可以从不同回忆中挑选照片，筛选外的选择也保留。只移动关联，不删除任何照片或改写原话。原回忆须至少留一张。</text>
+    <picker range="{{transferLabels}}" value="{{0}}" disabled="{{busy||!transferIds.length}}" bindchange="transferTo"><view class="pick transfer-dest">移动 {{transferIds.length}} 张到… <text>⌄</text></view></picker>
+    <button class="soft" disabled="{{busy}}" bindtap="exitTransfer">取消归类 · 不改变原故事</button>
+   </view>
+   <view wx:if="{{missing.length}}" class="alert">有 {{missing.length}} 张本地副本不可用。{{transferMode?'退出归类后修复。':'点击对应照片的「换图」修复，或移除后继续。'}}</view>
+   <button wx:if="{{!transferMode&&draft.replaceUndo}}" class="soft" disabled="{{busy||blocked}}" bindtap="undoReplace">撤销上次换图（恢复原图和图注）</button>
+   <button wx:if="{{!transferMode}}" class="soft" disabled="{{busy||blocked}}" bindtap="toggleCaptions">{{captionMode?'完成图注编辑':'批量写图注（可选）'}}</button>
+   <block wx:if="{{captionMode&&!transferMode}}">
     <text class="hint">每张照片最多24字。也可把已有说明按照片原编号粘贴（筛选不会改变编号），一次填写；不会覆盖不同的已写图注。</text>
     <textarea class="input smalltextarea" maxlength="-1" value="{{batchCaptionText}}" bindinput="inputCaptionBatch" placeholder="1. 海边看日落&#10;2. 奶茶投喂"/>
     <button class="accent" disabled="{{busy||blocked}}" bindtap="applyCaptionBatch">按编号填入图注</button>
    </block>
-   <view wx:if="{{selected.length}}" class="row">
+   <view wx:if="{{selected.length&&!transferMode}}" class="row">
     <button class="soft flex focus-action" disabled="{{busy||blocked}}" data-enabled="{{true}}" bindtap="setGroupFocus">已选 {{selected.length}} 张设重点</button>
     <button class="soft flex focus-action" disabled="{{busy||blocked}}" data-enabled="{{false}}" bindtap="setGroupFocus">取消重点</button>
    </view>
@@ -37,28 +45,28 @@
     <view class="photo-filters">
      <view wx:for="{{photoFilters}}" wx:key="key" class="filter-chip {{photoFilter===item.key?'filter-active':''}}" data-key="{{item.key}}" bindtap="filterPhotos">{{item.label}} {{item.count}}</view>
     </view>
-    <view class="label">显示 {{visibleTiles.length}} 张 · 已选 {{selected.length}} 张<text wx:if="{{hiddenSelected}}">（筛选外 {{hiddenSelected}} 张）</text></view>
+    <view class="label">显示 {{visibleTiles.length}} 张 · 已选 {{activeSelected}} 张<text wx:if="{{hiddenSelected}}">（筛选外 {{hiddenSelected}} 张）</text></view>
     <view class="row">
-     <button class="soft flex filter-action" disabled="{{busy||blocked||!selectableCount}}" bindtap="selectVisible">选中可关联 {{selectableCount}} 张</button>
+     <button class="soft flex filter-action" disabled="{{busy||blocked||!selectableCount}}" bindtap="selectVisible">{{transferMode?'选中可移动':'选中可关联'}} {{selectableCount}} 张</button>
      <button class="soft flex filter-action" disabled="{{busy||blocked||!visibleSelected}}" bindtap="deselectVisible">取消可见 {{visibleSelected}} 张</button>
     </view>
-    <text class="hint">筛选不取消选择；批量选中按原照片顺序追加，仅选未关联或正在编辑的回忆照片。取消只影响当前可见照片，筛选外已选照片保留。</text>
+    <text wx:if="{{!transferMode}}" class="hint">筛选不取消选择；批量选中按原照片顺序追加，仅选未关联或正在编辑的回忆照片。取消只影响当前可见照片，筛选外已选照片保留。</text>
     <view wx:if="{{!visibleTiles.length}}" class="filter-empty">这一类暂时没有照片 · 可切换筛选继续整理</view>
    </view>
-   <view class="grid {{captionMode?'caption-grid':''}}">
+   <view class="grid {{captionMode&&!transferMode?'caption-grid':''}}">
     <view class="tile {{item.selected?'chosen':''}}" wx:for="{{visibleTiles}}" wx:key="id">
      <image class="thumb" mode="aspectFit" src="{{item.path}}" data-id="{{item.id}}" bindtap="togglePhoto"/>
-     <view class="tilebar"><text wx:if="{{captionMode}}" class="caption-index">{{item.number}}</text><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.missing}}" class="badge badge-missing">缺图</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
-      <text class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
-      <text class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
+     <view class="tilebar"><text wx:if="{{captionMode&&!transferMode}}" class="caption-index">{{item.number}}</text><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.missing}}" class="badge badge-missing">缺图</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
+      <text wx:if="{{!transferMode}}" class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
+      <text wx:if="{{!transferMode}}" class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
      </view>
-     <view wx:if="{{item.assigned}}" class="photo-story {{item.selectable?'':'photo-locked'}}">{{item.selectable?'本回忆':item.storyName}}</view>
-     <view class="row photo-quick-actions"><view class="replace-chip" data-id="{{item.id}}" bindtap="replacePhoto">换图</view><view class="focus-chip {{item.groupFocus?'focus-active':''}}" data-id="{{item.id}}" bindtap="setGroupFocus">{{item.groupFocus?'✓ 重点图':'设重点'}}</view></view>
-     <input wx:if="{{captionMode}}" class="caption-input" maxlength="24" data-id="{{item.id}}" value="{{item.caption||''}}" bindblur="changeCaption" placeholder="写这张图的小故事"/>
+     <view wx:if="{{item.assigned}}" class="photo-story {{item.selectable?'':'photo-locked'}}">{{transferMode?item.storyName:(item.selectable?'本回忆':item.storyName)}}</view>
+     <view wx:if="{{!transferMode}}" class="row photo-quick-actions"><view class="replace-chip" data-id="{{item.id}}" bindtap="replacePhoto">换图</view><view class="focus-chip {{item.groupFocus?'focus-active':''}}" data-id="{{item.id}}" bindtap="setGroupFocus">{{item.groupFocus?'✓ 重点图':'设重点'}}</view></view>
+     <input wx:if="{{captionMode&&!transferMode}}" class="caption-input" maxlength="24" data-id="{{item.id}}" value="{{item.caption||''}}" bindblur="changeCaption" placeholder="写这张图的小故事"/>
     </view>
    </view>
   </view>
-  <view class="card">
+  <view wx:if="{{!transferMode}}" class="card">
     <view class="section"><text class="number">03</text> 这些照片背后有什么故事？</view>
     <view class="prompt">最想记住的人和事是什么？有没有一句只有当时的你才懂的话？可以只讲一件小事。</view>
     <view class="label">已选 {{selected.length}} 张照片 · {{editing?'编辑回忆':'添加回忆'}}</view>
@@ -89,7 +97,7 @@
     </view>
     <textarea class="input smalltextarea" maxlength="90" value="{{draft.reflection}}" data-key="reflection" bindinput="changeText" placeholder="想留给自己的一句话（可选）"/>
   </view>
-  <view class="card future-card">
+  <view wx:if="{{!transferMode}}" class="card future-card">
    <view class="section"><text class="number">04</text> 下一章 · 写给未来的自己（可选）</view>
    <button class="soft" bindtap="toggleFuture" disabled="{{busy||blocked}}">{{futureOpen?'收起下一章':'打开下一章'}}</button>
    <block wx:if="{{futureOpen}}">
@@ -103,7 +111,7 @@
    </block>
   </view>
   <view wx:if="{{status}}" class="status">{{status}}</view>
-  <view class="actions"><button class="primary" disabled="{{busy||blocked}}" bindtap="begin">生成我的回忆礼物 →</button><button class="quiet" disabled="{{busy}}" bindtap="clear">清除本地草稿</button></view>
+  <view wx:if="{{!transferMode}}" class="actions"><button class="primary" disabled="{{busy||blocked}}" bindtap="begin">生成我的回忆礼物 →</button><button class="quiet" disabled="{{busy}}" bindtap="clear">清除本地草稿</button></view>
  </block>
  <block wx:else>
   <view class="previewtop">

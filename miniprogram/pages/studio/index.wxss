@@ -57,3 +57,6 @@
 .filter-empty{padding:20rpx 12rpx;background:#f1f3eb;border-radius:12rpx;text-align:center;color:#657367;font-size:24rpx}
 .photo-story{padding:6rpx 9rpx;min-height:34rpx;box-sizing:border-box;font-size:19rpx;color:#285741;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .photo-locked{color:#785140;background:#f3e7d3}.badge-missing{color:#a64d38}
+
+.transfer-panel{margin:16rpx 0;padding:16rpx;background:#f5e8d6;border:1rpx solid #dfc6a6;border-radius:14rpx}
+.transfer-dest{font-weight:650;background:#dfe9d4;color:#285741}

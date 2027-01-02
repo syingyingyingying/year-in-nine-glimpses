@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P43 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P44 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P44 | Move photos between stories without recreating memories
+- A dedicated batch-move workspace reuses the photo filters. Select photos across memories, choose an existing story or the unlinked fragments collection, review origin counts, and explicitly confirm. Append to the destination in selection order; no photo files, captions, focus flags, or story wording are altered.
+- Refuse moves that leave a source memory without its last photo. Cancel, same-destination choices, and failed storage are non-destructive. Undo the latest move in the same session while its exact membership is still valid; later text and caption edits survive undo.
+- 70 automated tests (6 added), including mocked native entry, mixed-source transfers, all photos preserved in preview, last-photo protection, cancellation, relaunch persistence, stale undo and failed-write rollback. Native device acceptance remains pending.
 
 ### P43 | Find and select photos without scrolling through the whole year
 - Filter the photo library by unlinked, linked, selected, no caption, focus/star, or missing. Counts and original caption numbers stay consistent; selection survives changing filters and restarting the draft.

@@ -363,3 +363,78 @@ test('bulk selection failure keeps pending state; opening another story never di
  p.filterPhotos(filter('unlinked'));p.selectVisible();assert.match(w.notifications.at(-1),/quota/);assert.equal(JSON.stringify(p.data.draft),before)
  p.deselectVisible();assert.match(w.notifications.at(-1),/quota/);assert.equal(JSON.stringify(p.data.draft),before)
 })
+
+async function transferFixture(){
+ const w=mock(),p=page(w);await p.addPhotos()
+ const paths=['/tmp/d','/tmp/e','/tmp/f','/tmp/g'];paths.forEach((x,i)=>w.files.set(x,'fixture '+i))
+ w.chooseMedia=o=>o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))});await p.addPhotos()
+ const photos=p.data.draft.photos
+ for(const [ids,title,quote] of [[photos.slice(0,3),'毕业照','自己真正的原话'],[photos.slice(3,5),'旅行','旅行原话']]){
+  for(const photo of ids)p.togglePhoto(evt(photo.id))
+  p.inputMemoryTitle({detail:{value:title}});p.inputMemoryText({detail:{value:quote}});p.saveMemory()
+ }
+ p.changeCaption({currentTarget:{dataset:{id:photos[1].id}},detail:{value:'原照片图注'}})
+ p.setHero(evt(photos[1].id));p.setGroupFocus(evt(photos[1].id))
+ return {w,p,photos}
+}
+const destination=value=>({detail:{value:String(value)}})
+test('batch transfer linked and unlinked photos into an existing story, preview and restore exact associations',async()=>{
+ const {w,p,photos}=await transferFixture(),original=JSON.parse(JSON.stringify(p.data.draft)),files=[...w.files.keys()]
+ const ids=photos.map(p=>p.id);p.enterTransfer();assert.equal(p.data.transferMode,true)
+ p.filterPhotos(filter('unlinked'));p.togglePhoto(evt(ids[5]))
+ p.filterPhotos(filter('linked'));p.togglePhoto(evt(ids[1]));assert.equal(p.data.hiddenSelected,1);assert.deepEqual(p.data.transferIds,[ids[5],ids[1]])
+ assert.equal(JSON.stringify(p.data.draft),JSON.stringify(original));assert.equal(p.data.selected.length,0)
+ await p.transferTo(destination(3));assert.equal(p.data.transferMode,false);assert.equal(p.data.undoTransferAvailable,true)
+ assert.deepEqual(p.data.draft.memories.map(m=>m.photoIds),[[ids[0],ids[2]],[ids[3],ids[4],ids[5],ids[1]]])
+ assert.deepEqual(p.data.draft.photos,original.photos);assert.deepEqual([...w.files.keys()],files)
+ assert.deepEqual(p.data.draft.memories.map(m=>m.text),original.memories.map(m=>m.text))
+ assert.match(w.notifications.at(-1),/毕业照：1 张；生活碎片：1 张/)
+ await p.begin();assert.equal(p.data.ready,true)
+ const planned=p.pages.flatMap(page=>page.photos.map(x=>x.id));assert.equal(new Set(planned).size,7);assert.equal(planned.length,7);p.back()
+ p.undoPhotoTransfer();assert.deepEqual(p.data.draft,original);assert.equal(p.data.undoTransferAvailable,false);assert.deepEqual([...w.files.keys()],files)
+})
+test('moving to unlinked keeps source story text; blocked last-photo transfer is atomic',async()=>{
+ const {w,p,photos}=await transferFixture();const ids=photos.map(p=>p.id),original=JSON.stringify(p.data.draft)
+ p.enterTransfer();p.togglePhoto(evt(ids[3]));p.togglePhoto(evt(ids[4]))
+ await p.transferTo(destination(1));assert.match(w.notifications.at(-1),/旅行.*至少保留一张/);assert.equal(JSON.stringify(p.data.draft),original);assert.equal(p.data.transferMode,true)
+ p.togglePhoto(evt(ids[4]));await p.transferTo(destination(1))
+ assert.deepEqual(p.data.draft.memories[1].photoIds,[ids[4]])
+ assert.equal(p.data.draft.memories[1].text,'旅行原话')
+ assert.equal(filterCount(p,'unlinked'),3)
+ const restored=page(w);assert.deepEqual(restored.data.draft,p.data.draft);assert.equal(restored.data.undoTransferAvailable,false)
+})
+test('transfer cancellation, same destination, and failed storage never change the draft',async()=>{
+ const {w,p,photos}=await transferFixture(),before=JSON.stringify(p.data.draft),files=[...w.files.keys()]
+ p.enterTransfer();p.togglePhoto(evt(photos[0].id));await p.transferTo(destination(2));assert.match(p.data.status,/已经全部在目标位置/);assert.equal(p.data.transferMode,true)
+ w.showModal=o=>o.success&&o.success({confirm:false});await p.transferTo(destination(3));assert.equal(JSON.stringify(p.data.draft),before)
+ w.showModal=o=>o.success&&o.success({confirm:true});w.setStorageSync=()=>{throw Error('quota')};await p.transferTo(destination(3))
+ assert.equal(JSON.stringify(p.data.draft),before);assert.equal(p.data.transferMode,true);assert.equal(p.data.undoTransferAvailable,false);assert.deepEqual([...w.files.keys()],files)
+ p.exitTransfer();assert.equal(p.data.transferMode,false);assert.deepEqual(p.data.transferIds,[])
+})
+test('transfer cannot discard unsaved author text/selection/caption batch; cancel exits without edits',async()=>{
+ const {w,p,photos}=await transferFixture()
+ p.togglePhoto(evt(photos[6].id));p.inputMemoryText({detail:{value:'未保存原话'}})
+ const before=JSON.stringify(p.data.draft);p.enterTransfer();assert.equal(p.data.transferMode,false);assert.equal(JSON.stringify(p.data.draft),before)
+ await p.cancelMemory();p.inputCaptionBatch({detail:{value:'7. 新图注'}});p.enterTransfer();assert.equal(p.data.transferMode,false)
+ p.inputCaptionBatch({detail:{value:''}});p.enterTransfer();p.togglePhoto(evt(photos[2].id));p.exitTransfer()
+ assert.equal(p.data.transferMode,false);assert.equal(p.data.selected.length,0);assert.equal(p.data.draft.photos[6].caption,undefined)
+})
+test('transfer undo preserves subsequent caption and text changes, refuses stale membership',async()=>{
+ const {w,p,photos}=await transferFixture(),ids=photos.map(p=>p.id)
+ p.enterTransfer();p.togglePhoto(evt(ids[0]));await p.transferTo(destination(3))
+ p.changeCaption({currentTarget:{dataset:{id:ids[0]}},detail:{value:'进一步修改图注'}})
+ const m=p.data.draft.memories[0];p.openMemory(evt(m.id));p.inputMemoryText({detail:{value:'进一步修改原话'}});p.saveMemory()
+ assert.equal(p.data.undoTransferAvailable,true);p.undoPhotoTransfer()
+ assert.equal(p.data.draft.photos[0].caption,'进一步修改图注');assert.equal(p.data.draft.memories[0].text,'进一步修改原话')
+ assert.deepEqual(p.data.draft.memories[0].photoIds,ids.slice(0,3))
+ p.enterTransfer();p.togglePhoto(evt(ids[1]));await p.transferTo(destination(3))
+ p.openMemory(evt(p.data.draft.memories[1].id));p.togglePhoto(evt(ids[1]));p.saveMemory()
+ assert.equal(p.data.undoTransferAvailable,false);const before=JSON.stringify(p.data.draft);p.undoPhotoTransfer();assert.equal(JSON.stringify(p.data.draft),before)
+})
+test('transfer undo storage failure retains current associations and allows retry',async()=>{
+ const {w,p,photos}=await transferFixture(),ids=photos.map(p=>p.id)
+ p.enterTransfer();p.togglePhoto(evt(ids[0]));await p.transferTo(destination(3))
+ const before=JSON.stringify(p.data.draft),write=w.setStorageSync;w.setStorageSync=()=>{throw Error('quota')}
+ p.undoPhotoTransfer();assert.equal(JSON.stringify(p.data.draft),before);assert.equal(p.data.undoTransferAvailable,true)
+ w.setStorageSync=write;p.undoPhotoTransfer();assert.deepEqual(p.data.draft.memories[0].photoIds,ids.slice(0,3))
+})

@@ -112,6 +112,37 @@ function upsertMemory(d,m){
  if(at<0)n.memories.push(clone(m));else n.memories[at]=clone(m)
  return validate(n)
 }
+// Move only associations, not photo files or the author's text. A story
+// must retain at least one photo; never silently discard its last evidence.
+function transferPhotos(d,ids,destination){
+ const n=clone(d),chosen=new Set(ids),available=new Set(n.photos.map(p=>p.id))
+ if(!Array.isArray(ids)||!ids.length||chosen.size!==ids.length||ids.some(id=>!available.has(id)))throw Error('请选择有效且不重复的照片')
+ const dest=destination===null?null:n.memories.find(m=>m.id===destination)
+ if(destination!==null&&!dest)throw Error('目标回忆已不存在')
+ const before=associationSnapshot(n),origin=new Map()
+ for(const m of n.memories)for(const id of m.photoIds)origin.set(id,m.id)
+ const moved=ids.filter(id=>(origin.get(id)||null)!==destination),moving=new Set(moved)
+ if(!moved.length)return {draft:n,moved:0,sources:[]}
+ const affected=[]
+ for(const m of n.memories){
+  if(m.id===destination)continue
+  const removed=m.photoIds.filter(id=>moving.has(id)).length
+  if(removed===m.photoIds.length)throw Error('「'+(m.title||'一段回忆')+'」至少保留一张照片，不能清空原回忆')
+  if(removed){affected.push({name:m.title||'一段回忆',count:removed});m.photoIds=m.photoIds.filter(id=>!moving.has(id))}
+ }
+ const unlinked=moved.filter(id=>!origin.has(id)).length
+ if(unlinked)affected.push({name:'生活碎片',count:unlinked})
+ if(dest)dest.photoIds.push(...moved)
+ return {draft:validate(n),moved:moved.length,sources:affected,before,after:associationSnapshot(n)}
+}
+function associationSnapshot(d){return d.memories.map(m=>({id:m.id,photoIds:m.photoIds.slice()}))}
+function undoTransfer(d,before,after){
+ if(JSON.stringify(associationSnapshot(d))!==JSON.stringify(after))throw Error('回忆关联已变动，不能恢复旧归类')
+ const n=clone(d),by=new Map(before.map(m=>[m.id,m.photoIds]))
+ if(by.size!==n.memories.length||n.memories.some(m=>!by.has(m.id)))throw Error('回忆已变动，不能恢复旧归类')
+ for(const m of n.memories)m.photoIds=by.get(m.id).slice()
+ return validate(n)
+}
 function splitGroups(d){
  const by=new Map(d.photos.map(p=>[p.id,p])); const linked=new Set()
  const groups=d.memories.map(m=>{m.photoIds.forEach(id=>linked.add(id));return {key:m.id,title:clean(m.title)||'值得记住的事',quote:clean(m.text),theme:theme(clean(m.title)+' '+clean(m.text)),photos:m.photoIds.map(id=>by.get(id))}})
@@ -431,4 +462,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

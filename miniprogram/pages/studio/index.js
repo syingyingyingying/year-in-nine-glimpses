@@ -14,18 +14,20 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
  refresh(d,selected=this.data.selected){
    const assigned=new Map();d.memories.forEach(m=>m.photoIds.forEach(id=>assigned.set(id,m)))
-   const set=new Set(selected),missing=L.missing(wx,d),missingSet=new Set(missing),editing=this.data.editing
+   const moving=this.data.transferMode,active=moving?this.data.transferIds:selected,set=new Set(active),missing=L.missing(wx,d),missingSet=new Set(missing),editing=this.data.editing
    const memoryIds=d.memories.map(m=>m.id),by=new Map(d.photos.map(p=>[p.id,p]))
    const previous=this.lastMemoryMove
    const undoOrder=!!previous&&JSON.stringify(memoryIds)===JSON.stringify(previous.after)
-   const tiles=d.photos.map((p,i)=>{const m=assigned.get(p.id),unavailable=missingSet.has(p.id);return {...p,number:i+1,selected:set.has(p.id),assigned:m?.id||'',storyName:m?(m.title||'一段回忆'):'',missing:unavailable,selectable:!unavailable&&(!m||m.id===editing)}})
-   this.setData({memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
+   const tiles=d.photos.map((p,i)=>{const m=assigned.get(p.id),unavailable=missingSet.has(p.id);return {...p,number:i+1,selected:set.has(p.id),assigned:m?.id||'',storyName:m?(m.title||'一段回忆'):'',missing:unavailable,selectable:!unavailable&&(moving||!m||m.id===editing)}})
+   const options=[{label:'请选择目标回忆'},{id:null,label:'移回生活碎片（未关联）'},...d.memories.map((m,i)=>({id:m.id,label:(i+1)+'. '+(m.title||'一段回忆')}))]
+   const undoTransferAvailable=!!this.lastTransfer&&JSON.stringify(P.associationSnapshot(d))===JSON.stringify(this.lastTransfer.after)
+   this.setData({transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
    orderedSelected:selected.map(id=>by.get(id)).filter(Boolean),undoOrder,draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles,missing,...this.photoView(tiles,this.data.photoFilter)})
  },
  // Filtering is a view, never a change to photo numbering or pending selection.
@@ -42,13 +44,50 @@ Page({
  },
  selectVisible(){
    if(this.data.busy||this.data.blocked||!this.data.selectableCount)return
-   try{const selected=new Set(this.data.selected);for(const p of this.data.visibleTiles)if(p.selectable)selected.add(p.id)
-    this.keepPending(this.working({selected:[...selected]}))
+   try{const selected=new Set(this.data.transferMode?this.data.transferIds:this.data.selected);for(const p of this.data.visibleTiles)if(p.selectable)selected.add(p.id)
+    this.applyPhotoSelection([...selected])
    }catch(e){fail(e)}
  },
  deselectVisible(){
    if(this.data.busy||this.data.blocked||!this.data.visibleSelected)return
-   try{const visible=new Set(this.data.visibleTiles.map(p=>p.id));this.keepPending(this.working({selected:this.data.selected.filter(id=>!visible.has(id))}))}
+   try{const visible=new Set(this.data.visibleTiles.map(p=>p.id));this.applyPhotoSelection((this.data.transferMode?this.data.transferIds:this.data.selected).filter(id=>!visible.has(id)))}
+   catch(e){fail(e)}
+ },
+ applyPhotoSelection(ids){
+   if(this.data.transferMode){this.setData({transferIds:ids});this.refresh(this.data.draft)}
+   else this.keepPending(this.working({selected:ids}))
+ },
+ enterTransfer(){
+   if(this.data.busy||this.data.blocked||this.data.transferMode)return
+   if(this.data.editing||this.data.memoryTitle||this.data.memoryText||this.data.selected.length||this.data.batchCaptionText){fail(Error('请先保存或取消未完成的回忆、选图及批量图注'));return}
+   if(!this.data.draft.memories.length){fail(Error('请先保存至少一段回忆'));return}
+   this.setData({transferMode:true,transferIds:[],photoFilter:'all',status:''});this.refresh(this.data.draft)
+ },
+ exitTransfer(){
+   if(this.data.busy||!this.data.transferMode)return
+   this.setData({transferMode:false,transferIds:[],photoFilter:'all'});this.refresh(this.data.draft)
+ },
+ async transferTo(e){
+   if(this.data.busy||this.data.blocked||!this.data.transferMode||!this.data.transferIds.length)return
+   const dest=this.data.transferOptions[Number(e.detail.value)]
+   if(!dest||dest.id===undefined)return
+   this.setData({busy:true})
+   try{
+    const result=P.transferPhotos(this.data.draft,this.data.transferIds,dest.id)
+    if(!result.moved){this.setData({status:'所选照片已经全部在目标位置，无需移动'});return}
+    const detail=result.sources.slice(0,3).map(s=>s.name+'：'+s.count+' 张').join('；')+(result.sources.length>3?' 等 '+result.sources.length+' 类来源':'')
+    const confirmed=await modal('从 '+detail+' 移动 '+result.moved+' 张到「'+dest.label+'」？原照片、原话和图注不变，照片追加到目标回忆末尾。')
+    if(!confirmed.confirm)return
+    L.write(wx,result.draft)
+    this.lastTransfer={before:result.before,after:result.after}
+    this.setData({transferMode:false,transferIds:[],photoFilter:'all',status:'已移动 '+result.moved+' 张，可撤销最近一次归类'})
+    this.refresh(result.draft)
+   }catch(e){fail(e)}finally{this.setData({busy:false})}
+ },
+ undoPhotoTransfer(){
+   if(this.data.busy||this.data.blocked||this.data.transferMode||!this.data.undoTransferAvailable||this.data.editing||this.data.selected.length||this.data.memoryText||this.data.memoryTitle)return
+   const previous=this.lastTransfer
+   try{const d=P.undoTransfer(this.data.draft,previous.before,previous.after);L.write(wx,d);this.lastTransfer=null;this.refresh(d);this.setData({status:'已恢复照片原归类及位置；文字、图注和星标保持'})}
    catch(e){fail(e)}
  },
  commit(d){L.write(wx,d);this.refresh(d)},
@@ -88,13 +127,13 @@ Page({
   }catch(e){fail(e)}
  },
  togglePhoto(e){if(this.data.busy||this.data.blocked)return;
-  const id=e.currentTarget.dataset.id,selected=new Set(this.data.selected)
+  const id=e.currentTarget.dataset.id,selected=new Set(this.data.transferMode?this.data.transferIds:this.data.selected)
   const tile=this.data.tiles.find(p=>p.id===id)
   if(!tile)return
   if(selected.has(id))selected.delete(id)
   else if(!tile.selectable){fail(Error(tile.missing?'请先换图修复缺失照片':'这张已关联「'+tile.storyName+'」。请先保存当前回忆，再修改原回忆关联。'));return}
   else selected.add(id)
-  try{this.keepPending(this.working({selected:[...selected]}))}catch(e){fail(e)}
+  try{this.applyPhotoSelection([...selected])}catch(e){fail(e)}
  },
  moveSelected(e){
   if(this.data.busy||this.data.blocked)return
@@ -174,11 +213,11 @@ Page({
    }catch(e){fail(e)}
  },
  async clear(){
-  if(this.data.busy)return
+  if(this.data.busy||this.data.transferMode)return
   try{const r=await modal('清除当前小程序的全部草稿、回忆文字及本地照片副本？手机原图不会删除。');if(!r.confirm)return;this.refresh(L.clear(wx,this.data.draft),[]);this.setData({editing:'',memoryTitle:'',memoryText:'',blocked:false,futureOpen:false,batchCaptionText:'',batchPhotoIds:[],status:'草稿已清除'})}catch(e){fail(e)}
  },
  async begin(){
-   if(this.data.busy||this.data.blocked)return
+   if(this.data.busy||this.data.blocked||this.data.transferMode)return
    try{
     if(this.data.missing.length)throw Error('草稿中有 '+this.data.missing.length+' 张本地副本不可读，请修复或移除后再生成')
     if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
