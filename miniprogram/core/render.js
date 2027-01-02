@@ -1,5 +1,5 @@
 // Platform-neutral Canvas 2D drawing. WX adapter supplies decoded local images.
-const {layout,THEMES,RATIOS,monthLabel,highlightLabel}=require('./planner')
+const {cropRect,layout,THEMES,RATIOS,monthLabel,highlightLabel}=require('./planner')
 const {palette,samplePhotos,contrast}=require('./palette')
 const ornaments=require('./ornaments')
 const FAMILIES={'serif':'"Songti SC","Noto Serif CJK SC","PingFang SC",serif','sans-serif':'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'}
@@ -131,8 +131,9 @@ function paper(ctx,t,theme,W,H){
  }
 }
 // Photo-ID-bound captions use their own measured band, never pixel overlays.
-function photoWithCaption(ctx,p,images){
+function photoWithCaption(ctx,p,images,crop){
  const photo={...p,width:images[p.id].width||p.width,height:images[p.id].height||p.height}
+ if(crop){const region=cropRect(photo.width,photo.height,crop);photo.width=region.w;photo.height=region.h}
  if(!p.caption)return photo
  const cache=new Map(),size=30
  photo.captionMeasure=width=>{
@@ -585,14 +586,16 @@ function render(ctx,page,ratio,images,scratch){
  const future=futureGeometry(ctx,page.future,W-84)
  const roof=H-60-footerHeight-future.height
  if(roof-y<360)throw Error('这一页文字太多，请精简标题或回忆，原话不会丢失')
- const photos=page.photos.map(p=>photoWithCaption(ctx,p,images))
+ const photos=page.photos.map(p=>photoWithCaption(ctx,p,images,(page.crops||[]).find(x=>x.id===p.id)?.crop))
  const minimum=photos.length>8?150:90
  const grid=layout({...page,photos,minSide:minimum},{x:42,y,w:W-84,h:roof-y})
  if(grid.smallest<minimum)throw Error('照片太密或比例悬殊，请增加成品张数')
  for(const b of grid.boxes){
    const {photo:p}=b
    photoFrame(ctx,b,page.theme,t,b.id===page.heroId)
-   ctx.drawImage(images[b.id],p.x,p.y,p.w,p.h)
+   const im=images[b.id],crop=(page.crops||[]).find(x=>x.id===b.id)?.crop
+   if(crop){const src=page.photos.find(x=>x.id===b.id),r=cropRect(im.width||src.width,im.height||src.height,crop);ctx.drawImage(im,r.x,r.y,r.w,r.h,p.x,p.y,p.w,p.h)}
+   else ctx.drawImage(im,p.x,p.y,p.w,p.h)
    drawCaption(ctx,b,t)
  }
  const decorations=ornaments.placements(grid.boxes,{x:42,y,w:W-84,h:roof-y},page.theme)

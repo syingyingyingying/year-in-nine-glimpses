@@ -114,3 +114,10 @@
 .hero-option{width:132rpx;flex:none;margin:0;padding:6rpx;line-height:1.4;font-size:21rpx;background:#efece2;border:2rpx solid transparent;border-radius:10rpx}
 .hero-option image{width:116rpx;height:100rpx;display:block;border-radius:4rpx}
 .hero-current{border-color:#285741;color:#285741;background:#e1ebd7;font-weight:650}
+
+.crop-visual{margin:16rpx auto;position:relative;overflow:hidden;background:#e6e3d8}
+.crop-source{position:absolute;width:100%;height:100%;left:0;top:0}
+.crop-mask{position:absolute;background:rgba(18,27,25,.55);pointer-events:none}
+.crop-keep{position:absolute;border:3rpx solid #fff;box-shadow:inset 0 0 0 1rpx #285741;box-sizing:border-box;pointer-events:none}
+.crop-slider-row{display:flex;align-items:center;gap:8rpx;font-size:24rpx;color:#344c3d}
+.crop-slider-row text{width:104rpx;flex:none}.crop-slider-row slider{flex:1;margin:4rpx 12rpx}

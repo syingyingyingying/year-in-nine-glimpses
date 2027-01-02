@@ -121,3 +121,14 @@ test('manual palette leaves all measured photo geometry, original content and ty
  assert.throws(()=>P.setPagePalette(d,p,'invalid'),/不支持/)
  assert.deepEqual(P.pagePalettes({...p,sections:[{}]}),[])
 })
+
+test('cropped photo alone uses exact nine-argument source rectangle and destination keeps cropped aspect',()=>{
+ const d=P.initial();d.photos=[{id:'a',path:'a',hash:'a',width:640,height:480},{id:'b',path:'b',hash:'b',width:640,height:480}],d.title='原话不变'
+ const page=P.plan(d)[0],cropped=P.setPageCrop(d,page,'a',{left:5,right:20,top:25,bottom:10}).page,calls=[]
+ const ctx={measureText(s){return {width:Array.from(s).length*parseInt(this.font.match(/(\d+)px/)[1])}},fillText(){},drawImage(...args){calls.push(args)}}
+ for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{}
+ R.render(ctx,cropped,'9:16',Object.fromEntries(d.photos.map(x=>[x.id,x])))
+ const a=calls.find(x=>x[0].id==='a'),b=calls.find(x=>x[0].id==='b')
+ assert.equal(a.length,9);assert.deepEqual(a.slice(1,5),[32,120,480,312]);assert.ok(Math.abs(a[7]/a[8]-480/312)<1e-5);assert.equal(b.length,5)
+ assert.deepEqual(d.photos.map(p=>[p.width,p.height]),[[640,480],[640,480]])
+})

@@ -15,7 +15,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{pageHeroes:[],heroChoice:'',heroId:'',heroWarning:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,batchStoryOpen:false,batchStoryInput:'',batchStoryStale:false,batchStoryPreview:[],batchStoryCount:0,batchStoryPhotos:0,alternateAvailable:false,alternateApplied:false,alternateChosen:false,highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],pageCopyOpen:false,pageCopyFields:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{pageCropOpen:false,pageCropPhotos:[],cropPhoto:null,cropValues:null,cropPreviewWidth:0,cropPreviewHeight:0,cropSides:[{key:"left",label:"左"},{key:"right",label:"右"},{key:"top",label:"上"},{key:"bottom",label:"下"}],cropCount:0,pageHeroes:[],heroChoice:'',heroId:'',heroWarning:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,batchStoryOpen:false,batchStoryInput:'',batchStoryStale:false,batchStoryPreview:[],batchStoryCount:0,batchStoryPhotos:0,alternateAvailable:false,alternateApplied:false,alternateChosen:false,highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],pageCopyOpen:false,pageCopyFields:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({batchStoryOpen:!!d.batchStory,editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||'',...this.highlightView(pending.highlight||'')});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -294,7 +294,7 @@ Page({
  },
  async draw(index){
   let page=this.pages[index];if(!page)return
-  this.setData({busy:true,pageIndex:index,exportCurrentSaved:this.data.reviewPages[index]?.exportState==='saved',status:'正在生成第 '+(index+1)+' 张',ready:false,pageHeroes:[],heroChoice:'',heroId:'',heroWarning:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,alternateAvailable:false,alternateApplied:false,alternateChosen:false})
+  this.setData({busy:true,pageIndex:index,exportCurrentSaved:this.data.reviewPages[index]?.exportState==='saved',status:'正在生成第 '+(index+1)+' 张',ready:false,pageCropPhotos:[],cropCount:0,pageHeroes:[],heroChoice:'',heroId:'',heroWarning:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,alternateAvailable:false,alternateApplied:false,alternateChosen:false})
   try{
     await new Promise(resolve=>wx.nextTick(resolve))
     const canvas=await new Promise((resolve,reject)=>wx.createSelectorQuery().in(this).select('#poster').fields({node:true,size:true}).exec(res=>res&&res[0]&&res[0].node?resolve(res[0].node):reject(Error('画布未就绪'))))
@@ -327,7 +327,7 @@ Page({
     let scratch=null
     try{if(typeof wx.createOffscreenCanvas==='function')scratch=wx.createOffscreenCanvas({type:'2d',width:24,height:24}).getContext('2d')}catch(_){}
     const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images,scratch)
-    this.canvas=canvas;this.updateReview(index,{state:'rendered',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150,detail:''});this.setData({pageIndex:index,ready:true,pageHeroes:P.pageHeroes(page),heroChoice:page.heroChoice||'',heroId:page.heroId,heroWarning:!!page.heroChoice&&health.heroRelative<.985,pagePalettes:P.pagePalettes(page),pagePaletteChoice:page.paletteChoice||'',copyCustomized:!!page.copyBase,alternateAvailable:!page.heroChoice&&!!health.alternativeAvailable,alternateApplied:!page.heroChoice&&!!health.alternativeApplied,alternateChosen:!page.heroChoice&&page.layoutChoice==='alternate',status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
+    this.canvas=canvas;this.updateReview(index,{state:'rendered',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150,detail:''});this.setData({pageIndex:index,ready:true,pageCropPhotos:P.pageCropPhotos(page),cropCount:(page.crops||[]).length,pageHeroes:P.pageHeroes(page),heroChoice:page.heroChoice||'',heroId:page.heroId,heroWarning:!!page.heroChoice&&health.heroRelative<.985,pagePalettes:P.pagePalettes(page),pagePaletteChoice:page.paletteChoice||'',copyCustomized:!!page.copyBase,alternateAvailable:!page.heroChoice&&!!health.alternativeAvailable,alternateApplied:!page.heroChoice&&!!health.alternativeApplied,alternateChosen:!page.heroChoice&&page.layoutChoice==='alternate',status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
   }catch(e){this.updateReview(index,{state:'failed',detail:message(e)});this.setData({ready:false,status:message(e)});throw e}
   finally{this.setData({busy:false})}
  },
@@ -349,12 +349,12 @@ Page({
    this.setData({reviewPages,proofCount:reviewPages.filter(p=>p.proof).length,reviewCount:reviewPages.filter(p=>p.state==='rendered').length,reviewWarnings:reviewPages.filter(p=>p.small||p.state==='failed').length,exportSaved:reviewPages.filter(p=>p.exportState==='saved').length,exportFailed:reviewPages.filter(p=>p.exportState==='failed').length,exportCurrentSaved:reviewPages[this.data.pageIndex]?.exportState==='saved'})
  },
  toggleOverview(){
-   if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
+   if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&!this.data.pageCropOpen&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
  },
  // Make a real contact sheet from completed canvases, not source-photo proxies.
  // Keep only small, temporary files; the full-size canvas is restored afterwards.
  async buildProof(){
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.step!=='preview'||!this.data.reviewPages.length)return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||this.data.step!=='preview'||!this.data.reviewPages.length)return
    const original=this.data.pageIndex
    this.cancelProof=false
    this.setData({proofing:true,overviewOpen:true,proofMessage:'正在生成全册实渲缩略图…'})
@@ -390,7 +390,7 @@ Page({
  },
  // Switch only this actual poster between two measurably distinct layouts.
  async switchPageLayout(){
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
    const index=this.data.pageIndex,old=this.pages[index]
    if(!old||old.sections||old.heroChoice||(!this.data.alternateAvailable&&!this.data.alternateChosen))return
    const alternate=!this.data.alternateChosen
@@ -411,9 +411,51 @@ Page({
    }catch(e){fail(e)}
    finally{this.setData({busy:false})}
  },
+ // Optional source-edge trim, with the kept rectangle visible before commit.
+ openPageCrop(){
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||!this.data.ready||this.data.step!=='preview')return
+   const photos=P.pageCropPhotos(this.pages[this.data.pageIndex]);if(!photos.length)return
+   this.setData({pageCropOpen:true,pageCropPhotos:photos,overviewOpen:false});this.pickCropPhoto({currentTarget:{dataset:{id:photos[0].id}}})
+ },
+ pickCropPhoto(e){
+   if(this.data.busy||!this.data.pageCropOpen)return
+   const p=this.data.pageCropPhotos.find(x=>x.id===e.currentTarget.dataset.id);if(!p)return
+   const scale=Math.min(500/p.width,360/p.height)
+   this.setData({cropPhoto:p,cropValues:{...p.crop},cropPreviewWidth:Math.round(p.width*scale),cropPreviewHeight:Math.round(p.height*scale)})
+ },
+ inputCropEdge(e){
+   if(this.data.busy||!this.data.pageCropOpen||!this.data.cropPhoto)return
+   const key=e.currentTarget.dataset.key,value=Number(e.detail.value)
+   if(!P.CROP_SIDES.includes(key)||!Number.isInteger(value)||value<0||value>25)return
+   this.setData({cropValues:{...this.data.cropValues,[key]:value}})
+ },
+ restoreCrop(){if(this.data.pageCropOpen&&!this.data.busy)this.setData({cropValues:P.cropDefault()})},
+ closePageCrop(){if(!this.data.busy)this.setData({pageCropOpen:false,cropPhoto:null,cropValues:null})},
+ async applyPageCrop(){
+   if(!this.data.pageCropOpen||this.data.busy||this.data.exporting||this.data.proofing||!this.data.ready||!this.canvas||!this.data.cropPhoto)return
+   const index=this.data.pageIndex,old=this.pages[index],id=this.data.cropPhoto.id,crop=this.data.cropValues
+   const current=P.pageCropPhotos(old).find(x=>x.id===id)
+   if(!current)return
+   if(JSON.stringify(current.crop)===JSON.stringify(crop)){this.closePageCrop();return}
+   this.setData({busy:true})
+   try{
+     const next=P.setPageCrop(this.data.draft,old,id,crop),ctx=this.canvas.getContext('2d')
+     const [prior,health]=R.preflight(ctx,[old,next.page],next.draft.ratio)
+     if(P.CROP_SIDES.some(k=>crop[k])&&(health.coverage<prior.coverage*.82||health.minPhotoSide<Math.max(90,Math.min(150,prior.minPhotoSide),prior.minPhotoSide*.75)||(old.heroChoice&&prior.heroRelative>=.985&&health.heroRelative<.985)))throw Error('这次裁剪会影响主图或其他照片可读性，已保留原成品。请调小裁剪比例。')
+     const already=this.data.reviewPages[index].exportState==='saved'
+     if(already){const r=await modal('旧版已保存到相册。裁剪仅改变当前成品，旧版不会删除。继续？');if(!r.confirm)return}
+     if(JSON.stringify(L.read(wx))!==JSON.stringify(this.data.draft))throw Error('草稿已在别处更新，请重新打开后修改')
+     L.write(wx,next.draft)
+     this.pages=this.pages.map((p,i)=>i===index?next.page:p)
+     this.refresh(next.draft)
+     this.setData({pageCropOpen:false,cropPhoto:null,cropValues:null,ready:false,proofMessage:'本页裁剪已更新，手机及草稿原图未修改。',exportMessage:already?'本页旧版仍在相册，请另存新版。':''})
+     this.updateReview(index,{state:'planned',proof:'',proofError:'',exportState:'pending',exportDetail:'',detail:'',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150})
+     await this.draw(index)
+   }catch(e){fail(e)}finally{this.setData({busy:false})}
+ },
  // Pick a visible photo to be the real principal image on this poster.
  async changePageHero(e){
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
    const index=this.data.pageIndex,old=this.pages[index],id=e.currentTarget.dataset.id==='auto'?'':e.currentTarget.dataset.id
    if(!old||!P.pageHeroes(old).length||id===(old.heroChoice||''))return
    this.setData({busy:true})
@@ -434,7 +476,7 @@ Page({
  },
  // Change only the current page's paper/ink/accent roles; no pixel filters.
  async changePagePalette(e){
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
    const index=this.data.pageIndex,old=this.pages[index],name=e.currentTarget.dataset.name==='auto'?'':e.currentTarget.dataset.name
    if(!old||old.sections||name===(old.paletteChoice||''))return
    this.setData({busy:true})
@@ -454,7 +496,7 @@ Page({
  },
  // Correct captions beside the actual poster without disturbing other pages.
  openPageCopy(){
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.step!=='preview'||!this.data.ready)return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||this.data.step!=='preview'||!this.data.ready)return
    const page=this.pages[this.data.pageIndex]
    if(!page)return
    this.setData({pageCopyOpen:true,pageCopyFields:P.copyFields(page),overviewOpen:false})
@@ -493,7 +535,7 @@ Page({
    }catch(e){fail(e)}finally{this.setData({busy:false})}
  },
  openPageCaptions(){
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.step!=='preview'||!this.data.ready)return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||this.data.step!=='preview'||!this.data.ready)return
    const page=this.pages[this.data.pageIndex]
    if(!page)return
    this.setData({pageCaptionsOpen:true,pageCaptionEdits:page.photos.map((p,i)=>({id:p.id,path:p.path,number:i+1,caption:p.caption||''})),overviewOpen:false})
@@ -539,14 +581,14 @@ Page({
  },
  async jumpPage(e){
    const index=Number(e.currentTarget.dataset.index)
-   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
    this.setData({overviewOpen:false})
    if(index===this.data.pageIndex&&this.data.ready)return
    try{await this.draw(index)}catch(e){fail(e)}
  },
- async previous(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
- async next(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
- back(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen){this.canvas=null;this.setData({step:'edit',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],pageCopyOpen:false,pageCopyFields:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
+ async previous(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&!this.data.pageCropOpen&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
+ async next(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&!this.data.pageCropOpen&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
+ back(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&!this.data.pageCaptionsOpen&&!this.data.pageCopyOpen&&!this.data.pageCropOpen){this.canvas=null;this.setData({step:'edit',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],pageCopyOpen:false,pageCopyFields:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
  async saveCurrentCanvas(index){
   if(this.data.pageIndex!==index||!this.data.ready||!this.canvas)throw Error('当前画布还未完成，未写入相册')
   const [w,h]=P.RATIOS[this.data.draft.ratio]
@@ -556,7 +598,7 @@ Page({
   this.updateReview(index,{exportState:'saved',exportDetail:''})
  },
  async saveImage(){
-  if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||!this.data.ready||!this.canvas)return
+  if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||!this.data.ready||!this.canvas)return
   const index=this.data.pageIndex,already=this.data.reviewPages[index]?.exportState==='saved'
   this.setData({busy:true})
   try{
@@ -570,7 +612,7 @@ Page({
   }finally{this.setData({busy:false})}
  },
  async saveAll(){
-  if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.step!=='preview'||!this.data.reviewPages.length||this.data.exportSaved===this.data.pageCount)return
+  if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||this.data.pageCropOpen||this.data.step!=='preview'||!this.data.reviewPages.length||this.data.exportSaved===this.data.pageCount)return
   this.cancelExport=false;this.setData({exporting:true,overviewOpen:false,exportMessage:'正在准备相册保存…'})
   let halted=''
   try{

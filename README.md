@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P59 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P60 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ### 先看成品，再讲自己的故事 / Try before importing
 
@@ -268,6 +268,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P60 | Trim distractions, only when you choose
+
+Photos remain fully visible by default. On a single-story poster, choose a photo, adjust its four edges from 0–25% while viewing a shaded keep/discard guide, then explicitly apply the trim. The renderer uses the actual source rectangle and reflows that single poster without distorting the aspect ratio, deleting the picture or altering any stored source image. An original image can be restored at any time; crops are bound to exact source digest, ordered page contents and output ratio, and never automatically migrate to new pages. Measured geometry and selected-hero protection reject damaging edits. 135 automated tests passed, including exact source coordinates, cancellation and storage failures. All three stories in the eight-CC0-photo demo were edited and restored in both ratios; eight originals per run retained exact SHA-256, other posters and restoration were byte-identical PNGs, zero album writes. [Actual optional crop comparisons](docs/p60-optional-crop.jpg). Native-device preview controls remain to be tested in WeChat.
 
 ### P59 | Make the photo that matters the actual hero
 

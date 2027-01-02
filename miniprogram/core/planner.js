@@ -1,6 +1,8 @@
 /* Portable local planner, adapted from recap.py's explicit story associations.
    No network, invented dates, relationships, scores, or captions. */
 const colorways=require('./colorways')
+const CROP_SIDES=['left','right','top','bottom']
+const validCrop=c=>!!c&&CROP_SIDES.every(k=>Number.isInteger(c[k])&&c[k]>=0&&c[k]<=25)&&Object.keys(c).length===4
 const MAX_PHOTOS=120, PER_PAGE=8, DENSE_PER_PAGE=12, MAX_PAGES=24
 const SCOPES=['年度','季度','月度','旅行','任意阶段']
 const RATIOS={'9:16':[1080,1920],'3:4':[1080,1440]}
@@ -59,6 +61,7 @@ function validate(d){
  if(d.batchStory!==undefined&&(!d.batchStory||typeof d.batchStory.input!=='string'||!d.batchStory.input.trim()||Array.from(d.batchStory.input).length>8000||typeof d.batchStory.basis!=='string'||d.batchStory.basis.length>50000))throw Error('批量故事草稿无效')
  if(d.demo!==undefined&&typeof d.demo!=='boolean')throw Error('示例草稿标记无效')
  if(d.pageCopyChoices!==undefined&&(!Array.isArray(d.pageCopyChoices)||d.pageCopyChoices.length>48||new Set(d.pageCopyChoices.map(v=>v?.key)).size!==d.pageCopyChoices.length||d.pageCopyChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||typeof v.basis!=='string'||v.basis.length>12000||!v.edits||typeof v.edits!=='object'||Array.isArray(v.edits)||Object.keys(v.edits).length>7||Object.entries(v.edits).some(([k,x])=>!/^title$|^chapter$|^quote$|^refl$|^section:[0-3]$/.test(k)||typeof x!=='string'||Array.from(x).length>120||/[\r\n]/.test(x)))))throw Error('成品文案偏好无效')
+ if(d.pageCropChoices!==undefined&&(!Array.isArray(d.pageCropChoices)||d.pageCropChoices.length>120||new Set(d.pageCropChoices.map(v=>JSON.stringify([v?.key,v?.id]))).size!==d.pageCropChoices.length||d.pageCropChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||typeof v.id!=='string'||!v.id||v.id.length>128||!validCrop(v.crop))))throw Error('本页裁剪偏好无效')
  if(d.pageHeroChoices!==undefined&&(!Array.isArray(d.pageHeroChoices)||d.pageHeroChoices.length>48||new Set(d.pageHeroChoices.map(v=>v?.key)).size!==d.pageHeroChoices.length||d.pageHeroChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||typeof v.id!=='string'||!v.id||v.id.length>128)))throw Error('本页主图偏好无效')
  if(d.pagePaletteChoices!==undefined&&(!Array.isArray(d.pagePaletteChoices)||d.pagePaletteChoices.length>48||new Set(d.pagePaletteChoices.map(v=>v?.key)).size!==d.pagePaletteChoices.length||d.pagePaletteChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||!Object.values(colorways).some(cs=>cs.some(c=>c[0]===v.name)))))throw Error('本页配色偏好无效')
  if(d.layoutChoices!==undefined&&(!Array.isArray(d.layoutChoices)||d.layoutChoices.length>48||new Set(d.layoutChoices).size!==d.layoutChoices.length||d.layoutChoices.some(k=>typeof k!=='string'||k.length>3000)))throw Error('构图偏好无效')
@@ -283,6 +286,23 @@ function setPageLayout(d,page,alternate){
  const next={...d,layoutChoices:(alternate?choices.concat(key):choices).slice(-48)}
  return validate(next)
 }
+// The original image is never changed. All edge trims are explicit,
+ // integer percentages and bound to the exact page/ratio/source digest.
+function cropDefault(){return {left:0,right:0,top:0,bottom:0}}
+function pageCropPhotos(page){return !page||page.sections?[]:page.photos.map((p,i)=>({id:p.id,path:p.path,width:p.width,height:p.height,caption:p.caption||'',number:i+1,crop:(page.crops||[]).find(x=>x.id===p.id)?.crop||cropDefault()}))}
+function cropRect(width,height,c){
+ if(!validCrop(c)||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('裁剪参数无效')
+ const x=width*c.left/100,y=height*c.top/100
+ return {x,y,w:width*(100-c.left-c.right)/100,h:height*(100-c.top-c.bottom)/100}
+}
+function setPageCrop(d,page,id,crop){
+ if(!pageCropPhotos(page).some(x=>x.id===id)||!validCrop(crop))throw Error('本页照片或裁剪参数无效')
+ const key=layoutKey(page,d.ratio),choices=(d.pageCropChoices||[]).filter(v=>!(v.key===key&&v.id===id))
+ const crops=(page.crops||[]).filter(v=>v.id!==id)
+ if(CROP_SIDES.some(k=>crop[k])){choices.push({key,id,crop:{...crop}});crops.push({id,crop:{...crop}})}
+ const next={...page};delete next.crops;if(crops.length)next.crops=crops
+ return {draft:validate({...d,pageCropChoices:choices.slice(-120)}),page:next}
+}
 // Selecting a hero from the poster never rewrites source stars or reorders photos.
 function pageHeroes(page){
  if(!page||page.sections||page.photos.length<2||page.photos.length>8||(page.photos.some(p=>p.groupFocus)&&page.photos.some(p=>!p.groupFocus)))return []
@@ -367,6 +387,8 @@ function editPageCopy(d,page,fields){
 function verifyPages(pages,d){
  for(const p of pages)if((d.layoutChoices||[]).includes(layoutKey(p,d.ratio))&&!p.sections)p.layoutChoice='alternate'
  for(const p of pages){
+   const cropChoices=(d.pageCropChoices||[]).filter(x=>x.key===layoutKey(p,d.ratio)&&pageCropPhotos(p).some(photo=>photo.id===x.id))
+   if(cropChoices.length)p.crops=cropChoices.map(({id,crop})=>({id,crop}))
    const hero=(d.pageHeroChoices||[]).find(x=>x.key===layoutKey(p,d.ratio))
    if(hero&&pageHeroes(p).some(x=>x.id===hero.id)){p.heroBase=p.heroId;p.heroId=hero.id;p.heroChoice=hero.id}
    const v=(d.pagePaletteChoices||[]).find(x=>x.key===layoutKey(p,d.ratio))
@@ -422,7 +444,7 @@ function splitProblemPage(pages,index){
  const hero=photos=>(photos.find(p=>p.priority)||photos[0]).id
  let left={...old,photos:leftPhotos,heroId:hero(leftPhotos),refl:''}
  let right={...old,photos:rightPhotos,heroId:hero(rightPhotos),quote:'',title:(old.chapter||old.title||'回忆')+' · 续'}
- delete left.heroChoice;delete right.heroChoice;delete left.heroBase;delete right.heroBase;delete left.paletteChoice;delete right.paletteChoice;delete left.layoutChoice;delete right.layoutChoice;delete left.future;delete right.summary;delete right.chapter;delete right.highlight
+ delete left.crops;delete right.crops;delete left.heroChoice;delete right.heroChoice;delete left.heroBase;delete right.heroBase;delete left.paletteChoice;delete right.paletteChoice;delete left.layoutChoice;delete right.layoutChoice;delete left.future;delete right.summary;delete right.chapter;delete right.highlight
  if(old.sections){
    const a=[],b=[];let at=0,boundary=true
    for(const part of old.sections){
@@ -703,4 +725,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={pageHeroes,setPageHero,pagePalettes,setPagePalette,copyFields,editPageCopy,setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}
+module.exports={CROP_SIDES,cropRect,cropDefault,pageCropPhotos,setPageCrop,pageHeroes,setPageHero,pagePalettes,setPagePalette,copyFields,editPageCopy,setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}

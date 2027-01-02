@@ -1022,3 +1022,42 @@ test('hero geometry quality check and local storage failure preserve existing ou
  try{w.setStorageSync=()=>{throw Error('quota')};await p.changePageHero(event);assert.equal(p.pages[0],old);assert.equal(JSON.stringify(p.data.reviewPages),review)}
  finally{w.setStorageSync=save}
 })
+
+test('crop panel trims explicitly, preserves source bytes and other pages, restores the original after relaunch',async()=>{
+ const w=sampleMock();let p=page(w);await p.startSample();await p.buildProof()
+ const original=p.pages[0],photo=original.photos[0],source=w.files.get(photo.path),photos=JSON.stringify(p.data.draft.photos),other=JSON.stringify(p.pages.slice(1)),review=JSON.stringify(p.data.reviewPages.slice(1))
+ p.openPageCrop();assert.equal(p.data.pageCropOpen,true);assert.equal(p.data.cropPhoto.id,photo.id)
+ p.inputCropEdge({currentTarget:{dataset:{key:'top'}},detail:{value:15}})
+ p.inputCropEdge({currentTarget:{dataset:{key:'bottom'}},detail:{value:10}})
+ assert.equal(p.data.cropValues.top,15);assert.equal(p.data.draft.pageCropChoices,undefined)
+ await p.next();assert.equal(p.data.pageIndex,0);await p.saveImage();assert.equal(w.saved.length,0)
+ await p.applyPageCrop();assert.equal(p.data.pageCropOpen,false);assert.equal(p.data.cropCount,1)
+ assert.equal(JSON.stringify(p.data.draft.photos),photos);assert.deepEqual(w.files.get(photo.path),source);assert.equal(JSON.stringify(p.pages.slice(1)),other);assert.equal(JSON.stringify(p.data.reviewPages.slice(1)),review);assert.equal(p.data.reviewPages[0].proof,'')
+ p=page(w);await p.begin();p.openPageCrop();assert.equal(p.data.cropValues.top,15);assert.equal(p.data.cropValues.bottom,10)
+ p.restoreCrop();await p.applyPageCrop();assert.equal(p.data.cropCount,0);assert.equal(p.data.draft.pageCropChoices.length,0);assert.equal(JSON.stringify(p.data.draft.photos),photos)
+})
+test('photo crop is exact-page/ratio/hash-bound, rejects dangerous malformed values and split pages do not inherit',()=>{
+ const d=P.initial();d.photos=[{id:'a',path:'a',hash:'a',width:640,height:480},{id:'b',path:'b',hash:'b',width:640,height:480}]
+ const page=P.plan(d)[0],crop={left:5,right:20,top:25,bottom:10},result=P.setPageCrop(d,page,'a',crop)
+ assert.deepEqual(P.cropRect(640,480,crop),{x:32,y:120,w:480,h:312})
+ assert.deepEqual(P.plan(result.draft)[0].crops,[{id:'a',crop}]);assert.deepEqual(P.plan({...result.draft,ratio:'3:4'})[0].crops,undefined)
+ assert.equal(P.plan({...result.draft,photos:result.draft.photos.map((p,i)=>i===0?{...p,hash:'new'}:p)})[0].crops,undefined)
+ assert.ok(P.splitProblemPage([result.page],0).every(x=>!x.crops));assert.deepEqual(P.pageCropPhotos({...page,sections:[{}]}),[])
+ assert.throws(()=>P.setPageCrop(d,page,'a',{...crop,left:26}),/无效/);assert.throws(()=>P.setPageCrop(d,page,'b',{...crop,top:1.1}),/无效/)
+ const other=P.setPageCrop(result.draft,result.page,'b',{left:0,right:5,top:0,bottom:0})
+ const reset=P.setPageCrop(other.draft,other.page,'a',P.cropDefault());assert.equal(reset.page.crops.length,1);assert.equal(reset.page.crops[0].id,'b')
+})
+test('crop cancellation, preflight and storage rejection preserve current poster and older saved receipt',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();await p.begin();await p.saveImage();await p.buildProof()
+ const R=require('../../miniprogram/core/render'),preflight=R.preflight,original=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages),page0=p.pages[0]
+ p.openPageCrop();p.inputCropEdge({currentTarget:{dataset:{key:'left'}},detail:{value:10}});p.closePageCrop()
+ assert.equal(JSON.stringify(p.data.draft),original)
+ p.openPageCrop();p.inputCropEdge({currentTarget:{dataset:{key:'left'}},detail:{value:10}})
+ try{R.preflight=(...a)=>{const r=preflight(...a);r[1].coverage=0;return r};await p.applyPageCrop();assert.match(w.notifications.at(-1),/可读性/);assert.equal(JSON.stringify(p.data.reviewPages),review)}
+ finally{R.preflight=preflight}
+ const show=w.showModal;w.showModal=o=>o.success?.({confirm:false});await p.applyPageCrop();assert.equal(JSON.stringify(p.data.draft),original)
+ w.showModal=show
+ const write=w.setStorageSync
+ try{w.setStorageSync=()=>{throw Error('quota')};await p.applyPageCrop();assert.equal(p.pages[0],page0);assert.equal(JSON.stringify(p.data.reviewPages),review);assert.equal(p.data.pageCropOpen,true)}
+ finally{w.setStorageSync=write}
+})
