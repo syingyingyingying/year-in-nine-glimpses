@@ -57,6 +57,7 @@ function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
  if(d.batchStory!==undefined&&(!d.batchStory||typeof d.batchStory.input!=='string'||!d.batchStory.input.trim()||Array.from(d.batchStory.input).length>8000||typeof d.batchStory.basis!=='string'||d.batchStory.basis.length>50000))throw Error('批量故事草稿无效')
  if(d.demo!==undefined&&typeof d.demo!=='boolean')throw Error('示例草稿标记无效')
+ if(d.pageCopyChoices!==undefined&&(!Array.isArray(d.pageCopyChoices)||d.pageCopyChoices.length>48||new Set(d.pageCopyChoices.map(v=>v?.key)).size!==d.pageCopyChoices.length||d.pageCopyChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||typeof v.basis!=='string'||v.basis.length>12000||!v.edits||typeof v.edits!=='object'||Array.isArray(v.edits)||Object.keys(v.edits).length>7||Object.entries(v.edits).some(([k,x])=>!/^title$|^chapter$|^quote$|^refl$|^section:[0-3]$/.test(k)||typeof x!=='string'||Array.from(x).length>120||/[\r\n]/.test(x)))))throw Error('成品文案偏好无效')
  if(d.layoutChoices!==undefined&&(!Array.isArray(d.layoutChoices)||d.layoutChoices.length>48||new Set(d.layoutChoices).size!==d.layoutChoices.length||d.layoutChoices.some(k=>typeof k!=='string'||k.length>3000)))throw Error('构图偏好无效')
  if(d.dense!==undefined&&typeof d.dense!=='boolean')throw Error('密集模式设置无效')
  if(!Array.isArray(d.photos)||!Array.isArray(d.memories)||d.photos.length>MAX_PHOTOS)throw Error('照片数量超出本版范围')
@@ -279,8 +280,65 @@ function setPageLayout(d,page,alternate){
  const next={...d,layoutChoices:(alternate?choices.concat(key):choices).slice(-48)}
  return validate(next)
 }
+// Author-approved page copy is an independent, non-destructive edition.
+// The original story remains in memories. Bind to exact page membership,
+// ratio, grammar and the unedited display source so later story edits cannot
+// inherit obsolete overrides. A semantic section's title is structural.
+function rawCopyFields(page){
+ const fields=[{key:'title',label:'本页主标题',max:36,value:page.title||''}]
+ if(!page.sections){
+   if(page.chapter)fields.push({key:'chapter',label:'本页小标题',max:36,value:page.chapter})
+   fields.push({key:'quote',label:'本页故事文字',max:120,value:page.quote||''})
+ }else page.sections.forEach((part,i)=>{
+   if(!part.continued)fields.push({key:'section:'+i,label:'「'+part.title+'」的故事文字',max:120,value:part.quote||''})
+ })
+ fields.push({key:'refl',label:'本页收尾文字（可选）',max:90,value:page.refl||''})
+ return fields
+}
+function rawCopyBasis(page){return JSON.stringify([page.grammar||'',page.sections?.map(s=>[s.group,s.title,!!s.continued])||[],rawCopyFields(page).map(f=>[f.key,f.value])])}
+function copyFields(page){
+ const baseline=page.copyBase||rawCopyFields(page)
+ return baseline.map(f=>({...f,original:f.value,value:f.key.startsWith('section:')?page.sections[Number(f.key.slice(8))].quote||'':page[f.key]||''}))
+}
+function assignCopy(page,edits){
+ const n={...page,...(page.sections?{sections:page.sections.map(s=>({...s}))}:{})}
+ for(const [key,value] of Object.entries(edits)){
+   if(key.startsWith('section:'))n.sections[Number(key.slice(8))].quote=value
+   else n[key]=value
+ }
+ return n
+}
+function sourcePage(page){
+ if(!page.copyBase)return page
+ const n=assignCopy(page,Object.fromEntries(page.copyBase.map(f=>[f.key,f.value])))
+ delete n.copyBase;delete n.copyBasis;return n
+}
+function applyCopyChoice(page,d){
+ const entry=(d.pageCopyChoices||[]).find(v=>v.key===layoutKey(page,d.ratio)&&v.basis===rawCopyBasis(page))
+ if(!entry)return page
+ const base=rawCopyFields(page),by=new Map(base.map(f=>[f.key,f]))
+ if(Object.entries(entry.edits).some(([k,v])=>!by.has(k)||Array.from(v).length>by.get(k).max))return page
+ return {...assignCopy(page,entry.edits),copyBase:base,copyBasis:entry.basis}
+}
+function editPageCopy(d,page,fields){
+ const old=sourcePage(page),base=rawCopyFields(old),key=layoutKey(old,d.ratio),basis=rawCopyBasis(old)
+ if(!Array.isArray(fields)||JSON.stringify(fields.map(f=>f.key))!==JSON.stringify(base.map(f=>f.key)))throw Error('本页文案字段已变化，请重新打开编辑')
+ const edits={}
+ fields.forEach((f,i)=>{
+   if(typeof f.value!=='string')throw Error('文案格式无效')
+   const value=f.value.trim(),original=base[i].value
+   if(value===original)return
+   if(Array.from(value).length>base[i].max||/[\r\n]/.test(value))throw Error(base[i].label+'最多'+base[i].max+'字，且不得换行')
+   edits[f.key]=value
+ })
+ const choices=(d.pageCopyChoices||[]).filter(x=>x.key!==key)
+ if(Object.keys(edits).length)choices.push({key,basis,edits})
+ const next={...d,pageCopyChoices:choices.slice(-48)}
+ return {draft:validate(next),page:applyCopyChoice(old,next)}
+}
 function verifyPages(pages,d){
  for(const p of pages)if((d.layoutChoices||[]).includes(layoutKey(p,d.ratio))&&!p.sections)p.layoutChoice='alternate'
+ pages=pages.map(p=>applyCopyChoice(p,d))
 
  const ids=pages.flatMap(p=>p.photos.map(x=>x.id))
  if(ids.length!==d.photos.length||new Set(ids).size!==ids.length||d.photos.some(p=>!ids.includes(p.id)))throw Error('素材覆盖核验失败')
@@ -323,7 +381,7 @@ function plan(d){
 // In automatic dense mode only split the actual failed page. Preserve
 // all other planned pages, the sequence, each original quote, and footer.
 function splitProblemPage(pages,index){
- const old=pages[index]
+ const prior=pages[index],old=prior?sourcePage(prior):prior
  if(!old||old.photos.length<2||pages.length>=MAX_PAGES)throw Error('当前页面已无法继续拆分')
  const cut=Math.ceil(old.photos.length/2)
  const leftPhotos=old.photos.slice(0,cut),rightPhotos=old.photos.slice(cut)
@@ -586,4 +644,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}
+module.exports={copyFields,editPageCopy,setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}

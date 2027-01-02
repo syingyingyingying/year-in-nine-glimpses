@@ -906,3 +906,65 @@ test('batch storage failure and cancelled confirmation retain unconfirmed input 
  w.showModal=modal;w.setStorageSync=()=>{throw Error('storage full')};await p.commitBatchStory();assert.equal(JSON.stringify(p.data.draft),original);assert.equal(p.data.batchStoryCount,1)
  w.setStorageSync=set;await p.commitBatchStory();assert.equal(p.data.draft.memories.length,1);assert.equal(p.data.batchStoryOpen,false)
 })
+
+function editCopy(p,key,value){p.inputPageCopy({currentTarget:{dataset:{key}},detail:{value}})}
+test('page copy can be edited in place, keeps original story and other page receipts, then restored after relaunch',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.togglePhoto(evt(a.id));p.togglePhoto(evt(b.id));p.inputMemoryTitle({detail:{value:'原始故事标题'}});p.inputMemoryText({detail:{value:'我自己的故事原话'}});p.saveMemory()
+ p.changeText({currentTarget:{dataset:{key:'title'}},detail:{value:'原书标题'}})
+ await p.begin();assert.equal(p.data.pageCount,2);await p.jumpPage({currentTarget:{dataset:{index:1}}});await p.saveImage()
+ await p.jumpPage({currentTarget:{dataset:{index:0}}});await p.buildProof()
+ const other=JSON.stringify(p.pages[1]),otherReview=JSON.stringify(p.data.reviewPages[1]),originalMemories=JSON.stringify(p.data.draft.memories),originalTitle=p.data.draft.title
+ p.openPageCopy();assert.equal(p.data.pageCopyOpen,true)
+ editCopy(p,'title','精修首页');editCopy(p,'chapter','');editCopy(p,'quote','更短的展示文案');editCopy(p,'refl','本页收尾')
+ await p.next();assert.equal(p.data.pageIndex,0)
+ await p.applyPageCopy();assert.equal(p.data.copyCustomized,true);assert.equal(p.data.pageCopyOpen,false)
+ assert.equal(p.pages[0].title,'精修首页');assert.equal(p.pages[0].chapter,'');assert.equal(p.pages[0].quote,'更短的展示文案');assert.equal(p.pages[0].refl,'本页收尾')
+ assert.equal(JSON.stringify(p.data.draft.memories),originalMemories);assert.equal(p.data.draft.title,originalTitle)
+ assert.equal(JSON.stringify(p.pages[1]),other);assert.equal(JSON.stringify(p.data.reviewPages[1]),otherReview)
+ assert.equal(p.data.reviewPages[0].proof,'');assert.equal(w.saved.length,1)
+ p=page(w);await p.begin();assert.equal(p.pages[0].title,'精修首页')
+ p.openPageCopy();assert.equal(p.data.pageCopyFields.find(f=>f.key==='chapter').value,'')
+ p.restorePageCopy();await p.applyPageCopy();assert.equal(p.pages[0].title,'原书标题');assert.equal(p.pages[0].chapter,'原始故事标题');assert.equal(p.pages[0].quote,'我自己的故事原话')
+ assert.equal(p.data.draft.pageCopyChoices.length,0);assert.equal(p.data.copyCustomized,false)
+})
+test('page copy protects compact timeline structure and only changes explicitly selected display quotes',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ for(let i=0;i<3;i++){const a=p.data.draft.photos[i];p.togglePhoto(evt(a.id));p.inputMemoryTitle({detail:{value:(i+1)+'月｜回忆'}});p.inputMemoryText({detail:{value:'故事原话'+i}});p.saveMemory()}
+ p.changeCount({detail:{value:'1'}});await p.begin();assert.equal(p.pages[0].grammar,'month-timeline')
+ const titles=p.pages[0].sections.map(x=>x.title),memories=JSON.stringify(p.data.draft.memories)
+ p.openPageCopy();assert.ok(p.data.pageCopyFields.some(x=>x.key==='section:1'));assert.ok(!p.data.pageCopyFields.some(x=>x.key==='chapter'))
+ editCopy(p,'section:1','第二段精修');await p.applyPageCopy();assert.equal(p.pages[0].sections[1].quote,'第二段精修');assert.equal(p.pages[0].sections[0].quote,'故事原话0');assert.deepEqual(p.pages[0].sections.map(x=>x.title),titles);assert.equal(p.pages[0].grammar,'month-timeline');assert.equal(JSON.stringify(p.data.draft.memories),memories)
+ const revised={...p.data.draft,memories:p.data.draft.memories.map((x,i)=>i===1?{...x,text:'第二段源故事更新'}:x)}
+ assert.equal(P.plan(revised)[0].sections[1].quote,'第二段源故事更新')
+ assert.equal(P.plan({...p.data.draft,ratio:'3:4'})[0].sections[1].quote,'故事原话1')
+})
+test('page copy preflight, rejected storage and declined old-album warning preserve current preview',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();await p.begin();await p.saveImage();await p.buildProof()
+ const original=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages),old=p.pages[0].title
+ p.openPageCopy();editCopy(p,'title','字'.repeat(37));await p.applyPageCopy()
+ assert.match(w.notifications.at(-1),/最多36字/);assert.equal(JSON.stringify(p.data.draft),original)
+ editCopy(p,'title','新的标题');const show=w.showModal;w.showModal=o=>o.success?.({confirm:false});await p.applyPageCopy();assert.equal(JSON.stringify(p.data.reviewPages),review)
+ w.showModal=show;const store=w.setStorageSync;w.setStorageSync=()=>{throw Error('storage full')};await p.applyPageCopy();assert.equal(JSON.stringify(p.data.draft),original);assert.equal(p.pages[0].title,old);assert.equal(p.data.pageCopyOpen,true)
+ w.setStorageSync=store;await p.applyPageCopy();assert.equal(p.pages[0].title,'新的标题');assert.equal(p.data.reviewPages[0].exportState,'pending');assert.equal(w.saved.length,1)
+})
+test('local display edits follow exact page source and do not leak to new photo identities or split pages',()=>{
+ const d=P.initial();d.photos=[{id:'a',path:'a',hash:'a',width:640,height:480},{id:'b',path:'b',hash:'b',width:640,height:480}]
+ d.title='原版标题'
+ const page=P.plan(d)[0],fields=P.copyFields(page).map(f=>f.key==='title'?{...f,value:'精修标题'}:f)
+ const next=P.editPageCopy(d,page,fields)
+ assert.equal(P.plan(next.draft)[0].title,'精修标题')
+ assert.equal(P.plan({...next.draft,photos:next.draft.photos.map((p,i)=>i===0?{...p,hash:'changed'}:p)})[0].title,'原版标题')
+ assert.equal(P.plan({...next.draft,title:'新的源标题'})[0].title,'新的源标题')
+ const split=P.splitProblemPage([next.page],0)
+ assert.equal(split[0].title,'原版标题');assert.ok(!split[1].title.includes('精修标题'));assert.ok(split.every(p=>!p.copyBase))
+})
+
+test('failed geometry preflight leaves current page copy and receipts available for retry',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();await p.begin();await p.buildProof()
+ const R=require('../../miniprogram/core/render'),original=R.preflight,before=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages)
+ p.openPageCopy();editCopy(p,'title','准备应用的新标题')
+ try{R.preflight=()=>{throw Error('第 1 张：照片太密，请增加成品张数')};await p.applyPageCopy();assert.match(w.notifications.at(-1),/照片太密/);assert.equal(JSON.stringify(p.data.draft),before);assert.equal(JSON.stringify(p.data.reviewPages),review);assert.equal(p.data.pageCopyOpen,true);assert.equal(p.data.ready,true)}
+ finally{R.preflight=original}
+ await p.applyPageCopy();assert.equal(p.pages[0].title,'准备应用的新标题');assert.equal(p.data.pageCopyOpen,false)
+})

@@ -96,3 +96,5 @@
 .sample-entry{margin-top:22rpx;border:1rpx solid #c2d3b5;font-weight:650}.sample-notice{padding:18rpx;border-radius:12rpx;background:#e1ebd7;color:#245943;font-size:25rpx;line-height:1.5;margin:14rpx 0}
 
 .batch-story{margin:18rpx 0;padding:18rpx;border:1rpx solid #d7d9c5;border-radius:15rpx;background:#f5f7ef}.batch-story-item{border-top:1rpx solid #d6dccb;padding:14rpx 0}.batch-story-proof{margin-top:18rpx}.batch-story .order-chip{white-space:normal;overflow-wrap:anywhere}
+
+.copy-field{margin-top:14rpx}.copy-input{min-height:90rpx;height:112rpx;line-height:1.5;padding:12rpx;box-sizing:border-box;width:100%}

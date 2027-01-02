@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P56 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P57 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ### 先看成品，再讲自己的故事 / Try before importing
 
@@ -268,6 +268,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P57 | Refine the displayed story from the finished poster
+
+Edit the main title, optional chapter, displayed story paragraph, section quotes and closing line directly on the currently previewed poster. These are page-local author-approved display edits; the original memory text, photo captions, layout grouping, and other pages remain intact. The exact photo identities, ratio and unedited source words bind the draft choice, so changed source stories or page splits do not inherit a stale edit. Structural month, route, season and contrast headings remain unchanged. Restore the original displayed words with one click, review actual geometry before saving, and re-render only the affected page. Previously saved album copies are never deleted. 124 tests passed; the actual Page flow with eight CC0 sample photos rendered both aspect ratios, two unaffected pages per ratio were byte-identical, restoration was byte-identical, and a compact four-month page retained its sections. [Sample before/after and edited timeline](docs/p57-page-copy.jpg). Native-device verification remains pending.
 
 ### P56 | Design the paper, not just the photo grid
 

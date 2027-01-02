@@ -164,7 +164,7 @@
    <text wx:if="{{autoDensityNote}}" class="hint">{{autoDensityNote}}</text>
    <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段{{draft.demo?"示例故事":"本人回忆"}} · {{pageCount}} 张成品</text>
   </view>
-  <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>
+  <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>
   <view wx:if="{{overviewOpen}}" class="review-board">
    <view class="section">这本回忆礼物里有什么？</view>
    <view class="review-summary">
@@ -174,7 +174,7 @@
    </view>
    <view wx:if="{{highlightSummary.length}}" class="highlight-panel"><view class="label">你亲自选出的关键词</view><text wx:for="{{highlightSummary}}" wx:key="key" class="story-highlight">{{item.label}} {{item.count}} 段</text><text class="hint">只统计本人标记的回忆段数，不推断全年次数。</text></view>
    <text class="hint">每张照片只规划一次。{{reviewUnlinked?reviewUnlinked+' 张未关联照片仍保留为生活碎片。':'全部照片均有本人回忆关联。'}} 点任意一张查看足尺寸成品。生成全册实渲预览可直接对比构图，不写入相册。</text>
-   <button class="primary" disabled="{{busy||exporting||proofing||pageCaptionsOpen||proofCount===pageCount}}" bindtap="buildProof">{{proofCount===pageCount?'全册实渲预览已完成':'生成全册实渲预览（'+proofCount+'/'+pageCount+'）'}}</button>
+   <button class="primary" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||proofCount===pageCount}}" bindtap="buildProof">{{proofCount===pageCount?'全册实渲预览已完成':'生成全册实渲预览（'+proofCount+'/'+pageCount+'）'}}</button>
    <button wx:if="{{proofing}}" class="soft" bindtap="stopProof">停止生成预览</button>
    <text wx:if="{{proofMessage}}" class="hint">{{proofMessage}}</text>
    <view class="proof-grid" wx:if="{{proofCount}}">
@@ -196,10 +196,21 @@
   </view>
   <view class="canvasframe"><canvas type="2d" id="poster" style="width:664rpx;height:{{canvasHeight}}rpx"/></view>
   <view wx:if="{{alternateAvailable||alternateChosen}}" class="layout-switch">
-   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!ready}}" bindtap="switchPageLayout">{{alternateChosen?'恢复推荐构图':'试试另一种构图'}}</button>
+   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="switchPageLayout">{{alternateChosen?'恢复推荐构图':'试试另一种构图'}}</button>
    <text class="hint">{{alternateApplied?'另一种构图 · 已保存在草稿，可恢复推荐。':alternateChosen?'素材已变，暂时采用安全推荐构图，可清除旧偏好。':'同一组照片与原话，尝试不同阅读动线；不裁图、不重排故事。'}}</text>
   </view>
-  <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!ready}}" bindtap="openPageCaptions">✎ 直接修改本页图注</button>
+  <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="openPageCopy">✎ {{copyCustomized?'已精修本页文案 · 可恢复':'直接修改本页文案'}}</button>
+  <view wx:if="{{pageCopyOpen}}" class="page-caption-panel">
+   <view class="section">精修第 {{pageIndex+1}} 张文案</view>
+   <text class="hint">改的是本页展示文字；你的原故事、原图、其他成品页不会被重写。月份、路线、四季及反差的结构标题保持不变。</text>
+   <view wx:for="{{pageCopyFields}}" wx:key="key" class="copy-field">
+    <view class="label">{{item.label}}</view>
+    <textarea class="input copy-input" maxlength="{{item.max}}" value="{{item.value}}" data-key="{{item.key}}" bindinput="inputPageCopy" disabled="{{busy}}" placeholder="可留空"/>
+   </view>
+   <button class="soft" disabled="{{busy}}" bindtap="restorePageCopy">恢复原故事展示文字</button>
+   <view class="row"><button class="soft flex" disabled="{{busy}}" bindtap="cancelPageCopy">取消</button><button class="primary flex" disabled="{{busy}}" bindtap="applyPageCopy">应用并更新本页</button></view>
+  </view>
+  <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="openPageCaptions">✎ 直接修改本页图注</button>
   <view class="page-caption-panel" wx:if="{{pageCaptionsOpen}}">
    <view class="section">只改第 {{pageIndex+1}} 张</view>
    <text class="hint">对应照片就在旁边。保存后只重绘本页，其他页原图、成品预览和相册记录保持不变。</text>
@@ -209,16 +220,16 @@
    </view>
    <view class="row"><button class="soft flex" disabled="{{busy}}" bindtap="cancelPageCaptions">取消</button><button class="primary flex" disabled="{{busy}}" bindtap="applyPageCaptions">应用并更新本页</button></view>
   </view>
-  <view class="row controls"><button class="soft flex" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>
+  <view class="row controls"><button class="soft flex" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>
   <view class="export-panel">
    <view class="label">相册保存 · {{exportSaved}}/{{pageCount}} 张已确认</view>
    <text class="hint">本次生成内记录保存结果；重开或修改后重新生成会重新计数。只在相册接口确认成功后标记已保存。</text>
    <text wx:if="{{exportMessage}}" class="hint">{{exportMessage}}</text>
-   <button class="primary" disabled="{{busy||exporting||proofing||pageCaptionsOpen||exportSaved===pageCount||!reviewPages.length}}" bindtap="saveAll">{{exportSaved===pageCount?'本次全部已保存':'保存全部未保存海报到相册（'+(pageCount-exportSaved)+' 张）'}}</button>
+   <button class="primary" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||exportSaved===pageCount||!reviewPages.length}}" bindtap="saveAll">{{exportSaved===pageCount?'本次全部已保存':'保存全部未保存海报到相册（'+(pageCount-exportSaved)+' 张）'}}</button>
    <button wx:if="{{exporting}}" class="soft" bindtap="stopExport">停止后续保存</button>
-   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!ready}}" bindtap="saveImage">{{exportCurrentSaved?'再次保存当前海报':'只保存当前海报'}}</button>
+   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="saveImage">{{exportCurrentSaved?'再次保存当前海报':'只保存当前海报'}}</button>
   </view>
-  <button class="quiet" disabled="{{busy||exporting||proofing||pageCaptionsOpen}}" bindtap="back">返回改故事和照片</button>
+  <button class="quiet" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen}}" bindtap="back">返回改故事和照片</button>
  </block>
  <view class="foot">本地开发预览 · 不上传照片 · 不虚构经历</view>
 </view>
