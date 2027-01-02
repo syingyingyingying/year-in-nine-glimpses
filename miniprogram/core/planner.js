@@ -71,6 +71,21 @@ function setCaptionsFromText(d,input){
  }
  return {draft:validate(n),count:seen.size}
 }
+// A reorder changes only sequence; it never reassigns captions, originals
+// or story associations. Verify an exact permutation before committing.
+function moveId(ids,id,to){
+ const from=ids.indexOf(id)
+ if(from<0||!Number.isInteger(to)||to<0||to>=ids.length)throw Error('所选顺序已失效，请重新选择')
+ const next=ids.slice();next.splice(from,1);next.splice(to,0,id);return next
+}
+function setMemoryOrder(d,ids){
+ const n=clone(d),by=new Map(n.memories.map(m=>[m.id,m]))
+ if(!Array.isArray(ids)||ids.length!==by.size||new Set(ids).size!==by.size||ids.some(id=>!by.has(id)))throw Error('回忆列表已变动，无法应用旧顺序')
+ n.memories=ids.map(id=>by.get(id));return validate(n)
+}
+function moveMemory(d,id,to){
+ return setMemoryOrder(d,moveId(d.memories.map(m=>m.id),id,to))
+}
 function removePhoto(d,id){
  const n=clone(d);if(n.memories.some(m=>m.photoIds.length===1&&m.photoIds[0]===id))throw Error('这张是某段回忆的唯一照片。请先修改该回忆的关联，避免丢失原话。');n.photos=n.photos.filter(p=>p.id!==id)
  if(n.pending)n.pending.selected=n.pending.selected.filter(k=>k!==id)
@@ -362,4 +377,4 @@ function layout(page,rect){
  if(best.heroRelative<.985&&heroBest&&heroBest.coverage>=best.coverage-.02&&heroBest.smallest>=best.smallest*.95)return heroBest
  return best
 }
-module.exports={monthLabel,placeLabel,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P39 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P40 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P40 | Repair story and photo order without starting over
+
+已保存的回忆可点击序号直接移动到指定位置，并撤销上一次故事移动；回忆内已选图片以编号缩略图条显示，可直接调整位置。顺序会在本地草稿中保存，照片 ID、图注、星标、原话与未保存编辑不变。无需删除后重建错序的时间轴或路线。45 项测试通过，包括模拟微信 Page 入口修正乱序、再次打开草稿、生成预览以及存储失败不改原数据；真机交互仍待验。[小程序详情](miniprogram/README.md)。
 
 ### P39 | Route postcards from confirmed places
 

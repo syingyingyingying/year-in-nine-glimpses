@@ -109,3 +109,61 @@ test('future answers survive relaunch, are private by default, and are optional 
  assert.deepEqual(p.data.draft.future,{wish:'多去看海',first:'周末散步'})
  assert.equal(P.plan(p.data.draft).at(-1).future,undefined)
 })
+
+test('user can directly repair month story order, undo, persist and preview without retyping stories',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ for(const [photo,title,text] of [[a,'3月｜回忆','三月原话'],[b,'1月｜回忆','一月原话'],[c,'2月｜回忆','二月原话']]){
+  p.togglePhoto(evt(photo.id));p.inputMemoryTitle({detail:{value:title}});p.inputMemoryText({detail:{value:text}});p.saveMemory()
+ }
+ const original=JSON.parse(JSON.stringify(p.data.draft)),ids=original.memories.map(m=>m.id)
+ assert.equal(P.plan(original).length,2) // unsorted 3,1,2 keeps 3 separate
+ const move=(id,to)=>({currentTarget:{dataset:{id}},detail:{value:String(to)}})
+ p.moveMemory(move(ids[0],2));assert.deepEqual(p.data.draft.memories.map(m=>m.id),[ids[1],ids[2],ids[0]])
+ assert.equal(p.data.undoOrder,true);assert.equal(P.plan(p.data.draft).length,1)
+ p.undoMemoryOrder();assert.deepEqual(p.data.draft,original);assert.equal(p.data.undoOrder,false)
+ p.moveMemory(move(ids[0],2));p=page(w)
+ assert.deepEqual(p.data.draft.memories.map(m=>m.text),['一月原话','二月原话','三月原话'])
+ assert.deepEqual(p.data.draft.photos,original.photos);assert.equal(p.data.undoOrder,false)
+ await p.begin();assert.equal(p.data.ready,true);assert.equal(p.pages[0].grammar,'month-timeline')
+ assert.deepEqual(w.drawn,[b.path,c.path,a.path])
+})
+test('selected photo tray direct position changes survive relaunch; captions and source identity remain bound',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'甲照片'}})
+ for(const photo of [a,b,c])p.togglePhoto(evt(photo.id))
+ p.inputMemoryTitle({detail:{value:'出发'}});p.inputMemoryText({detail:{value:'自己写的话'}})
+ p.moveSelected({currentTarget:{dataset:{id:c.id}},detail:{value:'0'}})
+ assert.deepEqual(p.data.orderedSelected.map(p=>p.id),[c.id,a.id,b.id]);p=page(w)
+ assert.deepEqual(p.data.selected,[c.id,a.id,b.id]);assert.equal(p.data.orderedSelected[1].caption,'甲照片')
+ p.saveMemory();assert.deepEqual(p.data.draft.memories[0].photoIds,[c.id,a.id,b.id])
+ await p.begin();assert.equal(p.data.ready,true);assert.deepEqual(w.drawn,[c.path,a.path,b.path])
+})
+test('reorder rejects stale IDs and invalid targets, leaves original state unchanged',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b]=p.data.draft.photos
+ p.togglePhoto(evt(a.id));p.togglePhoto(evt(b.id));const before=JSON.stringify(p.data.draft)
+ p.moveSelected({currentTarget:{dataset:{id:b.id}},detail:{value:'8'}})
+ assert.equal(JSON.stringify(p.data.draft),before);assert.match(w.notifications.at(-1),/顺序已失效/)
+ assert.throws(()=>P.setMemoryOrder(P.initial(),['missing']),/回忆列表已变动/)
+})
+test('reordering saved stories while another story is unfinished keeps the pending text and selection',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ for(const [photo,title] of [[a,'地点｜甲地'],[b,'地点｜乙地']]){
+  p.togglePhoto(evt(photo.id));p.inputMemoryTitle({detail:{value:title}});p.inputMemoryText({detail:{value:'原话'+title}});p.saveMemory()
+ }
+ const ids=p.data.draft.memories.map(m=>m.id)
+ p.togglePhoto(evt(c.id));p.inputMemoryTitle({detail:{value:'地点｜丙地'}});p.inputMemoryText({detail:{value:'还没保存的文字'}})
+ const pending=JSON.parse(JSON.stringify(p.data.draft.pending))
+ p.moveMemory({currentTarget:{dataset:{id:ids[1]}},detail:{value:'0'}})
+ assert.deepEqual(p.data.draft.pending,pending)
+ p=page(w);assert.equal(p.data.memoryText,'还没保存的文字');assert.deepEqual(p.data.selected,[c.id])
+ p.saveMemory();const [route]=P.plan(p.data.draft);assert.equal(route.grammar,'place-route')
+ assert.deepEqual(route.sections.map(s=>s.title),['地点｜乙地','地点｜甲地','地点｜丙地'])
+ await p.begin();assert.deepEqual(w.drawn,[b.path,a.path,c.path])
+})
+test('failed reorder storage write leaves displayed draft and original order unchanged',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b]=p.data.draft.photos
+ for(const photo of [a,b]){p.togglePhoto(evt(photo.id));p.inputMemoryText({detail:{value:photo.id}});p.saveMemory()}
+ const before=JSON.stringify(p.data.draft);w.setStorageSync=()=>{throw Error('quota')}
+ p.moveMemory({currentTarget:{dataset:{id:p.data.draft.memories[1].id}},detail:{value:'0'}})
+ assert.equal(JSON.stringify(p.data.draft),before);assert.equal(p.data.undoOrder,false);assert.match(w.notifications.at(-1),/quota/)
+})

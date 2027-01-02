@@ -5,14 +5,18 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
  refresh(d,selected=this.data.selected){
    const assigned={};d.memories.forEach(m=>m.photoIds.forEach(id=>assigned[id]=m.id))
    const set=new Set(selected)
-   this.setData({draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles:d.photos.map(p=>({...p,selected:set.has(p.id),assigned:assigned[p.id]||''})),missing:L.missing(wx,d)})
+   const memoryIds=d.memories.map(m=>m.id),by=new Map(d.photos.map(p=>[p.id,p]))
+   const previous=this.lastMemoryMove
+   const undoOrder=!!previous&&JSON.stringify(memoryIds)===JSON.stringify(previous.after)
+   this.setData({memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
+   orderedSelected:selected.map(id=>by.get(id)).filter(Boolean),undoOrder,draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles:d.photos.map(p=>({...p,selected:set.has(p.id),assigned:assigned[p.id]||''})),missing:L.missing(wx,d)})
  },
  commit(d){L.write(wx,d);this.refresh(d)},
  keepPending(pending){const d=P.clone(this.data.draft);d.pending=pending;L.write(wx,d);this.setData({editing:pending?pending.editing:'',memoryTitle:pending?pending.title:'',memoryText:pending?pending.text:''});this.refresh(d,pending?pending.selected:[])},
@@ -45,6 +49,28 @@ Page({
   const id=e.currentTarget.dataset.id,selected=new Set(this.data.selected)
   if(selected.has(id))selected.delete(id);else selected.add(id)
   try{this.keepPending(this.working({selected:[...selected]}))}catch(e){fail(e)}
+ },
+ moveSelected(e){
+  if(this.data.busy||this.data.blocked)return
+  try{const ids=P.moveId(this.data.selected,e.currentTarget.dataset.id,Number(e.detail.value));this.keepPending(this.working({selected:ids}))}catch(e){fail(e)}
+ },
+ moveMemory(e){
+  if(this.data.busy||this.data.blocked)return
+  const old=this.lastMemoryMove
+  try{
+   const before=this.data.draft.memories.map(m=>m.id),d=P.moveMemory(this.data.draft,e.currentTarget.dataset.id,Number(e.detail.value)),after=d.memories.map(m=>m.id)
+   if(JSON.stringify(before)===JSON.stringify(after))return
+   this.lastMemoryMove={before,after};this.commit(d);this.setData({status:'故事顺序已调整；所有照片及原话保持不变'})
+  }catch(e){this.lastMemoryMove=old;fail(e)}
+ },
+ undoMemoryOrder(){
+  if(this.data.busy||this.data.blocked||!this.data.undoOrder)return
+  const move=this.lastMemoryMove
+  try{
+   const ids=this.data.draft.memories.map(m=>m.id)
+   if(JSON.stringify(ids)!==JSON.stringify(move.after))throw Error('回忆已变动，不能恢复旧顺序')
+   const d=P.setMemoryOrder(this.data.draft,move.before);this.lastMemoryMove=null;this.commit(d);this.setData({status:'已恢复上一次故事顺序'})
+  }catch(e){this.lastMemoryMove=move;fail(e)}
  },
  setHero(e){if(this.data.busy||this.data.blocked)return;const id=e.currentTarget.dataset.id,d=P.clone(this.data.draft),p=d.photos.find(x=>x.id===id);if(!p)return
   p.priority=!p.priority;try{this.commit(d)}catch(e){fail(e)}},

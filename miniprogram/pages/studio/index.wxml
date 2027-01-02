@@ -43,11 +43,27 @@
     <view class="section"><text class="number">03</text> 这些照片背后有什么故事？</view>
     <view class="prompt">最想记住的人和事是什么？有没有一句只有当时的你才懂的话？可以只讲一件小事。</view>
     <view class="label">已选 {{selected.length}} 张照片 · {{editing?'编辑回忆':'添加回忆'}}</view>
+    <block wx:if="{{orderedSelected.length>1}}">
+      <text class="hint">照片按此顺序进入这段回忆。点编号即可直接移到指定位置，不用取消再选。</text>
+      <scroll-view scroll-x class="order-scroll">
+        <view class="order-strip">
+          <view class="order-tile" wx:for="{{orderedSelected}}" wx:key="id">
+            <image class="order-thumb" mode="aspectFit" src="{{item.path}}"/>
+            <picker disabled="{{busy||blocked}}" range="{{selectedPositions}}" value="{{index}}" data-id="{{item.id}}" bindchange="moveSelected"><view class="order-chip">第 {{index+1}} 张 ▾</view></picker>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
     <input class="input" maxlength="28" value="{{memoryTitle}}" bindinput="inputMemoryTitle" placeholder="例如：第一次一个人出发"/>
     <text class="hint">想做四季画册？按顺序写春｜…、夏｜…、秋｜…、冬｜…；想做反差对照？写 A面｜…、B面｜…。想做月份时间轴？按顺序写 1月｜…、2月｜…，也可只记录实际有照片的月份（不会补猜空缺）。想做旅行路线？按你走过的顺序写 地点｜城市名｜小故事（可再次到同一地点），生成路线示意，不猜地点或距离。分别选择照片、保存回忆即可。</text>
     <textarea class="input textarea" maxlength="120" value="{{memoryText}}" bindinput="inputMemoryText" placeholder="写你自己的话，我们不替你编造。"/>
     <view class="row"><button class="accent flex" bindtap="saveMemory">保存这段回忆</button><button class="soft" bindtap="cancelMemory">取消编辑</button></view>
+    <view wx:if="{{draft.memories.length>1}}" class="row">
+      <text class="hint flex">回忆顺序 = 成品阅读顺序。点序号可直接移动，不会改变原话和照片关联。</text>
+      <button wx:if="{{undoOrder}}" class="soft undo-order" bindtap="undoMemoryOrder">撤销上次移动</button>
+    </view>
     <view class="memory" wx:for="{{draft.memories}}" wx:key="id">
+      <picker disabled="{{busy||blocked||draft.memories.length<2}}" range="{{memoryPositions}}" value="{{index}}" data-id="{{item.id}}" bindchange="moveMemory"><view class="memory-order">{{index+1}} ▾</view></picker>
       <view class="flex"><text class="memtitle">{{item.title||'一段回忆'}}</text><view class="hint">{{item.photoIds.length}} 张 · {{item.text}}</view></view>
       <text class="link" data-id="{{item.id}}" bindtap="openMemory">修改</text>
       <text class="link delete" data-id="{{item.id}}" bindtap="deleteMemory">删除</text>
