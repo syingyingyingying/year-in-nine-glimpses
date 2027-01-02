@@ -11,7 +11,13 @@ const THEMES={
   season:{label:'四季色卡',paper:'#f5f3e3',ink:'#315447',accent:'#be7759',panel:'#d7e4bd',font:'serif',words:['春天','夏天','秋天','冬天','四季','赏花','花开','日出','落日']},
   scrapbook:{label:'生活手账',paper:'#fff6df',ink:'#473a32',accent:'#ac4a55',panel:'#e8d7f0',font:'sans-serif',words:[]}
 }
-function initial(){return {v:1,scope:0,ratio:'9:16',count:0,title:'',reflection:'',photos:[],memories:[],pending:null}}
+const FUTURE_FIELDS=[
+ {key:'keep',label:'还想继续',prompt:'什么经历让你觉得值得再来一次？'},
+ {key:'wish',label:'想去尝试',prompt:'下一阶段想体验什么？可以是弹性的范围。'},
+ {key:'release',label:'允许放下',prompt:'哪些期待可以不再勉强自己？'},
+ {key:'first',label:'第一小步',prompt:'下一个具体的小行动是什么？中断也能重新来。'}
+]
+function initial(){return {v:1,scope:0,ratio:'9:16',count:0,title:'',reflection:'',future:{},futureShare:false,photos:[],memories:[],pending:null}}
 function theme(text){
   const hits=[]
   for(const [key,t] of Object.entries(THEMES)) for(const w of t.words){const at=text.indexOf(w);if(at>=0)hits.push({key,at,len:w.length})}
@@ -27,10 +33,22 @@ function validate(d){
  for(const m of d.memories){if(!m.id||memIds.has(m.id)||!clean(m.text)||!Array.isArray(m.photoIds)||!m.photoIds.length)throw Error('请为每段回忆选择照片并填写原话');memIds.add(m.id)
    for(const id of m.photoIds){if(!ids.has(id)||assigned.has(id))throw Error('同一照片只能关联一段回忆');assigned.add(id)}
  }
+ if(d.future!==undefined){
+  if(!d.future||typeof d.future!=='object'||Array.isArray(d.future)||Object.keys(d.future).some(k=>!FUTURE_FIELDS.some(f=>f.key===k))||Object.values(d.future).some(v=>typeof v!=='string'||Array.from(v).length>32||/[\r\n]/.test(v)))throw Error('下一章每项须为32字以内的单行原话')
+ }
+ if(d.futureShare!==undefined&&typeof d.futureShare!=='boolean')throw Error('下一章分享选择无效')
  if(d.pending&&(!Array.isArray(d.pending.selected)||d.pending.selected.some(id=>!ids.has(id))||typeof d.pending.title!=='string'||typeof d.pending.text!=='string'))throw Error('未保存的回忆格式不正确')
  return d
 }
 function clone(d){return JSON.parse(JSON.stringify(d))}
+function setFuture(d,key,value){
+ if(!FUTURE_FIELDS.some(f=>f.key===key)||typeof value!=='string')throw Error('下一章字段不正确')
+ const n=clone(d);n.future={...(n.future||{}),[key]:value};return validate(n)
+}
+function setFutureShare(d,enabled){
+ if(typeof enabled!=='boolean')throw Error('请选择是否加入海报')
+ const n=clone(d);n.futureShare=enabled;return validate(n)
+}
 function setCaption(d,id,caption){
  const n=clone(d),p=n.photos.find(x=>x.id===id);if(!p)throw Error('照片已不存在')
  if(typeof caption!=='string')throw Error('图注格式错误')
@@ -142,6 +160,7 @@ function compactPlan(groups,count,scope,title,reflection){
 function verifyPages(pages,d){
  const ids=pages.flatMap(p=>p.photos.map(x=>x.id))
  if(ids.length!==d.photos.length||new Set(ids).size!==ids.length||d.photos.some(p=>!ids.includes(p.id)))throw Error('素材覆盖核验失败')
+ if(d.futureShare===true){const items=FUTURE_FIELDS.filter(f=>clean((d.future||{})[f.key])).map(f=>({label:f.label,text:d.future[f.key].trim()}));if(items.length)pages[pages.length-1].future=items}
  return pages
 }
 function plan(d){
@@ -251,4 +270,4 @@ function layout(page,rect){
  if(!best)throw Error('这页无法安全排版，请增加张数')
  return best
 }
-module.exports={initial,validate,clone,upsertMemory,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

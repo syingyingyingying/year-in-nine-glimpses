@@ -40,3 +40,5 @@
 .caption-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.caption-grid .thumb{height:220rpx}.caption-input{box-sizing:border-box;width:100%;font-size:24rpx;padding:12rpx;min-height:70rpx;background:#fffdf8;border-top:1rpx solid #e2ded3}
 
 .caption-index{font-size:21rpx;font-weight:700;color:#9e543c;flex-shrink:0}
+
+.future-entry{margin-top:20rpx}.future-card{border:2rpx solid #e5b5ad}.future-share{margin-top:24rpx;align-items:center;font-weight:600}

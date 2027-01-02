@@ -54,6 +54,19 @@
     </view>
     <textarea class="input smalltextarea" maxlength="90" value="{{draft.reflection}}" data-key="reflection" bindinput="changeText" placeholder="想留给自己的一句话（可选）"/>
   </view>
+  <view class="card future-card">
+   <view class="section"><text class="number">04</text> 下一章 · 写给未来的自己（可选）</view>
+   <button class="soft" bindtap="toggleFuture" disabled="{{busy||blocked}}">{{futureOpen?'收起下一章':'打开下一章'}}</button>
+   <block wx:if="{{futureOpen}}">
+    <text class="hint">从回忆中选出想延续的生活。不是任务打卡，全部可跳过。</text>
+    <view wx:for="{{futureFields}}" wx:key="key" class="future-entry">
+     <view class="label">{{item.label}}</view><text class="hint">{{item.prompt}}</text>
+     <input class="input" maxlength="32" value="{{item.value}}" data-key="{{item.key}}" bindinput="changeFuture" placeholder="你的话（选填）"/>
+    </view>
+    <view class="row future-share"><text class="flex">加入最后一张海报</text><switch checked="{{draft.futureShare===true}}" bindchange="toggleFutureShare" color="#8a3654"/></view>
+    <text class="hint">默认仅留在本地草稿，不出现在成品。开启后仅显示已填写的原话，预览可随时取消。</text>
+   </block>
+  </view>
   <view wx:if="{{status}}" class="status">{{status}}</view>
   <view class="actions"><button class="primary" disabled="{{busy||blocked}}" bindtap="begin">生成我的回忆礼物 →</button><button class="quiet" disabled="{{busy}}" bindtap="clear">清除本地草稿</button></view>
  </block>

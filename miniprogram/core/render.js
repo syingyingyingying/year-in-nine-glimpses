@@ -9,7 +9,14 @@ function wrap(ctx,text,maxWidth,size,family,weight='normal'){
  if(ctx.measureText(text).width<=0)throw Error('当前画布字体无法显示文字，请换设备或检查字体')
  const lines=[];let line=''
  for(const ch of Array.from(text)){
-   if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch
+   if(line&&ctx.measureText(line+ch).width>maxWidth){
+     // Keep common Chinese closing punctuation with a preceding character
+     // rather than letting a lone period occupy an entire new line.
+     const chars=Array.from(line),last=chars[chars.length-1]
+     if(/[，。！？；：、）】》”’]/.test(ch)&&chars.length>1&&ctx.measureText(last+ch).width<=maxWidth){
+       lines.push(chars.slice(0,-1).join(''));line=last+ch
+     }else{lines.push(line);line=ch}
+   }else line+=ch
  }
  if(line)lines.push(line);return lines
 }
@@ -90,6 +97,35 @@ function photoFrame(ctx,b,theme,t,isHero){
    ctx.globalAlpha=.8;ctx.fillStyle=t.panel;ctx.fillRect(p.x+(p.w-w)/2,p.y-9,w,7);ctx.globalAlpha=1
  }
 }
+// Measured future postcard. Private draft answers never enter this function
+// unless the author explicitly enables their inclusion in the final poster.
+function futureGeometry(ctx,items,width){
+ if(!items||!items.length)return {height:0,rows:[]}
+ const cols=items.length===1?1:2,gap=12,cardW=(width-24-(cols-1)*gap)/cols
+ const rows=[]
+ for(let i=0;i<items.length;i+=cols){
+  const cells=items.slice(i,i+cols).map(item=>({...item,lines:wrap(ctx,item.text,cardW-32,31,'sans-serif')}))
+  rows.push({cells,height:48+Math.max(...cells.map(c=>c.lines.length))*40+14})
+ }
+ return {rows,cardW,gap,height:66+rows.reduce((n,r)=>n+r.height,0)+(rows.length-1)*gap+20}
+}
+function drawFuture(ctx,g,x,y,w,t){
+ if(!g.height)return
+ ctx.fillStyle=t.panel;ctx.fillRect(x,y,w,g.height)
+ ctx.fillStyle=t.headingBg;ctx.fillRect(x+12,y+10,w-24,48)
+ text(ctx,['NEXT · 下一章'],x+25,y+13,35,'sans-serif',t.headingInk,'bold')
+ let rowY=y+66
+ for(const row of g.rows){
+  row.cells.forEach((c,i)=>{
+   const cx=x+12+i*(g.cardW+g.gap)
+   ctx.fillStyle=t.paper;ctx.fillRect(cx,rowY,g.cardW,row.height)
+   ctx.fillStyle=t.accent;ctx.fillRect(cx,rowY,6,row.height)
+   text(ctx,[c.label],cx+16,rowY+8,29,'sans-serif',t.ink,'bold')
+   text(ctx,c.lines,cx+16,rowY+48,31,'sans-serif',t.ink)
+  })
+  rowY+=row.height+g.gap
+ }
+}
 // A story spread is a magazine-like stack of sections. Text is measured
 // before any image is drawn and each section owns its own safe photo area.
 function compactGeometry(ctx,page,ratio,images){
@@ -100,7 +136,8 @@ function compactGeometry(ctx,page,ratio,images){
  const statsY=36+(headings.length?headings.length*(headingSize+9)+10:0)
  const top=statsY+(stats.length?62:6)
  const foot=wrap(ctx,page.refl,w-24,33,t.font)
- const bottom=H-36-(foot.length?foot.length*42+18:0)
+ const future=futureGeometry(ctx,page.future,w)
+ const bottom=H-36-(foot.length?foot.length*42+18:0)-future.height
  const sourceParts=page.sections.map((part,index)=>({...part,index,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
  function measurePart(part,width){
    const style=THEMES[part.theme],title=wrap(ctx,part.title,width-56,48,style.font,'bold')
@@ -140,7 +177,7 @@ function compactGeometry(ctx,page,ratio,images){
      if(!failed)consider(result,'season-quadrants')
    }
    if(!best||best.smallest<120)throw Error('四季回忆在当前比例过密，请增加成品张数或精简文字；不会丢弃照片和图注')
-   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
+   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
  }
  // The author explicitly chose A and B, so a real side-by-side visual
  // comparison is appropriate. The central gutter belongs to the VS badge.
@@ -167,7 +204,7 @@ function compactGeometry(ctx,page,ratio,images){
      if(!failed)consider(result,'contrast-bands')
    }
    if(!best||best.smallest<120)throw Error('A/B 对照在当前比例过密，请增加成品张数或缩短文字；素材不会丢失')
-   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
+   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
  }
  // Compare vertical sections and two-column story spreads. Each receives its
  // own measured text and photos; not just a colored outline around a grid.
@@ -202,7 +239,7 @@ function compactGeometry(ctx,page,ratio,images){
  }
  if(usable<parts.length*145&&!best)throw Error('回忆文字较多，这种比例无法清楚排下；请增加成品张数或使用9:16，原话不会丢失')
  if(!best||best.smallest<120)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
- return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
+ return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
 }
 const seasonalRoles=[
  ['#eaf4d5','#214d29','#e64f83','#cada9a'], // spring
@@ -260,7 +297,8 @@ function renderCompact(ctx,page,ratio,images,scratch){
    }
  }
  if(page.grammar==='contrast-pair')drawComparisonBadge(ctx,g)
- if(g.foot.length)text(ctx,g.foot,54,g.bottom+14,33,t.font,t.ink)
+ if(g.future.height)drawFuture(ctx,g.future,42,g.bottom+6,W-84,t)
+ if(g.foot.length)text(ctx,g.foot,54,g.bottom+g.future.height+14,33,t.font,t.ink)
  return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:g.composition,sectionCount:g.parts.length,palette:t.paletteName}
 }
 function preflight(ctx,pages,ratio){
@@ -290,7 +328,8 @@ function render(ctx,page,ratio,images,scratch){
  const quote=wrap(ctx,page.quote,W-134,36,'sans-serif')
  if(quote.length){ctx.fillStyle=t.accent;ctx.fillRect(54,y+4,5,quote.length*45-8);y=text(ctx,quote,74,y,36,'sans-serif',t.ink)+25}else y+=12
  const foot=wrap(ctx,page.refl,W-108,33,t.font),footerHeight=foot.length?(foot.length*42+34):0
- const roof=H-60-footerHeight
+ const future=futureGeometry(ctx,page.future,W-84)
+ const roof=H-60-footerHeight-future.height
  if(roof-y<360)throw Error('这一页文字太多，请精简标题或回忆，原话不会丢失')
  const photos=page.photos.map(p=>photoWithCaption(ctx,p,images))
  const grid=layout({...page,photos},{x:42,y,w:W-84,h:roof-y})
@@ -301,7 +340,8 @@ function render(ctx,page,ratio,images,scratch){
    ctx.drawImage(images[b.id],p.x,p.y,p.w,p.h)
    drawCaption(ctx,b,t)
  }
- if(foot.length)text(ctx,foot,54,roof+20,33,t.font,t.ink)
+ if(future.height)drawFuture(ctx,future,42,roof+10,W-84,t)
+ if(foot.length)text(ctx,foot,54,roof+future.height+20,33,t.font,t.ink)
  return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName}
 }
 module.exports={render,wrap,preflight,seasonStyle,contrastStyle}
