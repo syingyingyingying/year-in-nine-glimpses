@@ -14,7 +14,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -223,13 +223,13 @@ Page({
     if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
     this.pages=P.plan(this.data.draft);this.checked=false;this.canvas=null
     const size=P.RATIOS[this.data.draft.ratio]
-    this.setData({step:'preview',overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
+    this.setData({step:'preview',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
     await this.draw(0)
    }catch(e){this.setData({step:'edit',busy:false});fail(e)}
  },
  async draw(index){
   let page=this.pages[index];if(!page)return
-  this.setData({busy:true,pageIndex:index,status:'正在生成第 '+(index+1)+' 张',ready:false})
+  this.setData({busy:true,pageIndex:index,exportCurrentSaved:this.data.reviewPages[index]?.exportState==='saved',status:'正在生成第 '+(index+1)+' 张',ready:false})
   try{
     await new Promise(resolve=>wx.nextTick(resolve))
     const canvas=await new Promise((resolve,reject)=>wx.createSelectorQuery().in(this).select('#poster').fields({node:true,size:true}).exec(res=>res&&res[0]&&res[0].node?resolve(res[0].node):reject(Error('画布未就绪'))))
@@ -262,7 +262,7 @@ Page({
     const unlinked=p.sections?p.sections.filter(x=>x.group==='unlinked').reduce((n,x)=>n+x.photos.length,0):p.group==='unlinked'?p.photos.length:0
     return {index:i,number:i+1,title:p.title||names.join(' / '),sections:p.sections?names.join(' · '):'',count:p.photos.length,unlinked,
      photos:p.photos.slice(0,3).map(x=>({id:x.id,path:x.path})),extraPhotos:Math.max(0,p.photos.length-3),
-     state:'planned',minSide:Math.round(geometry[i].minPhotoSide),small:geometry[i].minPhotoSide<150,detail:''}
+     state:'planned',exportState:'pending',exportDetail:'',minSide:Math.round(geometry[i].minPhotoSide),small:geometry[i].minPhotoSide<150,detail:''}
    })
    this.setData({reviewPages,reviewCount:0,reviewWarnings:reviewPages.filter(p=>p.small).length,
     reviewPhotos:reviewPages.reduce((n,p)=>n+p.count,0),reviewUnlinked:reviewPages.reduce((n,p)=>n+p.unlinked,0)})
@@ -270,30 +270,69 @@ Page({
  updateReview(index,patch){
    if(!this.data.reviewPages[index])return
    const reviewPages=this.data.reviewPages.map((p,i)=>i===index?{...p,...patch}:p)
-   this.setData({reviewPages,reviewCount:reviewPages.filter(p=>p.state==='rendered').length,reviewWarnings:reviewPages.filter(p=>p.small||p.state==='failed').length})
+   this.setData({reviewPages,reviewCount:reviewPages.filter(p=>p.state==='rendered').length,reviewWarnings:reviewPages.filter(p=>p.small||p.state==='failed').length,exportSaved:reviewPages.filter(p=>p.exportState==='saved').length,exportFailed:reviewPages.filter(p=>p.exportState==='failed').length,exportCurrentSaved:reviewPages[this.data.pageIndex]?.exportState==='saved'})
  },
  toggleOverview(){
-   if(!this.data.busy&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
+   if(!this.data.busy&&!this.data.exporting&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
  },
  async jumpPage(e){
    const index=Number(e.currentTarget.dataset.index)
-   if(this.data.busy||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
+   if(this.data.busy||this.data.exporting||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
    this.setData({overviewOpen:false})
    if(index===this.data.pageIndex&&this.data.ready)return
    try{await this.draw(index)}catch(e){fail(e)}
  },
- async previous(){if(!this.data.busy&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
- async next(){if(!this.data.busy&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
- back(){if(!this.data.busy){this.canvas=null;this.setData({step:'edit',overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
+ async previous(){if(!this.data.busy&&!this.data.exporting&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
+ async next(){if(!this.data.busy&&!this.data.exporting&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
+ back(){if(!this.data.busy&&!this.data.exporting){this.canvas=null;this.setData({step:'edit',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
+ async saveCurrentCanvas(index){
+  if(this.data.pageIndex!==index||!this.data.ready||!this.canvas)throw Error('当前画布还未完成，未写入相册')
+  const [w,h]=P.RATIOS[this.data.draft.ratio]
+  const f=await new Promise((resolve,reject)=>wx.canvasToTempFilePath({canvas:this.canvas,destWidth:w,destHeight:h,fileType:'png',success:resolve,fail:reject},this))
+  if(!f?.tempFilePath)throw Error('未生成海报文件')
+  await L.wxCall(wx.saveImageToPhotosAlbum.bind(wx),{filePath:f.tempFilePath})
+  this.updateReview(index,{exportState:'saved',exportDetail:''})
+ },
  async saveImage(){
-  if(this.data.busy||!this.data.ready||!this.canvas)return
+  if(this.data.busy||this.data.exporting||!this.data.ready||!this.canvas)return
+  const index=this.data.pageIndex,already=this.data.reviewPages[index]?.exportState==='saved'
   this.setData({busy:true})
   try{
-    await privacy()
-    const [w,h]=P.RATIOS[this.data.draft.ratio]
-    const f=await new Promise((resolve,reject)=>wx.canvasToTempFilePath({canvas:this.canvas,destWidth:w,destHeight:h,fileType:'png',success:resolve,fail:reject},this))
-    await L.wxCall(wx.saveImageToPhotosAlbum.bind(wx),{filePath:f.tempFilePath})
+    if(already){const r=await modal('这张本次已保存过，再次保存可能在相册中产生重复图片。仍要保存？');if(!r.confirm)return}
+    await privacy();await this.saveCurrentCanvas(index)
+    this.setData({exportMessage:'已确认保存 '+this.data.exportSaved+'/'+this.pages.length+' 张'})
     wx.showToast({title:'已保存这张',icon:'success'})
-  }catch(e){fail(Error(message(e)+'；可检查微信相册权限后重试。'))}finally{this.setData({busy:false})}
+  }catch(e){
+    if(!already)this.updateReview(index,{exportState:'failed',exportDetail:message(e)})
+    fail(Error(message(e)+'；可检查微信相册权限后重试。'))
+  }finally{this.setData({busy:false})}
+ },
+ async saveAll(){
+  if(this.data.busy||this.data.exporting||this.data.step!=='preview'||!this.data.reviewPages.length||this.data.exportSaved===this.data.pageCount)return
+  this.cancelExport=false;this.setData({exporting:true,overviewOpen:false,exportMessage:'正在准备相册保存…'})
+  let halted=''
+  try{
+    await privacy()
+    for(let i=0;i<this.pages.length;i++){
+      if(this.cancelExport)break
+      if(this.data.reviewPages[i].exportState==='saved')continue
+      this.setData({exportMessage:'正在处理第 '+(i+1)+' 张 · 已确认保存 '+this.data.exportSaved+'/'+this.pages.length})
+      if(this.data.pageIndex!==i||!this.data.ready){
+       try{await this.draw(i)}
+       catch(e){this.updateReview(i,{exportState:'failed',exportDetail:message(e)});continue}
+      }
+      if(this.cancelExport)break
+      try{await this.saveCurrentCanvas(i)}
+      catch(e){this.updateReview(i,{exportState:'failed',exportDetail:message(e)});halted=message(e);break}
+    }
+  }catch(e){halted=message(e)}
+  finally{
+    const remaining=this.pages.length-this.data.exportSaved
+    const summary='已确认保存 '+this.data.exportSaved+'/'+this.pages.length+' 张'+(remaining?' · 还有 '+remaining+' 张未保存':' · 全部完成')
+    this.setData({busy:false,exporting:false,exportMessage:summary+(halted?' · 保存暂停：'+halted:this.cancelExport?' · 已停止':this.data.exportFailed?' · 可重试未保存图片':'')})
+  }
+ },
+ stopExport(){
+   if(this.data.exporting){this.cancelExport=true;this.setData({exportMessage:'正在停止，已开始的单张保存可能完成…'})}
  }
 })

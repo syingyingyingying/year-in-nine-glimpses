@@ -70,3 +70,6 @@
 .review-num{font-size:34rpx;color:#a64d38;font-weight:700;min-width:42rpx}
 .review-thumbs{display:flex;align-items:center;gap:8rpx;margin-top:10rpx}.review-thumbs image{width:110rpx;height:88rpx;background:#e7e4dd;border-radius:6rpx}.review-thumbs text{font-size:23rpx;color:#657367}
 .review-state{font-size:22rpx;color:#285741}.review-warning{color:#a64d38;font-weight:650}
+
+.export-panel{background:#fffdf8;padding:18rpx;border:1rpx solid #e3dfd3;border-radius:20rpx}
+.export-panel .label{margin-top:0}.export-panel button{margin-top:12rpx}

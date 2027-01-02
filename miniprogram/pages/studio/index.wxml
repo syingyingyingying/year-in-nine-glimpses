@@ -119,7 +119,7 @@
    <text class="hint">{{status}}</text>
    <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段本人回忆 · {{pageCount}} 张成品</text>
   </view>
-  <button class="soft" disabled="{{busy||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>
+  <button class="soft" disabled="{{busy||exporting||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>
   <view wx:if="{{overviewOpen}}" class="review-board">
    <view class="section">这本回忆礼物里有什么？</view>
    <view class="review-summary">
@@ -133,12 +133,20 @@
     <view class="review-thumbs"><image wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" mode="aspectFit" src="{{photo.path}}"/><text wx:if="{{item.extraPhotos}}">＋{{item.extraPhotos}} 张</text></view>
     <view class="row"><text class="hint flex">{{item.count}} 张照片{{item.unlinked?' · '+item.unlinked+' 张生活碎片':''}}</text><text class="review-state {{item.state==='failed'||item.small?'review-warning':''}}">{{item.state==='failed'?'渲染失败':item.state==='rendered'?'已渲染':'待查看'}}{{item.small?' · 小图偏小':''}}</text></view>
     <text wx:if="{{item.detail}}" class="hint review-warning">{{item.detail}}</text>
+    <text class="review-state {{item.exportState==='failed'?'review-warning':''}}">{{item.exportState==='saved'?'✓ 已保存相册':item.exportState==='failed'?'相册保存失败：'+item.exportDetail:'尚未保存'}}</text>
    </view>
   </view>
   <view class="canvasframe"><canvas type="2d" id="poster" style="width:664rpx;height:{{canvasHeight}}rpx"/></view>
-  <view class="row controls"><button class="soft flex" disabled="{{busy||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>
-  <button class="primary" disabled="{{busy||!ready}}" bindtap="saveImage">保存当前海报到相册</button>
-  <button class="quiet" disabled="{{busy}}" bindtap="back">返回改故事和照片</button>
+  <view class="row controls"><button class="soft flex" disabled="{{busy||exporting||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||exporting||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>
+  <view class="export-panel">
+   <view class="label">相册保存 · {{exportSaved}}/{{pageCount}} 张已确认</view>
+   <text class="hint">本次生成内记录保存结果；重开或修改后重新生成会重新计数。只在相册接口确认成功后标记已保存。</text>
+   <text wx:if="{{exportMessage}}" class="hint">{{exportMessage}}</text>
+   <button class="primary" disabled="{{busy||exporting||exportSaved===pageCount||!reviewPages.length}}" bindtap="saveAll">{{exportSaved===pageCount?'本次全部已保存':'保存全部未保存海报到相册（'+(pageCount-exportSaved)+' 张）'}}</button>
+   <button wx:if="{{exporting}}" class="soft" bindtap="stopExport">停止后续保存</button>
+   <button class="soft" disabled="{{busy||exporting||!ready}}" bindtap="saveImage">{{exportCurrentSaved?'再次保存当前海报':'只保存当前海报'}}</button>
+  </view>
+  <button class="quiet" disabled="{{busy||exporting}}" bindtap="back">返回改故事和照片</button>
  </block>
  <view class="foot">本地开发预览 · 不上传照片 · 不虚构经历</view>
 </view>

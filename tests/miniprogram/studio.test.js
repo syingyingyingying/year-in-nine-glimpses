@@ -473,3 +473,58 @@ test('failed jump is flagged separately, cannot save stale canvas, and successfu
  w.files.set(path,old);await p.jumpPage({currentTarget:{dataset:{index:2}}});assert.equal(p.data.ready,true);assert.equal(p.data.reviewPages[2].state,'rendered')
  assert.equal(p.data.reviewWarnings,0);assert.equal(p.data.reviewCount,2)
 })
+
+async function exportFixture(){
+ const w=mock(),p=page(w);await p.addPhotos();p.changeCount({detail:{value:'3'}});await p.begin()
+ w.canvasToTempFilePath=o=>{assert.equal(o.destWidth,1080);assert.equal(o.destHeight,1920);assert.equal(o.canvas,w.canvas);o.success({tempFilePath:'/tmp/poster-'+(p.data.pageIndex+1)+'.png'})}
+ return {w,p}
+}
+test('one-action full booklet export saves confirmed pages in order and skips previously saved ones',async()=>{
+ const {w,p}=await exportFixture()
+ await p.saveImage();assert.equal(p.data.exportSaved,1);assert.deepEqual(w.saved,['/tmp/poster-1.png'])
+ await p.saveAll();assert.deepEqual(w.saved,['/tmp/poster-1.png','/tmp/poster-2.png','/tmp/poster-3.png'])
+ assert.equal(p.data.exportSaved,3);assert.equal(p.data.exportFailed,0);assert.equal(p.data.reviewPages.filter(x=>x.exportState==='saved').length,3);assert.match(p.data.exportMessage,/全部完成/)
+ await p.saveAll();assert.equal(w.saved.length,3)
+ w.showModal=o=>o.success({confirm:false});await p.saveImage();assert.equal(w.saved.length,3)
+ p.back();assert.equal(p.data.exportSaved,0);await p.begin();assert.equal(p.data.exportSaved,0)
+})
+test('album failure halts later writes; retry only saves pages without prior success callback',async()=>{
+ const {w,p}=await exportFixture(),write=w.saveImageToPhotosAlbum
+ w.saveImageToPhotosAlbum=o=>o.filePath.includes('poster-2')?o.fail({errMsg:'album permission denied'}):write(o)
+ await p.saveAll();assert.deepEqual(w.saved,['/tmp/poster-1.png']);assert.equal(p.data.exportSaved,1);assert.equal(p.data.exportFailed,1)
+ assert.equal(p.data.reviewPages[1].exportState,'failed');assert.equal(p.data.reviewPages[2].exportState,'pending');assert.match(p.data.exportMessage,/保存暂停/)
+ w.saveImageToPhotosAlbum=write;await p.saveAll()
+ assert.deepEqual(w.saved,['/tmp/poster-1.png','/tmp/poster-2.png','/tmp/poster-3.png']);assert.equal(p.data.exportSaved,3);assert.equal(p.data.exportFailed,0)
+})
+test('bad source skips only bad page, then retries it without duplicating already exported images',async()=>{
+ const {w,p}=await exportFixture();const path=p.data.draft.photos[1].path,bytes=w.files.get(path);w.files.delete(path)
+ await p.saveAll();assert.deepEqual(w.saved,['/tmp/poster-1.png','/tmp/poster-3.png'])
+ assert.equal(p.data.reviewPages[1].state,'failed');assert.equal(p.data.reviewPages[1].exportState,'failed');assert.equal(p.data.exportSaved,2)
+ w.files.set(path,bytes);await p.saveAll();assert.deepEqual(w.saved,['/tmp/poster-1.png','/tmp/poster-3.png','/tmp/poster-2.png']);assert.equal(p.data.exportSaved,3)
+})
+test('stop export waits for in-flight result and does not start later images; navigation is locked while exporting',async()=>{
+ const {w,p}=await exportFixture();let finish,called
+ const start=new Promise(resolve=>called=resolve)
+ w.saveImageToPhotosAlbum=o=>{called();finish=()=>{w.saved.push(o.filePath);o.success({})}}
+ const batch=p.saveAll();await start
+ assert.equal(p.data.exporting,true);p.back();await p.jumpPage({currentTarget:{dataset:{index:2}}});await p.next()
+ assert.equal(p.data.step,'preview');assert.equal(p.data.pageIndex,0)
+ p.stopExport();finish();await batch;assert.equal(p.data.exportSaved,1);assert.equal(p.data.exporting,false);assert.equal(w.saved.length,1);assert.match(p.data.exportMessage,/已停止/)
+ w.saveImageToPhotosAlbum=o=>{w.saved.push(o.filePath);o.success({})};await p.saveAll();assert.equal(w.saved.length,3);assert.equal(p.data.exportSaved,3)
+})
+test('privacy refusal writes nothing and no false progress; retry is possible',async()=>{
+ const {w,p}=await exportFixture()
+ w.requirePrivacyAuthorize=o=>o.fail({errMsg:'privacy denied'});await p.saveAll();assert.equal(w.saved.length,0);assert.equal(p.data.exportSaved,0);assert.match(p.data.exportMessage,/privacy denied/)
+ assert.ok(p.data.reviewPages.every(x=>x.exportState==='pending'))
+ w.requirePrivacyAuthorize=o=>o.success({});await p.saveAll();assert.equal(p.data.exportSaved,3)
+})
+test('nine-page 3:4 full export uses exact selected ratio and one full-size file per page',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ const paths=Array.from({length:6},(_,i)=>'/tmp/export-nine-'+i);paths.forEach((x,i)=>w.files.set(x,'export-nine '+i))
+ w.chooseMedia=o=>o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))});await p.addPhotos()
+ p.selectRatio({detail:{value:'1'}});p.ninePages();await p.begin()
+ w.canvasToTempFilePath=o=>{assert.equal(o.destWidth,1080);assert.equal(o.destHeight,1440);assert.equal(o.fileType,'png');assert.equal(o.canvas.height,1440);o.success({tempFilePath:'/tmp/page-'+(p.data.pageIndex+1)+'.png'})}
+ await p.saveAll();assert.equal(p.data.exportSaved,9);assert.equal(w.saved.length,9)
+ assert.deepEqual(w.saved,Array.from({length:9},(_,i)=>'/tmp/page-'+(i+1)+'.png'))
+ assert.equal(w.drawn.length,9)
+})

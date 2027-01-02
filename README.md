@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P45 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P46 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P46 | Save the whole booklet to the phone in one action
+- Sequentially render and save all unsaved posters at the selected full-resolution ratio. Count only successful album callbacks, skip confirmed saves in the current generation, and allow stopping after the current in-flight operation.
+- A missing image is flagged and other pages continue; a canvas export or album write failure pauses subsequent writes. Retry only unconfirmed pages. Single-page save remains available, and repeated confirmed page saves require an explicit choice.
+- 79 automated tests (6 added) include a nine-page 3:4 full-resolution export, permission denial, failed writes, partial success, retry, and cancellation. Export progress is session-only, not a guarantee across relaunch or regenerating; native album device tests remain pending.
 
 ### P45 | Review the complete book and jump directly to any page
 - A whole-book review shows photo coverage, unlinked fragments, page titles, source thumbnails, independent story blocks, and pages with tiny-image warnings or a render failure. Source thumbnails are labeled as materials, not the finished posters.
