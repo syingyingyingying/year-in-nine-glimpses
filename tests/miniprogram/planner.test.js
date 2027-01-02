@@ -55,3 +55,31 @@ test('render uses all decoded images once, supports both ratios, no text overflo
   assert.deepEqual(calls.filter(x=>x[0]==='image').map(x=>x[1]).sort(),p.photos.map(x=>x.id).sort())
  }
 })
+
+test('mixed aspect story picks independent columns with the chosen hero largest',()=>{
+ const sizes=[[600,1200],[1200,800],[1200,800],[1200,800]]
+ const photos=sizes.map(([width,height],i)=>({id:String(i),width,height,priority:i===0}))
+ const layout=P.layout({photos,heroId:'0',theme:'travel'},{x:42,y:200,w:996,h:1000})
+ assert.ok(['columns','asymmetric'].includes(layout.composition))
+ assert.equal(layout.heroRelative,1)
+ assert.ok(layout.coverage>.8)
+ assert.deepEqual(layout.boxes.map(x=>x.id),photos.map(x=>x.id))
+})
+test('all six story treatments preserve pixel geometry and exact original text',()=>{
+ const d=fixture(4);const base=P.plan(d)[0]
+ for(const theme of Object.keys(P.THEMES)){
+  const p={...base,theme,title:'自己的原话',quote:'周末照片，不编造地点。',refl:'就这样。'}
+  const images=Object.fromEntries(p.photos.map(x=>[x.id,x]))
+  const calls=[],ctx={measureText(s){return {width:Array.from(s).length*parseInt(this.font.match(/(\d+)px/)[1])}},fillText(s){calls.push(['text',s])},drawImage(im,x,y,w,h){assert.ok(Math.abs(w/h-im.width/im.height)<1e-6);calls.push(['image',im.id])}}
+  for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{}
+  R.render(ctx,p,'3:4',images)
+  assert.deepEqual(calls.filter(x=>x[0]==='image').map(x=>x[1]),p.photos.map(x=>x.id))
+  assert.equal(calls.filter(x=>x[0]==='text').map(x=>x[1]).join(''),p.title+p.quote+p.refl)
+ }
+})
+
+test('three tall photos can choose a genuinely asymmetric layout',()=>{
+ const photos=Array.from({length:3},(_,i)=>({id:String(i),width:600,height:900,priority:i===0}))
+ const l=P.layout({photos,heroId:'0',theme:'food'},{x:42,y:200,w:996,h:1000})
+ assert.equal(l.composition,'asymmetric');assert.ok(l.smallest>=300);assert.equal(l.heroRelative,1)
+})

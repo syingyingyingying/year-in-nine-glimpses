@@ -80,34 +80,70 @@ function plan(d){
 }
 function fit(p,b){const f=Math.min(b.w/p.width,b.h/p.height);const w=p.width*f,h=p.height*f;return {x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h}}
 function rowPatterns(n){if(!n)return [[]];const out=[];for(let k=1;k<=Math.min(3,n);k++)for(const rest of rowPatterns(n-k))out.push([k,...rest]);return out}
-function layout(page,rect){
- const gap=22,frame=12,photos=page.photos
- let best=null
+// The row solver is retained as a safe baseline. Asymmetric column candidates
+// preserve the supplied narrative order (left column, then right column).
+function rowLayouts(photos,rect,heroId){
+ const gap=22,frame=12,out=[]
  for(const pattern of rowPatterns(photos.length)){
    let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:(rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2}})
-   const available=rect.h-(rows.length-1)*gap
-   const total=rows.reduce((s,r)=>s+r.height,0)
+   const available=rect.h-(rows.length-1)*gap,total=rows.reduce((s,r)=>s+r.height,0)
    if(available<=0||total<=0)continue
    let y=rect.y;const boxes=[]
    for(const row of rows){
      const rh=row.height*available/total
-     const weights=row.list.map(p=>Math.max(.18,Math.min(5,p.width/p.height))*(p.id===page.heroId?1.22:1)),sum=weights.reduce((a,b)=>a+b,0)
+     const weights=row.list.map(p=>Math.max(.18,Math.min(5,p.width/p.height))*(p.id===heroId?1.22:1)),sum=weights.reduce((a,b)=>a+b,0)
      let x=rect.x
      for(let i=0;i<row.list.length;i++){
        const p=row.list[i],w=(rect.w-(row.list.length-1)*gap)*weights[i]/sum
        if(w<=frame*2||rh<=frame*2)break
-       const b={x,y,w,h:rh},photo=fit(p,{x:x+frame,y:y+frame,w:w-2*frame,h:rh-2*frame})
-       boxes.push({id:p.id,box:b,photo});x+=w+gap
+       boxes.push({id:p.id,box:{x,y,w,h:rh},photo:fit(p,{x:x+frame,y:y+frame,w:w-2*frame,h:rh-2*frame})});x+=w+gap
      }
      y+=rh+gap
    }
-   if(boxes.length!==photos.length)continue
-   const areas=boxes.map(b=>b.photo.w*b.photo.h),heroArea=areas[boxes.findIndex(b=>b.id===page.heroId)]
-   const smallest=Math.min(...boxes.map(b=>Math.min(b.photo.w,b.photo.h)))
-   const coverage=areas.reduce((a,b)=>a+b,0)/(rect.w*rect.h)
-   const heroRelative=heroArea/Math.max(...areas)
-   const score=coverage+.15*Math.min(1,smallest/150)+.19*heroRelative
-   if(!best||score>best.score)best={boxes,score,coverage,smallest,heroRelative}
+   if(boxes.length===photos.length)out.push(boxes)
+ }
+ return out
+}
+function metrics(boxes,heroId,rect){
+ const areas=boxes.map(b=>b.photo.w*b.photo.h)
+ const heroArea=areas[boxes.findIndex(b=>b.id===heroId)]||0
+ return {coverage:areas.reduce((a,b)=>a+b,0)/(rect.w*rect.h),smallest:Math.min(...boxes.map(b=>Math.min(b.photo.w,b.photo.h))),heroRelative:heroArea/Math.max(...areas)}
+}
+function shortlist(photos,rect,heroId){
+ return rowLayouts(photos,rect,heroId).map(boxes=>({boxes,...metrics(boxes,heroId,rect)}))
+ .sort((a,b)=>(b.coverage+.20*Math.min(1,b.smallest/150)+.12*b.heroRelative)-(a.coverage+.20*Math.min(1,a.smallest/150)+.12*a.heroRelative)).slice(0,3)
+}
+function layout(page,rect){
+ const photos=page.photos,heroId=page.heroId,explicit=photos.some(p=>p.id===heroId&&p.priority)
+ const candidates=rowLayouts(photos,rect,heroId).map(boxes=>({boxes,composition:'rows'}))
+ // Compare independently fitted left/right blocks. No crop, no reordering or
+ // rotation of faces, and no forced style when material proportions disagree.
+ if(photos.length>1){
+   for(let cut=1;cut<photos.length;cut++){
+     for(const fraction of [.32,.42,.54,.66,.76]){
+       const gap=22,h=(rect.h-gap)*fraction
+       const top={x:rect.x,y:rect.y,w:rect.w,h},bottom={x:rect.x,y:rect.y+h+gap,w:rect.w,h:rect.h-h-gap}
+       for(const a of shortlist(photos.slice(0,cut),top,heroId))for(const b of shortlist(photos.slice(cut),bottom,heroId)){
+         candidates.push({boxes:a.boxes.concat(b.boxes),composition:'feature-band'})
+       }
+     }
+     for(const fraction of [.36,.44,.50,.56,.64]){
+       const gap=22,w=(rect.w-gap)*fraction
+       const left={x:rect.x,y:rect.y,w,h:rect.h},right={x:rect.x+w+gap,y:rect.y,w:rect.w-w-gap,h:rect.h}
+       for(const a of shortlist(photos.slice(0,cut),left,heroId))for(const b of shortlist(photos.slice(cut),right,heroId)){
+         candidates.push({boxes:a.boxes.concat(b.boxes),composition:Math.abs(fraction-.5)<.01?'columns':'asymmetric'})
+       }
+     }
+   }
+ }
+ let best=null
+ for(const candidate of candidates){
+   const m=metrics(candidate.boxes,heroId,rect)
+   const preference=candidate.composition==='asymmetric'&&['memory','travel','scrapbook','milestone'].includes(page.theme)?.026:0
+   const score=m.coverage+.25*Math.min(1,m.smallest/300)+(explicit?.36:.12)*m.heroRelative+preference
+   // Never choose a decorative alternative at the expense of readable photos.
+   const safe=m.smallest>=90
+   if(!best||(safe&&!best.safe)||(safe===best.safe&&score>best.score))best={...candidate,...m,score,safe}
  }
  if(!best)throw Error('这页无法安全排版，请增加张数')
  return best
