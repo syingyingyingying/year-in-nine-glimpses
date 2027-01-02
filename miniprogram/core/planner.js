@@ -100,6 +100,12 @@ function monthLabel(title){
  const m=String(title||'').trim().match(/^(?:(\d{4})年)?(0?[1-9]|1[0-2])月(?=[｜|：:·\s]|$)/)
  return m?{year:m[1]||'',month:Number(m[2]),label:Number(m[2])+'月'}:null
 }
+// A place must be explicitly named by the author. A route is the order
+// of saved memories, not GPS or a claim about distance or flight path.
+function placeLabel(title){
+ const m=String(title||'').trim().match(/^(?:地点|城市)[｜|：:]\s*([^｜|：:]+?)(?=[｜|：:]|$)/)
+ return m&&m[1].trim()?m[1].trim():null
+}
 function grammar(parts){
  if(parts.some(p=>p.continued))return ''
  const seasons=['春','夏','秋','冬']
@@ -107,6 +113,7 @@ function grammar(parts){
  if(parts.length===4&&parts.every((p,i)=>prefix(p.title)===seasons[i]))return 'four-seasons'
  const months=parts.map(p=>monthLabel(p.title))
  if(parts.length>=2&&parts.length<=4&&months.every(Boolean)&&months.every((v,i)=>!i||(v.year===months[0].year&&v.month>months[i-1].month)))return 'month-timeline'
+ if(parts.length>=2&&parts.length<=4&&parts.every(p=>placeLabel(p.title)))return 'place-route'
  if(parts.length===2&&/^A面(?=[｜|：:·\s]|$)/i.test(parts[0].title)&&/^B面(?=[｜|：:·\s]|$)/i.test(parts[1].title))return 'contrast-pair'
  return ''
 }
@@ -120,7 +127,7 @@ function semanticSavings(groups){
    let count=0
    for(let k=Math.min(4,groups.length-i);k>=2;k--){
     const run=groups.slice(i,i+k)
-    if(grammar(run)==='month-timeline'&&run.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){count=k;break}
+    if(['month-timeline','place-route'].includes(grammar(run))&&run.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){count=k;break}
    }
    if(count){saving+=count-1;i+=count}else i++
   }
@@ -150,11 +157,11 @@ function compactPlan(groups,count,scope,title,reflection){
      const parts=sections(start,end)
      const split=end<n&&flat[end-1].g.key===flat[end].g.key
      const special=!split?grammar(parts):''
-     if(parts.length>limit&&!['four-seasons','month-timeline'].includes(special))continue
+     if(parts.length>limit&&!['four-seasons','month-timeline','place-route'].includes(special))continue
      // Splitting a story is a last resort. Balance use of each page while
      // preferring compact, readable groups and avoiding gratuitous continuations.
      const letters=parts.reduce((sum,p)=>sum+Array.from(p.title+p.quote).length,0)
-     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05-(special==='four-seasons'?16:special==='contrast-pair'?6:special==='month-timeline'?3*(parts.length-1):0)
+     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05-(special==='four-seasons'?16:special==='contrast-pair'?6:['month-timeline','place-route'].includes(special)?3*(parts.length-1):0)
      if(!dp[k][end]||cost<dp[k][end].cost)dp[k][end]={cost,prev:start}
    }
  }
@@ -164,7 +171,7 @@ function compactPlan(groups,count,scope,title,reflection){
    const start=dp[k][end].prev,parts=sections(start,end),photos=parts.flatMap(p=>p.photos)
    const complete=end===n||flat[end-1].g.key!==flat[end].g.key
    const semantic=complete?grammar(parts):''
-   pages.unshift({grammar:semantic,theme:semantic==='four-seasons'?'season':parts.length===1?parts[0].theme:'scrapbook',group:'compact',title:'',quote:'',photos,heroId:(photos.find(p=>p.priority)||photos[0]).id,sections:parts,refl:''})
+   pages.unshift({grammar:semantic,theme:semantic==='four-seasons'?'season':semantic==='place-route'?'travel':parts.length===1?parts[0].theme:'scrapbook',group:'compact',title:'',quote:'',photos,heroId:(photos.find(p=>p.priority)||photos[0]).id,sections:parts,refl:''})
    end=start
  }
  pages[0].title=clean(title)||SCOPES[scope]+'回忆'
@@ -355,4 +362,4 @@ function layout(page,rect){
  if(best.heroRelative<.985&&heroBest&&heroBest.coverage>=best.coverage-.02&&heroBest.smallest>=best.smallest*.95)return heroBest
  return best
 }
-module.exports={monthLabel,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={monthLabel,placeLabel,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

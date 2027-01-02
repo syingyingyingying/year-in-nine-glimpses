@@ -134,14 +134,15 @@ function compactGeometry(ctx,page,ratio,images){
  const headings=wrap(ctx,page.title,w-24,headingSize,t.font,'bold')
  const stats=page.summary?[page.summary.photos+' 张照片',page.summary.memories+' 段回忆',page.summary.pages+' 张成品']:[]
  const statsY=36+(headings.length?headings.length*(headingSize+9)+10:0)
- const top=statsY+(stats.length?62:6)
+ const route=page.grammar==='place-route',routeY=statsY+(stats.length?62:6)
+ const top=routeY+(route?47:0)
  const foot=wrap(ctx,page.refl,w-24,33,t.font)
  const future=futureGeometry(ctx,page.future,w)
  const bottom=H-36-(foot.length?foot.length*42+18:0)-future.height
  const sourceParts=page.sections.map((part,index)=>({...part,index,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
  function measurePart(part,width,rail=false){
    const style=THEMES[part.theme],titleSize=rail?38:48,quoteSize=rail?30:34
-   const title=wrap(ctx,part.title,width-56,titleSize,style.font,'bold')
+   const title=wrap(ctx,route?String(part.index+1).padStart(2,'0')+' / '+part.title.replace(/^(?:地点|城市)[｜|：:]\s*/,''):part.title,width-56,titleSize,style.font,'bold')
    const quote=wrap(ctx,part.quote,width-56,quoteSize,'sans-serif')
    const h=16+title.length*(titleSize+9)+quote.length*(quoteSize+9)+(quote.length?8:0)+10
    return {...part,style,titleLines:title,quoteLines:quote,headHeight:h,titleSize,quoteSize}
@@ -220,6 +221,38 @@ function compactGeometry(ctx,page,ratio,images){
    }
    if(!best||best.smallest<120)throw Error('A/B 对照在当前比例过密，请增加成品张数或缩短文字；素材不会丢失')
    return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
+ }
+ // Route postcards: use a full-width first/last stop when its photos
+ // need space; two stops can share a row. All connectors live in gutters.
+ // This is explicitly a route diagram, not geographic coordinates.
+ if(route){
+   const gutter=38,n=sourceParts.length
+   const patterns=n===2?[[1,1],[2]]:n===3?[[1,1,1],[2,1],[1,2]]:[[2,2],[1,2,1],[1,1,2],[2,1,1],[1,1,1,1]]
+   for(const pattern of patterns)for(const bias of [.1,.6,1,1.5])for(const split of [.40,.50,.60]){
+     const rows=[];let index=0
+     for(const k of pattern){rows.push(sourceParts.slice(index,index+k));index+=k}
+     const weights=rows.map(row=>row.reduce((a,p)=>a+p.photos.length,0)**bias)
+     const total=weights.reduce((a,b)=>a+b,0),height=bottom-top-(rows.length-1)*gutter
+     let py=top,result=[],failed=false
+     for(let j=0;j<rows.length;j++){
+       const row=rows[j],h=height*weights[j]/total,widths=row.length===1?[w]:[(w-gutter)*split,(w-gutter)*(1-split)]
+       let px=x
+       for(let k=0;k<row.length;k++){
+         const pw=widths[k],p=measurePart(row[k],pw,true),ph=h-p.headHeight-14
+         if(ph<120){failed=true;break}
+         try{
+           const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:ph})
+           result.push({...p,x:px,y:py,w:pw,h,grid})
+         }catch(_){failed=true;break}
+         px+=pw+gutter
+       }
+       if(failed)break
+       py+=h+gutter
+     }
+     if(!failed)consider(result,'place-route')
+   }
+   if(!best||best.smallest<120)throw Error('路线回忆在当前比例过密，请增加成品张数或缩短文字；会保留照片和原话')
+   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future,routeY}
  }
  // Confirmed month labels form a chronological notebook rail. The date
  // markers are discrete events rather than an invented proportional scale.
@@ -353,8 +386,8 @@ function renderCompact(ctx,page,ratio,images,scratch){
  // The largest story owns the outer paper; independent section palettes
  // remain visible. Keep the measured page font so geometry never shifts.
  const lead=page.sections.reduce((a,b)=>b.photos.length>a.photos.length?b:a)
- const t=page.grammar==='four-seasons'?{...THEMES.season,headingBg:'#315447',headingInk:'#f5f3e3',paletteName:'四季画册'}:{...palette(lead.theme,samplePhotos(scratch,lead.photos,images,lead.heroId)),font:THEMES[page.theme].font}
- paper(ctx,t,page.grammar==='four-seasons'?'season':lead.theme,W,H)
+ const t=page.grammar==='place-route'?{...palette('travel',samplePhotos(scratch,page.photos,images,page.heroId)),font:THEMES.travel.font}:page.grammar==='four-seasons'?{...THEMES.season,headingBg:'#315447',headingInk:'#f5f3e3',paletteName:'四季画册'}:{...palette(lead.theme,samplePhotos(scratch,lead.photos,images,lead.heroId)),font:THEMES[page.theme].font}
+ paper(ctx,t,page.grammar==='four-seasons'?'season':page.grammar==='place-route'?'travel':lead.theme,W,H)
  if(g.headings.length){
    ctx.fillStyle=t.headingBg;ctx.fillRect(42,24,W-84,g.headings.length*(g.headingSize+9)+15)
    ctx.fillStyle=t.accent;ctx.fillRect(W-54,24,12,g.headings.length*(g.headingSize+9)+15)
@@ -364,20 +397,56 @@ function renderCompact(ctx,page,ratio,images,scratch){
    const cell=(W-108)/3
    g.stats.forEach((s,i)=>{ctx.fillStyle=t.panel;ctx.fillRect(54+i*cell,g.statsY,cell-9,48);text(ctx,[s],64+i*cell,g.statsY+5,32,'sans-serif',t.ink,'bold')})
  }
+ if(page.grammar==='place-route'){
+   text(ctx,['本页路线示意 · 按回忆顺序 · 非地理比例'],54,g.routeY+3,29,'sans-serif',t.ink,'bold')
+ }
  for(const part of g.parts){
    const s=page.grammar==='four-seasons'?seasonStyle(part.index):page.grammar==='contrast-pair'?contrastStyle(part.index,part.theme):palette(part.theme,samplePhotos(scratch,part.photos,images,part.heroId))
    ctx.fillStyle=s.paper;ctx.fillRect(part.x,part.y,part.w,part.h)
    const bandH=part.titleLines.length*(part.titleSize+9)+10
-   ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,(part.timelineTextW||part.w)-24,bandH)
-   ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
+   if(page.grammar==='place-route'){
+     ctx.fillStyle=s.panel;ctx.fillRect(part.x+12,part.y+8,part.w-24,bandH)
+     ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
+     ctx.strokeStyle=s.ink;ctx.lineWidth=1.5;ctx.setLineDash([6,7])
+     ctx.beginPath();ctx.moveTo(part.x+12,part.y+8+bandH);ctx.lineTo(part.x+part.w-12,part.y+8+bandH);ctx.stroke();ctx.setLineDash([])
+   }else{
+     ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,(part.timelineTextW||part.w)-24,bandH)
+     ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
+   }
    ctx.strokeStyle=s.panel;ctx.lineWidth=2;ctx.strokeRect(part.x+1,part.y+1,part.w-2,part.h-2)
-   let y=text(ctx,part.titleLines,part.x+28,part.y+16,part.titleSize,s.font,s.headingInk,'bold')
+   if(page.grammar==='place-route'){
+     // Ticket perforation and corner stripes stay inside the frame margin.
+     ctx.strokeStyle=s.accent;ctx.lineWidth=2;ctx.setLineDash([5,7])
+     ctx.beginPath();ctx.moveTo(part.x+5,part.y+6);ctx.lineTo(part.x+5,part.y+part.h-6);ctx.stroke()
+     ctx.setLineDash([])
+   }
+   let y=text(ctx,part.titleLines,part.x+28,part.y+16,part.titleSize,s.font,page.grammar==='place-route'?s.ink:s.headingInk,'bold')
    if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,part.quoteSize,'sans-serif',s.ink)
    for(const b of part.grid.boxes){
-      photoFrame(ctx,b,page.grammar==='four-seasons'?'season':part.theme,s,b.id===part.heroId)
+      photoFrame(ctx,b,page.grammar==='four-seasons'?'season':page.grammar==='place-route'?'travel':part.theme,s,b.id===part.heroId)
       ctx.drawImage(images[b.id],b.photo.x,b.photo.y,b.photo.w,b.photo.h)
       drawCaption(ctx,b,s)
    }
+ }
+ if(g.composition==='place-route'){
+   // Numbered cards establish reading order. Travel-line arrows only pass
+   // through reserved gaps, never pretending to map physical distance.
+   ctx.strokeStyle=t.ink;ctx.lineWidth=3;ctx.setLineDash([5,5])
+   for(let i=1;i<g.parts.length;i++){
+     const a=g.parts[i-1],b=g.parts[i]
+     ctx.beginPath()
+     if(Math.abs(a.y-b.y)<1){
+       const y=a.y+34,start=a.x+a.w+4,end=b.x-4
+       ctx.moveTo(start,y);ctx.lineTo(end,y);ctx.stroke();ctx.setLineDash([])
+       ctx.beginPath();ctx.moveTo(end-8,y-6);ctx.lineTo(end,y);ctx.lineTo(end-8,y+6);ctx.stroke()
+     }else{
+       const y=(a.y+a.h+b.y)/2,from=a.x+a.w/2,to=b.x+b.w/2
+       ctx.moveTo(from,a.y+a.h+4);ctx.lineTo(from,y);ctx.lineTo(to,y);ctx.lineTo(to,b.y-4);ctx.stroke();ctx.setLineDash([])
+       ctx.beginPath();ctx.moveTo(to-6,b.y-12);ctx.lineTo(to,b.y-4);ctx.lineTo(to+6,b.y-12);ctx.stroke()
+     }
+     ctx.setLineDash([5,5])
+   }
+   ctx.setLineDash([])
  }
  if(g.composition==='month-rail'){
    // Only the reserved left rail is used for these visual anchors.

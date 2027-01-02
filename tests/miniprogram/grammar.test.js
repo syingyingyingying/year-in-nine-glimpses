@@ -97,3 +97,26 @@ test('timeline does not infer month labels or silently reorder stories',()=>{
  assert.equal(P.grammar([{title:'2026年2月｜出门'},{title:'2026年9月｜回来'}]),'month-timeline')
  assert.equal(P.grammar([{title:'1月',continued:true},{title:'2月'}]),'')
 })
+
+test('explicit travel stops build numbered route postcards with ordered revisits and no fabricated geography',()=>{
+ const d=fixture(['地点｜甲城','城市｜乙城｜小记','地点｜丙城','地点｜甲城'],8)
+ d.photos=d.photos.map(p=>({...p,width:1000,height:850,caption:''}))
+ const [page]=P.plan(d)
+ assert.equal(page.grammar,'place-route');assert.equal(page.theme,'travel')
+ for(const ratio of Object.keys(P.RATIOS)){
+   const {r,calls}=capture(page,ratio)
+   assert.equal(r.composition,'place-route');assert.ok(r.minPhotoSide>=120)
+   const texts=calls.filter(c=>c.type==='text').map(c=>c.s).join('')
+   assert.ok(texts.includes('本页路线示意 · 按回忆顺序 · 非地理比例'))
+   for(let i=0;i<4;i++)assert.ok(texts.includes('0'+(i+1)+' / '+d.memories[i].title.replace(/^(?:地点|城市)[｜|：:]\s*/,'')))
+ }
+ assert.equal(P.plan({...d,count:4}).length,4)
+})
+test('place routes never infer locations from captions, interior prose or continued sections',()=>{
+ for(const titles of [['想去城市｜甲城','地点｜乙城'],['地点｜','地点｜乙城'],['城市风景','地点｜乙城'],['地点｜甲城','乙城']]){
+   assert.equal(P.grammar(titles.map(title=>({title}))), '')
+   assert.deepEqual(P.plan(fixture(titles,4)).flatMap(p=>p.photos).map(p=>p.id),['p0','p1','p2','p3'])
+ }
+ assert.equal(P.grammar([{title:'地点｜甲城',continued:true},{title:'地点｜乙城'}]),'')
+ assert.equal(P.placeLabel('地点｜甲城｜小记'),'甲城')
+})
