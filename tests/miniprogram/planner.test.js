@@ -234,3 +234,34 @@ test('120 photos can exceed nine pages without dropping photos, supports 15–24
  assert.deepEqual(quotes,d.memories.map(m=>m.text))
  assert.throws(()=>P.plan(fixture(121)),/数量超出/)
 })
+
+test('opt-in dense capacity permits 108 in nine planned pages but never changes normal 8-photo limit',()=>{
+ const d=fixture(108);d.count=9
+ assert.throws(()=>P.plan(d),/适合 14–24 张/)
+ const dense={...d,dense:true},pages=P.plan(dense)
+ assert.equal(pages.length,9);assert.ok(pages.every(p=>p.photos.length===12))
+ assert.deepEqual(pages.flatMap(p=>p.photos.map(x=>x.id)),d.photos.map(x=>x.id))
+ assert.throws(()=>P.plan({...dense,dense:'yes'}),/密集模式设置无效/)
+})
+test('dense solver keeps order, original ratios, 150px minimum and refuses unreadable panoramas',()=>{
+ const photos=fixture(12).photos,rect={x:42,y:190,w:996,h:1650}
+ const page={photos,heroId:photos[0].id,theme:'memory'}
+ const layout=P.layout(page,rect)
+ assert.match(layout.composition,/^dense-/);assert.ok(layout.smallest>=150)
+ assert.deepEqual(layout.boxes.map(b=>b.id),photos.map(p=>p.id))
+ for(const b of layout.boxes){const p=photos.find(p=>p.id===b.id);assert.ok(Math.abs(b.photo.w/b.photo.h-p.width/p.height)<1e-8);assert.ok(b.photo.x>=rect.x&&b.photo.y>=rect.y&&b.photo.x+b.photo.w<=rect.x+rect.w+1e-8&&b.photo.y+b.photo.h<=rect.y+rect.h+1e-8)}
+ assert.throws(()=>P.layout({...page,photos:photos.map(p=>({...p,width:5000,height:50}))},rect),/150像素/)
+})
+test('auto dense split preserves unaffected page, every section quote, all photo IDs, summary and footer',()=>{
+ let d=fixture(18);d.count=2;d.dense=true;d.title='我的报告';d.reflection='想留的话';d.futureShare=true;d.future={wish:'去看海'}
+ for(let i=0;i<3;i++)d=P.upsertMemory(d,{id:'m'+i,title:(i+1)+'月｜故事',text:'独立原话'+i,photoIds:d.photos.slice(i*6,i*6+6).map(p=>p.id)})
+ const pages=P.plan(d),index=pages.findIndex(p=>p.photos.length>8);assert.ok(index>=0)
+ const next=P.splitProblemPage(pages,index)
+ assert.equal(next.length,3);assert.deepEqual(next.flatMap(p=>p.photos.map(x=>x.id)),d.photos.map(x=>x.id))
+ const quotes=next.flatMap(p=>p.sections?p.sections.map(s=>s.quote):[p.quote]).filter(Boolean)
+ assert.deepEqual(quotes,d.memories.map(m=>m.text));assert.equal(next[0].summary.pages,3)
+ assert.equal(next.at(-1).refl,d.reflection);assert.equal(next.at(-1).future[0].text,'去看海')
+ assert.equal(next.filter(p=>p.future).length,1)
+ const original=pages[1-index],rest=next[index===0?2:0]
+ assert.deepEqual({...rest,summary:undefined},{...original,summary:undefined})
+})

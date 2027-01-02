@@ -596,3 +596,37 @@ test('capacity does not relax byte limit or silently overwrite existing photos',
  const before=JSON.stringify(p.data.draft);await p.addPhotos()
  assert.equal(JSON.stringify(p.data.draft),before);assert.match(p.data.status,/上限100MB/);assert.equal(p.data.storageMiB,100)
 })
+
+test('dense switch is opt-in and persists; 12-photo fixed output is rendered without loss',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ const paths=Array.from({length:9},(_,i)=>'/tmp/dense-'+i);paths.forEach((x,i)=>w.files.set(x,'dense fixture '+i))
+ w.chooseMedia=o=>o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))});await p.addPhotos()
+ assert.equal(p.data.minPages,2);p.changeCount({detail:{value:'1'}});assert.equal(p.data.invalidCount,true)
+ p.toggleDense({detail:{value:true}});assert.equal(p.data.minPages,1);assert.equal(p.data.invalidCount,false)
+ const restored=page(w);assert.equal(restored.data.draft.dense,true);assert.equal(restored.data.perPage,12)
+ await restored.begin();assert.equal(restored.data.ready,true);assert.equal(restored.data.reviewPhotos,12)
+ assert.equal(restored.data.pageCount,1);assert.ok(restored.data.reviewPages[0].minSide>=150);assert.equal(w.drawn.length,12)
+})
+test('auto dense mode splits only a preflight-failing page, fixed-count mode refuses to change user count',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ for(let start=0;start<21;start+=9){const paths=Array.from({length:Math.min(9,21-start)},(_,i)=>'/tmp/dense-more-'+(start+i));paths.forEach((x,i)=>w.files.set(x,'dense fixture bytes '+(start+i)));w.chooseMedia=o=>o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))});await p.addPhotos()}
+ p.toggleDense({detail:{value:true}});const ids=p.data.draft.photos.map(p=>p.id)
+ const R=require('../../miniprogram/core/render'),original=R.preflight
+ try{
+  R.preflight=(ctx,pages,ratio)=>{const index=pages.findIndex(page=>page.photos.length>8&&page.photos.some(p=>p.id===ids[23]));if(index>=0){const e=Error('模拟该张密集几何不安全');e.pageIndex=index;throw e}return original(ctx,pages,ratio)}
+  p.changeCount({detail:{value:'2'}});await p.begin();assert.equal(p.data.step,'edit');assert.equal(p.data.draft.count,2)
+  p.autoPages();await p.begin();assert.equal(p.data.ready,true);assert.equal(p.data.pageCount,3)
+  assert.deepEqual(p.pages[0].photos.map(p=>p.id),ids.slice(0,12));assert.deepEqual(p.pages.flatMap(x=>x.photos.map(p=>p.id)),ids)
+ }finally{R.preflight=original}
+})
+test('auto dense fallback uses normal plan when splitting would create more pages',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ for(let start=0;start<21;start+=9){const paths=Array.from({length:Math.min(9,21-start)},(_,i)=>'/tmp/fallback-'+(start+i));paths.forEach((x,i)=>w.files.set(x,'fallback fixture '+(start+i)));w.chooseMedia=o=>o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))});await p.addPhotos()}
+ p.toggleDense({detail:{value:true}});const ids=p.data.draft.photos.map(x=>x.id)
+ const R=require('../../miniprogram/core/render'),original=R.preflight
+ try{
+  R.preflight=(ctx,pages,ratio)=>{const index=pages.findIndex(page=>page.photos.length>8);if(index>=0){const e=Error('模拟全部密集页失败');e.pageIndex=index;throw e}return original(ctx,pages,ratio)}
+  await p.begin();assert.equal(p.data.ready,true);assert.equal(p.data.pageCount,3);assert.match(p.data.autoDensityNote,/常规安全分页/)
+  assert.deepEqual(p.pages.flatMap(x=>x.photos.map(x=>x.id)),ids);assert.ok(p.pages.every(x=>x.photos.length===8))
+ }finally{R.preflight=original}
+})

@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P48 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P49 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P49 | A real nine-post dense album, with a readability floor
+- Optional dense mode raises the per-page ceiling from 8 to 12; the normal mode is unchanged. Bounded adaptive rows and columns fit original aspect ratios and measured caption bands. Every page with more than eight photos must satisfy a 150 px minimum photo edge, otherwise fixed-count generation refuses rather than cropping or deleting.
+- Automatic mode splits only the page that fails geometry, preserving other content and updating total page count; if the dense fallback would exceed a valid normal plan, use the normal plan and explain why. No fixed count is silently changed.
+- 92 tests passed. With distinct CC0 photos/public captions: 108 photos actually fit nine 9:16 pages (minimum 150 px); 120 photos fit 11 vertical pages (minimum 155 px) rather than the prior 15. At 3:4 the same two collections required 12 and 15 pages respectively, with the latter reverting to normal. All 47 final canvases inspected; no lost/duplicated photos or distorted aspect. Not a promise that every 108-photo set fits nine, or that mobile performance is validated.
 
 ### P48 | Double the mini-program photo capacity, without squeezing out memories
 - Up to 120 compressed local photos and 1–24 output pages (8 per page remains the safe capacity). The automatic planner uses no fewer than the mathematical minimum; nine remains a flagship option for up to 72 images. Explicit impossible counts are flagged, never silently reduced or padded. Local copy budget remains 100 MiB, and actual device limits may be lower.

@@ -15,6 +15,8 @@
     <input class="input flex" type="number" value="{{draft.count||''}}" bindblur="changeCount" placeholder="张数：自动"/>
    </view>
    <view class="row"><button class="soft flex" disabled="{{busy||blocked||minPages>9}}" bindtap="ninePages">九张回忆礼物</button><button class="soft flex" disabled="{{busy||blocked}}" bindtap="autoPages">自动分配张数</button></view>
+   <view class="row"><text class="flex">密集画册模式（可选）</text><switch checked="{{draft.dense===true}}" bindchange="toggleDense" color="#285741"/></view>
+   <text wx:if="{{draft.dense}}" class="hint">单页最多12张；超过8张时要求每张原图保持至少150像素最短边，放不下就加页，不裁图。常规模式最多8张，人物大图更容易突出。</text>
    <view wx:if="{{draft.photos.length}}" class="{{invalidCount?'alert':'hint'}}">{{draft.photos.length}} 张照片至少需要 {{minPages}} 张成品（故事或文字较多时需要更多）。{{invalidCount?'当前张数不够或超出照片数，请调整，原图不会删减。':''}}{{minPages>9?' 已超九张安全容量，建议自动分配。':''}}</view>
    <text class="hint">1–{{maxPages}} 张成品，每张最多 {{perPage}} 张照片、3 个独立回忆区块（明确标注月份、地点的路线或四季画册可有 4 个）。自动优先合成九张，照片多则安全增加张数，不删图。</text>
   </view>
@@ -122,6 +124,7 @@
   <view class="previewtop">
    <text class="section">回忆礼物 · {{pageIndex+1}} / {{pageCount}}</text>
    <text class="hint">{{status}}</text>
+   <text wx:if="{{autoDensityNote}}" class="hint">{{autoDensityNote}}</text>
    <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段本人回忆 · {{pageCount}} 张成品</text>
   </view>
   <button class="soft" disabled="{{busy||exporting||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>

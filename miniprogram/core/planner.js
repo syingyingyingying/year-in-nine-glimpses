@@ -1,6 +1,6 @@
 /* Portable local planner, adapted from recap.py's explicit story associations.
    No network, invented dates, relationships, scores, or captions. */
-const MAX_PHOTOS=120, PER_PAGE=8, MAX_PAGES=24
+const MAX_PHOTOS=120, PER_PAGE=8, DENSE_PER_PAGE=12, MAX_PAGES=24
 const SCOPES=['年度','季度','月度','旅行','任意阶段']
 const RATIOS={'9:16':[1080,1920],'3:4':[1080,1440]}
 const THEMES={
@@ -35,8 +35,10 @@ function setStoryStyle(d,id,style){
  return validate(n)
 }
 function clean(s){return String(s||'').trim().replace(/\s+/g,' ')}
+function pageCapacity(d){return d.dense===true?DENSE_PER_PAGE:PER_PAGE}
 function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
+ if(d.dense!==undefined&&typeof d.dense!=='boolean')throw Error('密集模式设置无效')
  if(!Array.isArray(d.photos)||!Array.isArray(d.memories)||d.photos.length>MAX_PHOTOS)throw Error('照片数量超出本版范围')
  const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
  for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');if(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption)))throw Error('图注需为24字以内的单行文字');if(p.groupFocus!==undefined&&typeof p.groupFocus!=='boolean')throw Error('重点图标记无效');ids.add(p.id);digest.add(p.hash)}
@@ -185,17 +187,17 @@ function grammar(parts){
  if(parts.length===2&&/^A面(?=[｜|：:·\s]|$)/i.test(parts[0].title)&&/^B面(?=[｜|：:·\s]|$)/i.test(parts[1].title))return 'contrast-pair'
  return ''
 }
-function semanticSavings(groups){
+function semanticSavings(groups,capacity){
  let saving=0
  for(let i=0;i<groups.length;){
   const four=groups.slice(i,i+4),two=groups.slice(i,i+2)
-  if(grammar(four)==='four-seasons'&&four.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){saving+=3;i+=4}
-  else if(grammar(two)==='contrast-pair'&&two.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){saving++;i+=2}
+  if(grammar(four)==='four-seasons'&&four.reduce((n,g)=>n+g.photos.length,0)<=capacity){saving+=3;i+=4}
+  else if(grammar(two)==='contrast-pair'&&two.reduce((n,g)=>n+g.photos.length,0)<=capacity){saving++;i+=2}
   else{
    let count=0
    for(let k=Math.min(4,groups.length-i);k>=2;k--){
     const run=groups.slice(i,i+k)
-    if(['month-timeline','place-route'].includes(grammar(run))&&run.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){count=k;break}
+    if(['month-timeline','place-route'].includes(grammar(run))&&run.reduce((n,g)=>n+g.photos.length,0)<=capacity){count=k;break}
    }
    if(count){saving+=count-1;i+=count}else i++
   }
@@ -204,9 +206,9 @@ function semanticSavings(groups){
 }
 // Pack adjacent memories into a finite number of pages, with explicit section
 // boundaries. No merging of quotes, no inferred dates, no repeated photos.
-function compactPlan(groups,count,scope,title,reflection){
+function compactPlan(groups,count,scope,title,reflection,capacity){
  const flat=groups.flatMap(g=>g.photos.map((p,i)=>({g,p,first:i===0}))),n=flat.length
- const capacity=PER_PAGE,limit=3
+ const limit=3
  const dp=Array.from({length:count+1},()=>Array(n+1).fill(null))
  dp[0][0]={cost:0,prev:-1}
  function sections(start,end){
@@ -255,20 +257,20 @@ function verifyPages(pages,d){
 }
 function plan(d){
  validate(d);if(!d.photos.length)throw Error('先选择照片')
- const groups=splitGroups(d), min=groups.reduce((s,g)=>s+Math.ceil(g.photos.length/PER_PAGE),0)
- const lower=Math.ceil(d.photos.length/PER_PAGE)
+ const capacity=pageCapacity(d),groups=splitGroups(d), min=groups.reduce((s,g)=>s+Math.ceil(g.photos.length/capacity),0)
+ const lower=Math.ceil(d.photos.length/capacity)
  // Nine remains the flagship, not a hard limit that silently drops photos.
- const count=d.count||Math.max(lower,Math.min(min-semanticSavings(groups),9))
- if(count<lower||count>d.photos.length)throw Error('这批照片适合 '+lower+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；每张最多 '+PER_PAGE+' 张照片，不会删掉素材')
+ const count=d.count||Math.max(lower,Math.min(min-semanticSavings(groups,capacity),9))
+ if(count<lower||count>d.photos.length)throw Error('这批照片适合 '+lower+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；每张最多 '+capacity+' 张照片，不会删掉素材')
  if(count<min){
    const upper=d.count?count:Math.min(MAX_PAGES,d.photos.length)
    for(let pages=count;pages<=upper;pages++){
-     const result=compactPlan(groups,pages,d.scope,d.title,d.reflection)
+     const result=compactPlan(groups,pages,d.scope,d.title,d.reflection,capacity)
      if(result)return verifyPages(result,d)
    }
    throw Error('回忆较多，当前张数无法保留独立的故事区块。请增加成品张数或减少故事分段，不会丢弃原话。')
  }
- const counts=groups.map(g=>Math.ceil(g.photos.length/PER_PAGE))
+ const counts=groups.map(g=>Math.ceil(g.photos.length/capacity))
  for(let i=min;i<count;i++){
   const options=groups.map((g,j)=>({j,load:g.photos.length/counts[j]})).filter(x=>groups[x.j].photos.length>counts[x.j]).sort((a,b)=>b.load-a.load||a.j-b.j)
   counts[options[0].j]++
@@ -286,13 +288,51 @@ function plan(d){
  pages[pages.length-1].refl=clean(d.reflection)
  return verifyPages(pages,d)
 }
+// In automatic dense mode only split the actual failed page. Preserve
+// all other planned pages, the sequence, each original quote, and footer.
+function splitProblemPage(pages,index){
+ const old=pages[index]
+ if(!old||old.photos.length<2||pages.length>=MAX_PAGES)throw Error('当前页面已无法继续拆分')
+ const cut=Math.ceil(old.photos.length/2)
+ const leftPhotos=old.photos.slice(0,cut),rightPhotos=old.photos.slice(cut)
+ const hero=photos=>(photos.find(p=>p.priority)||photos[0]).id
+ let left={...old,photos:leftPhotos,heroId:hero(leftPhotos),refl:''}
+ let right={...old,photos:rightPhotos,heroId:hero(rightPhotos),quote:'',title:(old.chapter||old.title||'回忆')+' · 续'}
+ delete left.future;delete right.summary;delete right.chapter
+ if(old.sections){
+   const a=[],b=[];let at=0,boundary=true
+   for(const part of old.sections){
+     const n=part.photos.length,front=Math.max(0,Math.min(n,cut-at))
+     if(front){const photos=part.photos.slice(0,front);a.push({...part,photos,heroId:hero(photos)})}
+     if(front<n){const photos=part.photos.slice(front);b.push({...part,photos,heroId:hero(photos),...(front?{title:part.continued?part.title:part.title+' · 续',quote:'',continued:true}:{})})}
+     if(front>0&&front<n)boundary=false
+     at+=n
+   }
+   const reshape=(page,sections)=>{
+     const g=boundary?grammar(sections):'',theme=g==='four-seasons'?'season':g==='place-route'?'travel':sections.length===1?sections[0].theme:'scrapbook'
+     return {...page,sections,grammar:g,theme,group:'compact',quote:''}
+   }
+   left=reshape(left,a);right=reshape({...right,title:''},b)
+ }
+ const next=pages.slice();next.splice(index,1,left,right)
+ return next.map(p=>p.summary?{...p,summary:{...p.summary,pages:next.length}}:p)
+}
 function fit(p,b){const f=Math.min(b.w/p.width,b.h/p.height);const w=p.width*f,h=p.height*f;return {x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h}}
 function rowPatterns(n){if(!n)return [[]];const out=[];for(let k=1;k<=Math.min(3,n);k++)for(const rest of rowPatterns(n-k))out.push([k,...rest]);return out}
 // The row solver is retained as a safe baseline. Asymmetric column candidates
 // preserve the supplied narrative order (left column, then right column).
-function rowLayouts(photos,rect,heroId,boost=1){
- const gap=22,frame=12,out=[]
- for(const pattern of rowPatterns(photos.length)){
+function densePatterns(n){
+ // Bounded 1–4 images per row, at most six rows. A lone wide hero is
+ // allowed; never explore arbitrary reordering or millions of permutations.
+ const patterns=[]
+ function visit(left,rows){if(!left){patterns.push(rows);return}if(rows.length===6||left>(6-rows.length)*4)return
+  for(let k=1;k<=Math.min(left,4);k++)visit(left-k,rows.concat(k))
+ }
+ visit(n,[]);return patterns
+}
+function rowLayouts(photos,rect,heroId,boost=1,dense=false){
+ const gap=dense?14:22,frame=12,out=[]
+ for(const pattern of (dense?densePatterns(photos.length):rowPatterns(photos.length))){
    let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:((rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2+(list.some(p=>p.captionMeasure)?52:0))*(1+(boost-1)*list.filter(p=>p.groupFocus).length/n)}})
    const available=rect.h-(rows.length-1)*gap,total=rows.reduce((s,r)=>s+r.height,0)
    if(available<=0||total<=0)continue
@@ -321,10 +361,15 @@ function rowLayouts(photos,rect,heroId,boost=1){
 // aspect ratios and caption budgets, not a fixed 50/50 split. We keep an
 // order-preserving row baseline and compare both. Photos are fitted, never
 // cropped. Unlike transposing rows, captions always stay BELOW their photo.
-function adaptiveColumns(photos,rect,heroId,explicit){
- const out=[],gap=22,frame=12,n=photos.length
+function adaptiveColumns(photos,rect,heroId,explicit,dense=false){
+ const out=[],gap=dense?14:22,frame=12,n=photos.length
  if(n<2)return out
- const patterns=rowPatterns(n).filter(p=>p.length>=2&&p.length<=3)
+ const patterns=[]
+ if(dense){
+  function visit(left,cols){if(!left){if(cols.length>=2)patterns.push(cols);return}if(cols.length===4)return
+   for(let k=1;k<=Math.min(6,left);k++)visit(left-k,cols.concat(k))
+  }visit(n,[])
+ }else patterns.push(...rowPatterns(n).filter(p=>p.length>=2&&p.length<=3))
  for(const pattern of patterns){
    let start=0
    const cols=pattern.map(k=>{const list=photos.slice(start,start+k);start+=k;return list})
@@ -391,7 +436,26 @@ function focusShortlist(photos,rect,heroId){
  }))
  return candidates.sort((a,b)=>b.score-a.score).slice(0,2)
 }
+function denseLayout(page,rect){
+ const photos=page.photos,heroId=page.heroId,explicit=photos.some(p=>p.id===heroId&&p.priority)
+ const marked=new Set(photos.filter(p=>p.groupFocus).map(p=>p.id)),minSide=Math.max(150,page.minSide||0)
+ let best=null
+ function consider(boxes,composition){
+   const m=metrics(boxes,heroId,rect)
+   if(m.smallest<minSide)return
+   const focusArea=boxes.filter(b=>marked.has(b.id)).reduce((sum,b)=>sum+b.photo.w*b.photo.h,0)/(rect.w*rect.h)
+   const score=m.coverage+.36*Math.min(1,m.smallest/260)+(explicit?.25:.08)*m.heroRelative+.13*focusArea
+   if(!best||score>best.score)best={boxes,...m,score,safe:true,composition}
+ }
+ for(const boost of marked.size&&marked.size<photos.length?[1,1.25,1.55]:[1]){
+  for(const boxes of rowLayouts(photos,rect,heroId,boost,true))consider(boxes,'dense-album')
+ }
+ for(const candidate of adaptiveColumns(photos,rect,heroId,explicit,true))consider(candidate.boxes,'dense-columns')
+ if(!best)throw Error('密集画册无法保持150像素最短边，请增加成品张数，不会删图或裁人物')
+ return best
+}
 function layout(page,rect){
+ if(page.photos.length>PER_PAGE)return denseLayout(page,rect)
  const photos=page.photos,heroId=page.heroId,explicit=photos.some(p=>p.id===heroId&&p.priority)
  const candidates=rowLayouts(photos,rect,heroId).map(boxes=>({boxes,composition:'rows'}))
  // Compare independently fitted left/right blocks. No crop, no reordering or
@@ -474,4 +538,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE}
+module.exports={STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}

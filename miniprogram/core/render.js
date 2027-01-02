@@ -129,6 +129,7 @@ function drawFuture(ctx,g,x,y,w,t){
 // A story spread is a magazine-like stack of sections. Text is measured
 // before any image is drawn and each section owns its own safe photo area.
 function compactGeometry(ctx,page,ratio,images){
+ const minimum=page.photos.length>8?150:120
  const [W,H]=RATIOS[ratio],t=THEMES[page.theme],x=42,w=W-84,gap=16
  const headingSize=Array.from(page.title).length<=11?76:60
  const headings=wrap(ctx,page.title,w-24,headingSize,t.font,'bold')
@@ -158,7 +159,7 @@ function compactGeometry(ctx,page,ratio,images){
    const imbalance=result.reduce((sum,p)=>sum+Math.abs(p.w*p.h/panelArea-p.photos.length/photoCount),0)
    const hero=result.reduce((sum,p)=>sum+p.grid.heroRelative,0)/result.length
    const score=coverage+.38*Math.min(1,smallest/220)-.12*imbalance+(page.grammar ? .22*hero : 0)
-   if(!best||(smallest>=120&&best.smallest<120)||((smallest>=120)===(best.smallest>=120)&&score>best.score))best={parts:result,smallest,coverage,score,composition}
+   if(!best||(smallest>=minimum&&best.smallest<minimum)||((smallest>=minimum)===(best.smallest>=minimum)&&score>best.score))best={parts:result,smallest,coverage,score,composition}
  }
  // A true story grammar: the four labeled seasons share a four-panel spread.
  // The horizontal and vertical proportions may vary, but their reading order
@@ -176,7 +177,7 @@ function compactGeometry(ctx,page,ratio,images){
      const photoHeight=ph-p.headHeight-14
      let value=null
      if(photoHeight>=120)try{
-       const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight})
+       const grid=layout({...p,minSide:minimum},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight})
        value={...p,x:px,y:py,w:pw,h:ph,grid}
      }catch(_){}
      cache.set(key,value);return value
@@ -192,7 +193,7 @@ function compactGeometry(ctx,page,ratio,images){
        if(result.every(Boolean))consider(result,'season-quadrants')
      }
    }
-   if(!best||best.smallest<120)throw Error('四季回忆在当前比例过密，请增加成品张数或精简文字；不会丢弃照片和图注')
+   if(!best||best.smallest<minimum)throw Error('四季回忆在当前比例过密，请增加成品张数或精简文字；不会丢弃照片和图注')
    return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
  }
  // The author explicitly chose A and B, so a real side-by-side visual
@@ -204,7 +205,7 @@ function compactGeometry(ctx,page,ratio,images){
      for(let i=0;i<2;i++){
        const pw=widths[i],p=measurePart(sourceParts[i],pw),height=bottom-top,ph=height-p.headHeight-14
        if(ph<145){failed=true;break}
-       try{const grid=layout({...p,minSide:120},{x:left+10,y:top+p.headHeight,w:pw-20,h:ph});result.push({...p,x:left,y:top,w:pw,h:height,grid});left+=pw+gutter}catch(_){failed=true;break}
+       try{const grid=layout({...p,minSide:minimum},{x:left+10,y:top+p.headHeight,w:pw-20,h:ph});result.push({...p,x:left,y:top,w:pw,h:height,grid});left+=pw+gutter}catch(_){failed=true;break}
      }
      if(!failed)consider(result,'contrast-columns')
    }
@@ -215,11 +216,11 @@ function compactGeometry(ctx,page,ratio,images){
      for(let i=0;i<2;i++){
        const p=measurePart(sourceParts[i],w),ph=heights[i]-p.headHeight-14
        if(ph<120){failed=true;break}
-       try{const grid=layout({...p,minSide:120},{x:x+10,y:py+p.headHeight,w:w-20,h:ph});result.push({...p,x,y:py,w,h:heights[i],grid});py+=heights[i]+gutter}catch(_){failed=true;break}
+       try{const grid=layout({...p,minSide:minimum},{x:x+10,y:py+p.headHeight,w:w-20,h:ph});result.push({...p,x,y:py,w,h:heights[i],grid});py+=heights[i]+gutter}catch(_){failed=true;break}
      }
      if(!failed)consider(result,'contrast-bands')
    }
-   if(!best||best.smallest<120)throw Error('A/B 对照在当前比例过密，请增加成品张数或缩短文字；素材不会丢失')
+   if(!best||best.smallest<minimum)throw Error('A/B 对照在当前比例过密，请增加成品张数或缩短文字；素材不会丢失')
    return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
  }
  // Route postcards: use a full-width first/last stop when its photos
@@ -241,7 +242,7 @@ function compactGeometry(ctx,page,ratio,images){
          const pw=widths[k],p=measurePart(row[k],pw,true),ph=h-p.headHeight-14
          if(ph<120){failed=true;break}
          try{
-           const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:ph})
+           const grid=layout({...p,minSide:minimum},{x:px+10,y:py+p.headHeight,w:pw-20,h:ph})
            result.push({...p,x:px,y:py,w:pw,h,grid})
          }catch(_){failed=true;break}
          px+=pw+gutter
@@ -251,7 +252,7 @@ function compactGeometry(ctx,page,ratio,images){
      }
      if(!failed)consider(result,'place-route')
    }
-   if(!best||best.smallest<120)throw Error('路线回忆在当前比例过密，请增加成品张数或缩短文字；会保留照片和原话')
+   if(!best||best.smallest<minimum)throw Error('路线回忆在当前比例过密，请增加成品张数或缩短文字；会保留照片和原话')
    return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future,routeY}
  }
  // Confirmed month labels form a chronological notebook rail. The date
@@ -269,7 +270,7 @@ function compactGeometry(ctx,page,ratio,images){
        const p=tparts[i],ph=tspace*weights[i]/sum
        if(ph<120){failed=true;break}
        try{
-         const grid=layout({...p,minSide:120},{x:tx+10,y:y+p.headHeight,w:tw-20,h:ph})
+         const grid=layout({...p,minSide:minimum},{x:tx+10,y:y+p.headHeight,w:tw-20,h:ph})
          result.push({...p,x:tx,y,w:tw,h:p.headHeight+ph+14,grid})
          y+=p.headHeight+ph+14+gap
        }catch(_){failed=true;break}
@@ -288,7 +289,7 @@ function compactGeometry(ctx,page,ratio,images){
        const p=parts[i],ph=full*weights[i]/sum
        if(ph<p.headHeight+8||ph<144){failed=true;break}
        try{
-         const grid=layout({...p,minSide:120},{x:tx+textW+10,y:y+10,w:tw-textW-20,h:ph-20})
+         const grid=layout({...p,minSide:minimum},{x:tx+textW+10,y:y+10,w:tw-textW-20,h:ph-20})
          result.push({...p,x:tx,y,w:tw,h:ph,grid,timelineTextW:textW})
          y+=ph+gap
        }catch(_){failed=true;break}
@@ -309,7 +310,7 @@ function compactGeometry(ctx,page,ratio,images){
        const p=measurePart(sourceParts[i],pw,true),photoHeight=ph-p.headHeight-14
        let value=null
        if(photoHeight>=120)try{
-         const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight})
+         const grid=layout({...p,minSide:minimum},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight})
          value={...p,x:px,y:py,w:pw,h:ph,grid}
        }catch(_){}
        cache.set(key,value);return value
@@ -319,7 +320,7 @@ function compactGeometry(ctx,page,ratio,images){
        if(result.every(Boolean))consider(result,'month-grid')
      }
    }
-   if(best&&best.smallest>=120)return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
+   if(best&&best.smallest>=minimum)return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
    best=null
  }
  // Compare vertical sections and two-column story spreads. Each receives its
@@ -332,7 +333,7 @@ function compactGeometry(ctx,page,ratio,images){
      if(ph<120){failed=true;break}
      try{
        const frame={x:x+10,y:y+p.headHeight,w:w-20,h:ph}
-       const grid=layout({...p,minSide:120},frame)
+       const grid=layout({...p,minSide:minimum},frame)
        result.push({...p,x,y,w,h:p.headHeight+ph+14,grid})
        y+=p.headHeight+ph+14+gap
      }catch(e){failed=true;break}
@@ -347,14 +348,14 @@ function compactGeometry(ctx,page,ratio,images){
      const ph=height-p.headHeight-14
      if(ph<145){failed=true;break}
      try{
-       const grid=layout({...p,minSide:120},{x:left+10,y:top+p.headHeight,w:pw-20,h:ph})
+       const grid=layout({...p,minSide:minimum},{x:left+10,y:top+p.headHeight,w:pw-20,h:ph})
        result.push({...p,x:left,y:top,w:pw,h:height,grid});left+=pw+gap
      }catch(e){failed=true;break}
    }
    if(!failed)consider(result,'story-columns')
  }
  if(usable<parts.length*145&&!best)throw Error('回忆文字较多，这种比例无法清楚排下；请增加成品张数或使用9:16，原话不会丢失')
- if(!best||best.smallest<120)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
+ if(!best||best.smallest<minimum)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
  return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
 }
 const seasonalRoles=[
@@ -487,7 +488,7 @@ function preflight(ctx,pages,ratio){
    const p=pages[i],images=Object.fromEntries(p.photos.map(x=>[x.id,x]))
    if(p.sections){const g=compactGeometry(ctx,p,ratio,images);results.push({coverage:g.coverage,minPhotoSide:g.smallest,composition:g.composition})}
    else{const h=render(dry,p,ratio,images);results.push({coverage:h.coverage,minPhotoSide:h.minPhotoSide,composition:h.composition})}
-  }catch(e){throw Error('第 '+(i+1)+' 张：'+e.message)}
+  }catch(e){const failure=Error('第 '+(i+1)+' 张：'+e.message);failure.pageIndex=i;throw failure}
  }
  return results
 }
@@ -513,8 +514,9 @@ function render(ctx,page,ratio,images,scratch){
  const roof=H-60-footerHeight-future.height
  if(roof-y<360)throw Error('这一页文字太多，请精简标题或回忆，原话不会丢失')
  const photos=page.photos.map(p=>photoWithCaption(ctx,p,images))
- const grid=layout({...page,photos},{x:42,y,w:W-84,h:roof-y})
- if(grid.smallest<90)throw Error('照片太密或比例悬殊，请增加成品张数')
+ const minimum=photos.length>8?150:90
+ const grid=layout({...page,photos,minSide:minimum},{x:42,y,w:W-84,h:roof-y})
+ if(grid.smallest<minimum)throw Error('照片太密或比例悬殊，请增加成品张数')
  for(const b of grid.boxes){
    const {photo:p}=b
    photoFrame(ctx,b,page.theme,t,b.id===page.heroId)
