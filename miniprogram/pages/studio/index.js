@@ -14,7 +14,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||'',...this.highlightView(pending.highlight||'')});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -235,7 +235,7 @@ Page({
     if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.memoryHighlight||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
     this.pages=P.plan(this.data.draft);this.checked=false;this.canvas=null
     const size=P.RATIOS[this.data.draft.ratio]
-    this.setData({step:'preview',autoDensityNote:'',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
+    this.setData({step:'preview',autoDensityNote:'',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
     await this.draw(0)
    }catch(e){this.setData({step:'edit',busy:false});fail(e)}
  },
@@ -285,7 +285,7 @@ Page({
     const unlinked=p.sections?p.sections.filter(x=>x.group==='unlinked').reduce((n,x)=>n+x.photos.length,0):p.group==='unlinked'?p.photos.length:0
     return {index:i,number:i+1,title:p.title||names.join(' / '),sections:p.sections?names.join(' · '):'',styleLabel,highlights:(p.sections?p.sections:[p]).map(s=>P.highlightLabel(s.highlight)).filter(Boolean).join(' · '),count:p.photos.length,unlinked,
      photos:p.photos.slice(0,3).map(x=>({id:x.id,path:x.path})),extraPhotos:Math.max(0,p.photos.length-3),
-     state:'planned',exportState:'pending',exportDetail:'',minSide:Math.round(geometry[i].minPhotoSide),small:geometry[i].minPhotoSide<150,detail:''}
+     state:'planned',proof:'',proofError:'',exportState:'pending',exportDetail:'',minSide:Math.round(geometry[i].minPhotoSide),small:geometry[i].minPhotoSide<150,detail:''}
    })
    this.setData({reviewPages,reviewCount:0,reviewWarnings:reviewPages.filter(p=>p.small).length,
     reviewPhotos:reviewPages.reduce((n,p)=>n+p.count,0),reviewUnlinked:reviewPages.reduce((n,p)=>n+p.unlinked,0)})
@@ -293,21 +293,58 @@ Page({
  updateReview(index,patch){
    if(!this.data.reviewPages[index])return
    const reviewPages=this.data.reviewPages.map((p,i)=>i===index?{...p,...patch}:p)
-   this.setData({reviewPages,reviewCount:reviewPages.filter(p=>p.state==='rendered').length,reviewWarnings:reviewPages.filter(p=>p.small||p.state==='failed').length,exportSaved:reviewPages.filter(p=>p.exportState==='saved').length,exportFailed:reviewPages.filter(p=>p.exportState==='failed').length,exportCurrentSaved:reviewPages[this.data.pageIndex]?.exportState==='saved'})
+   this.setData({reviewPages,proofCount:reviewPages.filter(p=>p.proof).length,reviewCount:reviewPages.filter(p=>p.state==='rendered').length,reviewWarnings:reviewPages.filter(p=>p.small||p.state==='failed').length,exportSaved:reviewPages.filter(p=>p.exportState==='saved').length,exportFailed:reviewPages.filter(p=>p.exportState==='failed').length,exportCurrentSaved:reviewPages[this.data.pageIndex]?.exportState==='saved'})
  },
  toggleOverview(){
-   if(!this.data.busy&&!this.data.exporting&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
+   if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
+ },
+ // Make a real contact sheet from completed canvases, not source-photo proxies.
+ // Keep only small, temporary files; the full-size canvas is restored afterwards.
+ async buildProof(){
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.step!=='preview'||!this.data.reviewPages.length)return
+   const original=this.data.pageIndex
+   this.cancelProof=false
+   this.setData({proofing:true,overviewOpen:true,proofMessage:'正在生成全册实渲缩略图…'})
+   const [w,h]=P.RATIOS[this.data.draft.ratio],width=360,height=Math.round(width*h/w)
+   try{
+     // Visit the current page first, then traverse the remaining pages in order.
+     const order=[original,...this.pages.map((_,i)=>i).filter(i=>i!==original)]
+     for(const i of order){
+       if(this.cancelProof)break
+       if(this.data.reviewPages[i].proof)continue
+       this.setData({proofMessage:'正在生成第 '+(i+1)+' 张 · '+this.data.proofCount+'/'+this.pages.length})
+       try{
+         if(this.data.pageIndex!==i||!this.data.ready)await this.draw(i)
+         if(this.cancelProof)break
+         if(!this.data.ready||!this.canvas||this.data.pageIndex!==i)throw Error('画布未完成')
+         const output=await new Promise((resolve,reject)=>wx.canvasToTempFilePath({canvas:this.canvas,destWidth:width,destHeight:height,fileType:'jpg',quality:.82,success:resolve,fail:reject},this))
+         if(!output?.tempFilePath)throw Error('未生成缩略图')
+         this.updateReview(i,{proof:output.tempFilePath,proofError:''})
+       }catch(e){this.updateReview(i,{proof:'',proofError:message(e)})}
+     }
+   }finally{
+     let restoreError=''
+     if(this.data.pageIndex!==original||!this.data.ready){
+       try{await this.draw(original)}catch(e){restoreError=' · 原页面恢复失败：'+message(e)}
+     }
+     this.setData({proofing:false,busy:false,proofMessage:'实际缩略图 '+this.data.proofCount+'/'+this.pages.length+(this.cancelProof?' · 已停止':this.data.proofCount===this.pages.length?' · 全册完成':' · 可重试未完成页')+restoreError})
+   }
+ },
+ stopProof(){if(this.data.proofing){this.cancelProof=true;this.setData({proofMessage:'正在停止，随后恢复当前页…'})}},
+ proofMissing(e){
+   const i=Number(e.currentTarget.dataset.index)
+   if(this.data.reviewPages[i]?.proof===e.currentTarget.dataset.path)this.updateReview(i,{proof:'',proofError:'临时缩略图已失效，可重新生成'})
  },
  async jumpPage(e){
    const index=Number(e.currentTarget.dataset.index)
-   if(this.data.busy||this.data.exporting||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
    this.setData({overviewOpen:false})
    if(index===this.data.pageIndex&&this.data.ready)return
    try{await this.draw(index)}catch(e){fail(e)}
  },
- async previous(){if(!this.data.busy&&!this.data.exporting&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
- async next(){if(!this.data.busy&&!this.data.exporting&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
- back(){if(!this.data.busy&&!this.data.exporting){this.canvas=null;this.setData({step:'edit',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
+ async previous(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
+ async next(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
+ back(){if(!this.data.busy&&!this.data.exporting&&!this.data.proofing){this.canvas=null;this.setData({step:'edit',exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
  async saveCurrentCanvas(index){
   if(this.data.pageIndex!==index||!this.data.ready||!this.canvas)throw Error('当前画布还未完成，未写入相册')
   const [w,h]=P.RATIOS[this.data.draft.ratio]
@@ -317,7 +354,7 @@ Page({
   this.updateReview(index,{exportState:'saved',exportDetail:''})
  },
  async saveImage(){
-  if(this.data.busy||this.data.exporting||!this.data.ready||!this.canvas)return
+  if(this.data.busy||this.data.exporting||this.data.proofing||!this.data.ready||!this.canvas)return
   const index=this.data.pageIndex,already=this.data.reviewPages[index]?.exportState==='saved'
   this.setData({busy:true})
   try{
@@ -331,7 +368,7 @@ Page({
   }finally{this.setData({busy:false})}
  },
  async saveAll(){
-  if(this.data.busy||this.data.exporting||this.data.step!=='preview'||!this.data.reviewPages.length||this.data.exportSaved===this.data.pageCount)return
+  if(this.data.busy||this.data.exporting||this.data.proofing||this.data.step!=='preview'||!this.data.reviewPages.length||this.data.exportSaved===this.data.pageCount)return
   this.cancelExport=false;this.setData({exporting:true,overviewOpen:false,exportMessage:'正在准备相册保存…'})
   let halted=''
   try{

@@ -651,3 +651,45 @@ test('unsaved highlight alone is not silently lost or rendered; cancel and stora
  w.setStorageSync=()=>{throw Error('quota')};p.chooseHighlight({detail:{value:'2'}});assert.equal(p.data.memoryHighlight,'first')
  const next=page(w);assert.equal(next.data.memoryHighlight,'first')
 })
+
+test('true contact sheet renders all pages into small temporary files and restores selected full size canvas',async()=>{
+ const {w,p}=await exportFixture(),original=JSON.stringify(p.data.draft),calls=[]
+ await p.next();assert.equal(p.data.pageIndex,1)
+ w.canvasToTempFilePath=o=>{calls.push([p.data.pageIndex,o.destWidth,o.destHeight,o.fileType]);o.success({tempFilePath:'/tmp/proof-'+p.data.pageIndex+'.jpg'})}
+ await p.buildProof()
+ assert.deepEqual(calls,[[1,360,640,'jpg'],[0,360,640,'jpg'],[2,360,640,'jpg']])
+ assert.equal(p.data.proofCount,3);assert.equal(p.data.reviewCount,3);assert.equal(p.data.pageIndex,1);assert.equal(p.data.ready,true)
+ assert.deepEqual(p.data.reviewPages.map(x=>x.proof),['/tmp/proof-0.jpg','/tmp/proof-1.jpg','/tmp/proof-2.jpg'])
+ assert.equal(w.saved.length,0);assert.equal(JSON.stringify(p.data.draft),original)
+ await p.buildProof();assert.equal(calls.length,3)
+ p.back();assert.equal(p.data.proofCount,0);await p.begin();assert.ok(p.data.reviewPages.every(x=>!x.proof))
+})
+test('proof capture failure retries only missing pages, preserving album save status and original canvas',async()=>{
+ const {w,p}=await exportFixture();await p.saveImage()
+ const calls=[];let retry=false
+ w.canvasToTempFilePath=o=>{const i=p.data.pageIndex;calls.push(i);if(i===1&&!retry)o.fail({errMsg:'temporary write failed'});else o.success({tempFilePath:'/tmp/p-'+i+'.jpg'})}
+ await p.buildProof();assert.equal(p.data.proofCount,2);assert.match(p.data.reviewPages[1].proofError,/temporary write failed/)
+ assert.equal(p.data.reviewPages[1].state,'rendered');assert.equal(p.data.exportSaved,1);assert.equal(w.saved.length,1)
+ retry=true;await p.buildProof();assert.deepEqual(calls,[0,1,2,1]);assert.equal(p.data.proofCount,3);assert.equal(p.data.pageIndex,0)
+ p.proofMissing({currentTarget:{dataset:{index:2,path:'/tmp/p-2.jpg'}}});assert.equal(p.data.proofCount,2)
+ await p.buildProof();assert.equal(calls.at(-1),2);assert.equal(p.data.proofCount,3)
+})
+test('contact sheet can stop while snapshot is in flight; navigation and export remain locked',async()=>{
+ const {w,p}=await exportFixture();let complete;const entered=new Promise(resolve=>{
+ w.canvasToTempFilePath=o=>{complete=()=>o.success({tempFilePath:'/tmp/first-proof.jpg'});resolve()}
+ })
+ const pending=p.buildProof();await entered
+ assert.equal(p.data.proofing,true);await p.next();await p.saveAll();await p.saveImage();p.back()
+ assert.equal(p.data.pageIndex,0);assert.equal(p.data.step,'preview');assert.equal(w.saved.length,0)
+ p.stopProof();complete();await pending
+ assert.equal(p.data.proofing,false);assert.equal(p.data.proofCount,1);assert.match(p.data.proofMessage,/已停止/)
+ assert.equal(p.data.ready,true);assert.equal(p.data.pageIndex,0)
+})
+test('3:4 proof uses correct dimensions and bad source is never replaced with stale canvas',async()=>{
+ const {w,p}=await exportFixture();p.back();p.selectRatio({detail:{value:'1'}})
+ assert.equal(p.data.draft.ratio,'3:4');await p.begin()
+ const path=p.data.draft.photos[1].path,bytes=w.files.get(path);w.files.delete(path)
+ const calls=[];w.canvasToTempFilePath=o=>{assert.equal(o.destWidth,360);assert.equal(o.destHeight,480);calls.push(p.data.pageIndex);o.success({tempFilePath:'/tmp/portrait-'+p.data.pageIndex+'.jpg'})}
+ await p.buildProof();assert.deepEqual(calls,[0,2]);assert.equal(p.data.proofCount,2);assert.equal(p.data.reviewPages[1].state,'failed');assert.equal(p.data.pageIndex,0);assert.equal(p.data.ready,true)
+ w.files.set(path,bytes);await p.buildProof();assert.deepEqual(calls,[0,2,1]);assert.equal(p.data.proofCount,3)
+})

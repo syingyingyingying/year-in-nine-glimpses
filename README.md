@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P50 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P51 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P51 | See the finished booklet before saving
+- Generate a real, full-design proof sheet from rendered pages in one action. Small 360px-wide, ratio-correct JPEG snapshots show the photo layout, not just source thumbnails. Tap a page to inspect the full-size canvas.
+- Process one canvas at a time; stop or retry missing previews without changing the draft, album status or original photos. Restore the page you were viewing, keep all snapshots temporary, and never save them to the phone album.
+- 100 mini-program automated tests passed. Nine distinct [public CC0 source photos](docs/p48-demo-manifest.json) rendered via the actual Page flow with a desktop Canvas adapter: three pages per ratio, six genuine snapshots, restored original selection, zero album writes. Native WeChat-device rendering and snapshot API behavior remain to be validated.
 
 ### P50 | A year interpreted by its author, not by a template
 - Optional guided memory prompts: first experience, unforgettable moment, joyful highlight, reward yourself, contrast/turning point, thank-you, ordinary day, exploring new places. Pick a cue, tell the real story in your own words, and choose whether to include a small measured story label. No guessed event, ranking, feeling, or year-long count.
