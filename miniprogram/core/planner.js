@@ -37,6 +37,10 @@ function validate(d){
   if(!d.future||typeof d.future!=='object'||Array.isArray(d.future)||Object.keys(d.future).some(k=>!FUTURE_FIELDS.some(f=>f.key===k))||Object.values(d.future).some(v=>typeof v!=='string'||Array.from(v).length>32||/[\r\n]/.test(v)))throw Error('下一章每项须为32字以内的单行原话')
  }
  if(d.futureShare!==undefined&&typeof d.futureShare!=='boolean')throw Error('下一章分享选择无效')
+ if(d.replaceUndo!==undefined&&d.replaceUndo!==null){
+  const u=d.replaceUndo,p=u&&u.previous,current=p&&d.photos.find(x=>x.id===p.id)
+  if(!p||!current||current.hash!==u.currentHash||d.photos.some(x=>x.path===p.path)||typeof p.path!=='string'||!p.hash||!Number.isFinite(p.width)||!Number.isFinite(p.height)||p.width<=0||p.height<=0||(p.bytes!==undefined&&(!Number.isFinite(p.bytes)||p.bytes<=0))||(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption))))throw Error('换图撤销记录无效')
+ }
  if(d.pending&&(!Array.isArray(d.pending.selected)||d.pending.selected.some(id=>!ids.has(id))||typeof d.pending.title!=='string'||typeof d.pending.text!=='string'))throw Error('未保存的回忆格式不正确')
  return d
 }
@@ -94,7 +98,7 @@ function moveMemory(d,id,to){
  return setMemoryOrder(d,moveId(d.memories.map(m=>m.id),id,to))
 }
 function removePhoto(d,id){
- const n=clone(d);if(n.memories.some(m=>m.photoIds.length===1&&m.photoIds[0]===id))throw Error('这张是某段回忆的唯一照片。请先修改该回忆的关联，避免丢失原话。');n.photos=n.photos.filter(p=>p.id!==id)
+ const n=clone(d);if(n.replaceUndo?.previous.id===id)delete n.replaceUndo;if(n.memories.some(m=>m.photoIds.length===1&&m.photoIds[0]===id))throw Error('这张是某段回忆的唯一照片。请先修改该回忆的关联，避免丢失原话。');n.photos=n.photos.filter(p=>p.id!==id)
  if(n.pending)n.pending.selected=n.pending.selected.filter(k=>k!==id)
  n.memories=n.memories.map(m=>({...m,photoIds:m.photoIds.filter(k=>k!==id)})).filter(m=>m.photoIds.length)
  return validate(n)

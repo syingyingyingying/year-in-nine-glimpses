@@ -42,8 +42,8 @@ Page({
   }catch(e){if(!/cancel/i.test(message(e)))fail(e)}finally{this.setData({busy:false})}
  },
  toggleCaptions(){if(!this.data.busy&&!this.data.blocked)this.setData({captionMode:!this.data.captionMode})},
- inputCaptionBatch(e){const value=e.detail.value;this.setData({batchCaptionText:value,batchPhotoIds:!value?[]:this.data.batchCaptionText?this.data.batchPhotoIds:this.data.draft.photos.map(p=>p.id)})},
- applyCaptionBatch(){if(this.data.busy||this.data.blocked)return;try{if(JSON.stringify(this.data.batchPhotoIds)!==JSON.stringify(this.data.draft.photos.map(p=>p.id)))throw Error('照片列表已变动，请清空并重新按当前编号粘贴，避免错配');const r=P.setCaptionsFromText(this.data.draft,this.data.batchCaptionText);this.commit(r.draft);this.setData({batchCaptionText:'',batchPhotoIds:[],status:'已填写 '+r.count+' 张图注'})}catch(e){fail(e)}},
+ inputCaptionBatch(e){const value=e.detail.value;this.setData({batchCaptionText:value,batchPhotoIds:!value?[]:this.data.batchCaptionText?this.data.batchPhotoIds:this.data.draft.photos.map(p=>p.id+':'+p.hash)})},
+ applyCaptionBatch(){if(this.data.busy||this.data.blocked)return;try{if(JSON.stringify(this.data.batchPhotoIds)!==JSON.stringify(this.data.draft.photos.map(p=>p.id+':'+p.hash)))throw Error('照片列表已变动，请清空并重新按当前编号粘贴，避免错配');const r=P.setCaptionsFromText(this.data.draft,this.data.batchCaptionText);this.commit(r.draft);this.setData({batchCaptionText:'',batchPhotoIds:[],status:'已填写 '+r.count+' 张图注'})}catch(e){fail(e)}},
  changeCaption(e){if(this.data.busy||this.data.blocked)return;try{this.commit(P.setCaption(this.data.draft,e.currentTarget.dataset.id,e.detail.value))}catch(e){fail(e);this.refresh(this.data.draft)}},
  setGroupFocus(e){
   if(this.data.busy||this.data.blocked)return
@@ -83,6 +83,34 @@ Page({
  },
  setHero(e){if(this.data.busy||this.data.blocked)return;const id=e.currentTarget.dataset.id,d=P.clone(this.data.draft),p=d.photos.find(x=>x.id===id);if(!p)return
   p.priority=!p.priority;try{this.commit(d)}catch(e){fail(e)}},
+ async replacePhoto(e){
+  if(this.data.busy||this.data.blocked)return
+  const id=e.currentTarget.dataset.id,old=this.data.draft.photos.find(p=>p.id===id)
+  if(!old)return
+  this.setData({busy:true})
+  try{
+   await privacy()
+   const selected=await L.wxCall(wx.chooseMedia.bind(wx),{count:1,mediaType:['image'],sourceType:['album'],sizeType:['compressed']})
+   if(selected.tempFiles?.length!==1)throw Error('请选择一张替换照片')
+   let keep=true
+   if(old.caption){
+    const choice=await L.wxCall(wx.showActionSheet.bind(wx),{itemList:['保留原图注','清空后重写']})
+    if(![0,1].includes(choice.tapIndex))return
+    keep=choice.tapIndex===0
+   }
+   const next=await L.replacePhoto(wx,this.data.draft,id,selected.tempFiles[0],keep)
+   this.refresh(next);this.setData({status:next.replaceUndo?'换图成功 · 原故事、顺序、星标和重点标记保持，可撤销本次换图':'缺失图片已修复 · 原故事和顺序保持'})
+  }catch(e){if(!/cancel/i.test(message(e)))fail(e)}finally{this.setData({busy:false})}
+ },
+ async undoReplace(){
+  if(this.data.busy||this.data.blocked||!this.data.draft.replaceUndo)return
+  this.setData({busy:true})
+  try{
+   const r=await modal('恢复上一张照片及当时的图注？当前原话、故事关联、顺序和星标不变。')
+   if(!r.confirm)return
+   this.refresh(await L.undoReplace(wx,this.data.draft));this.setData({status:'已恢复上一张照片和图注'})
+  }catch(e){fail(e)}finally{this.setData({busy:false})}
+ },
  async remove(e){if(this.data.busy||this.data.blocked)return;
   const id=e.currentTarget.dataset.id
   try{const r=await modal('从当前草稿移除这张照片？手机相册原图不会删除。');if(!r.confirm)return

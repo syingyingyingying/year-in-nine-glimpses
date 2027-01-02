@@ -189,3 +189,96 @@ test('focus storage failure rolls back with no mutation of selected photos',asyn
  p.setGroupFocus({currentTarget:{dataset:{enabled:true}}})
  assert.equal(JSON.stringify(p.data.draft),before);assert.match(w.notifications.at(-1),/quota/)
 })
+
+function replacement(w,path='/tmp/new',content='new photo'){
+ if(content!==null)w.files.set(path,content)
+ w.chooseMedia=o=>{assert.equal(o.count,1);o.success({tempFiles:[{tempFilePath:path}]})}
+ w.getImageInfo=o=>o.success({type:'png',width:400,height:600})
+ w.showActionSheet=o=>o.success({tapIndex:0})
+}
+test('replace a linked sole photo, retain caption, priority, focus, story, and ordered slot; undo after relaunch',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'原来的图注'}})
+ p.setHero(evt(a.id));p.setGroupFocus(evt(a.id));p.togglePhoto(evt(a.id))
+ p.inputMemoryTitle({detail:{value:'1月｜原故事'}});p.inputMemoryText({detail:{value:'必须保留的原话'}});p.saveMemory()
+ const original=JSON.parse(JSON.stringify(p.data.draft)),previous=original.photos[0]
+ replacement(w);await p.replacePhoto(evt(a.id))
+ assert.equal(p.data.draft.photos.length,3);const now=p.data.draft.photos[0]
+ assert.equal(now.id,a.id);assert.equal(now.caption,'原来的图注');assert.equal(now.priority,true);assert.equal(now.groupFocus,true)
+ assert.equal(now.width,400);assert.equal(now.height,600);assert.notEqual(now.path,previous.path)
+ assert.deepEqual(p.data.draft.memories,original.memories);assert.deepEqual(p.data.draft.photos.slice(1),original.photos.slice(1))
+ assert.ok(w.files.has(previous.path));assert.ok(w.files.has('/tmp/new'))
+ p=page(w);assert.equal(p.data.draft.replaceUndo.previous.id,a.id)
+ await p.begin();assert.equal(p.data.ready,true);assert.deepEqual(w.drawn,[now.path]);p.back()
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'替换后图注'}})
+ await p.undoReplace();assert.deepEqual(p.data.draft,original);assert.ok(!w.files.has(now.path));assert.ok(w.files.has(previous.path));assert.ok(w.files.has('/tmp/new'))
+})
+test('replace with clear-caption choice; pending story selection survives; stale batch caption text cannot be applied',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b]=p.data.draft.photos
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'旧图注'}})
+ p.togglePhoto(evt(a.id));p.togglePhoto(evt(b.id));p.inputMemoryText({detail:{value:'正在编辑的原话'}})
+ p.inputCaptionBatch({detail:{value:'1. 旧照片的另一个图注'}})
+ const pending=JSON.parse(JSON.stringify(p.data.draft.pending));replacement(w);w.showActionSheet=o=>o.success({tapIndex:1})
+ await p.replacePhoto(evt(a.id));assert.equal(p.data.draft.photos[0].caption,undefined);assert.deepEqual(p.data.draft.pending,pending)
+ p.applyCaptionBatch();assert.match(w.notifications.at(-1),/照片列表已变动/);assert.equal(p.data.draft.photos[0].caption,undefined)
+ p=page(w);assert.equal(p.data.memoryText,'正在编辑的原话');assert.deepEqual(p.data.selected,[a.id,b.id])
+ await p.undoReplace();assert.equal(p.data.draft.photos[0].caption,'旧图注');assert.deepEqual(p.data.draft.pending,pending)
+})
+test('replace rejects duplicate, exact same image, chooser cancellation and caption-choice cancellation',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0];p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'原图注'}})
+ const before=JSON.stringify(p.data.draft),files=[...w.files.keys()]
+ replacement(w,'/tmp/b',null);await p.replacePhoto(evt(a.id));assert.match(w.notifications.at(-1),/已在草稿中/)
+ replacement(w,'/tmp/a',null);await p.replacePhoto(evt(a.id));assert.match(w.notifications.at(-1),/与原图相同/)
+ w.chooseMedia=o=>o.fail({errMsg:'chooseMedia:fail cancel'});await p.replacePhoto(evt(a.id));assert.equal(JSON.stringify(p.data.draft),before)
+ w.chooseMedia=o=>o.success({tempFiles:[{tempFilePath:'/tmp/b'}]});w.showActionSheet=o=>o.fail({errMsg:'showActionSheet:fail cancel'});await p.replacePhoto(evt(a.id))
+ assert.equal(JSON.stringify(p.data.draft),before);assert.deepEqual([...w.files.keys()],files)
+})
+test('failed replacement storage and corrupted copy preserve previous image and undo record',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0]
+ replacement(w);await p.replacePhoto(evt(a.id));const before=JSON.stringify(p.data.draft),oldPath=p.data.draft.replaceUndo.previous.path
+ replacement(w,'/tmp/new2','second photo');const paths=[...w.files.keys()]
+ const realWrite=w.setStorageSync;w.setStorageSync=()=>{throw Error('quota')}
+ await p.replacePhoto(evt(a.id));assert.equal(JSON.stringify(p.data.draft),before);assert.deepEqual([...w.files.keys()],paths);assert.ok(w.files.has(oldPath))
+ w.setStorageSync=realWrite
+ const fs=w.getFileSystemManager();w.getFileSystemManager=()=>({...fs,copyFile(o){w.files.set(o.destPath,'corrupted');o.success({})}})
+ await p.replacePhoto(evt(a.id));assert.match(w.notifications.at(-1),/复制校验失败/);assert.equal(JSON.stringify(p.data.draft),before);assert.deepEqual([...w.files.keys()],paths)
+})
+test('repair missing photo by same original bytes without re-linking; missing item is no longer blocked',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const a=p.data.draft.photos[0]
+ p.togglePhoto(evt(a.id));p.inputMemoryText({detail:{value:'原话'}});p.saveMemory()
+ w.files.delete(a.path);p=page(w);assert.deepEqual(p.data.missing,[a.id])
+ replacement(w,'/tmp/a',null);await p.replacePhoto(evt(a.id));assert.equal(p.data.missing.length,0)
+ assert.deepEqual(p.data.draft.memories[0].photoIds,[a.id]);assert.equal(p.data.draft.photos[0].hash,a.hash);assert.equal(p.data.draft.replaceUndo,undefined)
+ await p.begin();assert.equal(p.data.ready,true)
+})
+test('successive replacements retain only one undo; clearing draft cleans local copies but not album sources',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0]
+ replacement(w);await p.replacePhoto(evt(a.id));const first=p.data.draft.photos[0]
+ replacement(w,'/tmp/new2','second photo');await p.replacePhoto(evt(a.id))
+ assert.equal(p.data.draft.replaceUndo.previous.path,first.path);assert.ok(!w.files.has(a.path));const newest=p.data.draft.photos[0].path
+ await p.undoReplace();assert.equal(p.data.draft.photos[0].path,first.path);assert.ok(!w.files.has(newest))
+ replacement(w,'/tmp/new3','third photo');await p.replacePhoto(evt(a.id));await p.clear()
+ assert.ok(![...w.files.keys()].some(k=>k.startsWith('/sandbox/')));assert.ok(w.files.has('/tmp/a'));assert.ok(w.files.has('/tmp/new'));assert.ok(w.files.has('/tmp/new2'));assert.ok(w.files.has('/tmp/new3'))
+})
+test('undo fails safely when old photo was reimported; deletion of replaced slot removes undo copy',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0];replacement(w);await p.replacePhoto(evt(a.id))
+ w.chooseMedia=o=>o.success({tempFiles:[{tempFilePath:'/tmp/a'}]});await p.addPhotos()
+ const before=JSON.stringify(p.data.draft);await p.undoReplace();assert.match(w.notifications.at(-1),/原照片已在草稿其他位置/);assert.equal(JSON.stringify(p.data.draft),before)
+ await p.remove(evt(a.id));assert.equal(p.data.draft.replaceUndo,undefined);assert.ok(!w.files.has(a.path));assert.ok(w.files.has('/tmp/a'))
+})
+test('corrupted undo copy or failing storage cannot overwrite the current valid replacement',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0]
+ replacement(w);await p.replacePhoto(evt(a.id));const before=JSON.stringify(p.data.draft),path=p.data.draft.photos[0].path,oldBytes=w.files.get(a.path)
+ w.files.set(a.path,'damaged');await p.undoReplace();assert.match(w.notifications.at(-1),/副本校验失败/)
+ assert.equal(JSON.stringify(p.data.draft),before);assert.ok(w.files.has(path))
+ w.files.set(a.path,oldBytes);w.setStorageSync=()=>{throw Error('quota')}
+ await p.undoReplace();assert.equal(JSON.stringify(p.data.draft),before);assert.ok(w.files.has(path));assert.ok(w.files.has(a.path))
+})
+test('undo buffer counts toward local limit so failed replacement does not copy data or retire old undo',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0];replacement(w);await p.replacePhoto(evt(a.id))
+ const next=P.clone(p.data.draft);next.photos[1].bytes=100*1024*1024-4;L.write(w,next);p.refresh(next)
+ const before=JSON.stringify(p.data.draft),copy=w.getFileSystemManager().copyFile;let calls=0
+ const fs=w.getFileSystemManager();w.getFileSystemManager=()=>({...fs,copyFile(o){calls++;copy(o)}})
+ replacement(w,'/tmp/large','replacement');await p.replacePhoto(evt(a.id))
+ assert.match(w.notifications.at(-1),/存储空间不足/);assert.equal(calls,0);assert.equal(JSON.stringify(p.data.draft),before);assert.ok(w.files.has(next.replaceUndo.previous.path))
+})

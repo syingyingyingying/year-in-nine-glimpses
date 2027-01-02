@@ -20,8 +20,9 @@
   <view class="card">
    <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / 60</text></view>
    <button class="accent" disabled="{{busy||blocked}}" bindtap="addPhotos">＋ 从相册加入照片</button>
-   <text class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。合照、人物照等可标为重点图，多张一起优先放大，空间不足时保持安全排版。</text>
-   <view wx:if="{{missing.length}}" class="alert">有 {{missing.length}} 张本地副本不可用，需修复或移除才能继续。</view>
+   <text class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。合照、人物照等可标为重点图，多张一起优先放大，空间不足时保持安全排版。换图保留故事位置，可撤销最近一次。</text>
+   <view wx:if="{{missing.length}}" class="alert">有 {{missing.length}} 张本地副本不可用，点击对应照片的「换图」修复，或移除后继续。</view>
+   <button wx:if="{{draft.replaceUndo}}" class="soft" disabled="{{busy||blocked}}" bindtap="undoReplace">撤销上次换图（恢复原图和图注）</button>
    <button class="soft" disabled="{{busy||blocked}}" bindtap="toggleCaptions">{{captionMode?'完成图注编辑':'批量写图注（可选）'}}</button>
    <block wx:if="{{captionMode}}">
     <text class="hint">每张照片最多24字。也可把已有说明按下方照片编号粘贴，一次填写；不会覆盖不同的已写图注。</text>
@@ -39,7 +40,7 @@
       <text class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
       <text class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
      </view>
-     <view class="focus-chip {{item.groupFocus?'focus-active':''}}" data-id="{{item.id}}" bindtap="setGroupFocus">{{item.groupFocus?'✓ 重点图':'设为重点图'}}</view>
+     <view class="row photo-quick-actions"><view class="replace-chip" data-id="{{item.id}}" bindtap="replacePhoto">换图</view><view class="focus-chip {{item.groupFocus?'focus-active':''}}" data-id="{{item.id}}" bindtap="setGroupFocus">{{item.groupFocus?'✓ 重点图':'设重点'}}</view></view>
      <input wx:if="{{captionMode}}" class="caption-input" maxlength="24" data-id="{{item.id}}" value="{{item.caption||''}}" bindblur="changeCaption" placeholder="写这张图的小故事"/>
     </view>
    </view>
