@@ -282,3 +282,84 @@ test('undo buffer counts toward local limit so failed replacement does not copy 
  replacement(w,'/tmp/large','replacement');await p.replacePhoto(evt(a.id))
  assert.match(w.notifications.at(-1),/存储空间不足/);assert.equal(calls,0);assert.equal(JSON.stringify(p.data.draft),before);assert.ok(w.files.has(next.replaceUndo.previous.path))
 })
+
+const filter=key=>({currentTarget:{dataset:{key}}})
+function filterCount(p,key){return p.data.photoFilters.find(f=>f.key===key).count}
+test('60-photo library: select remaining unlinked photos in one tap; preserve import order and existing stories',async()=>{
+ const w=mock();let p=page(w)
+ for(let start=0;start<60;start+=9){
+  const paths=Array.from({length:Math.min(9,60-start)},(_,i)=>'/tmp/photo-'+(start+i+1))
+  paths.forEach((path,i)=>w.files.set(path,'public fixture bytes '+(start+i+1)))
+  w.chooseMedia=o=>{assert.equal(o.count,paths.length);o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))})}
+  await p.addPhotos()
+ }
+ assert.equal(p.data.draft.photos.length,60)
+ const photos=JSON.parse(JSON.stringify(p.data.draft.photos)),ids=photos.map(x=>x.id)
+ for(const [i,title] of [[0,'第一段'],[1,'第二段']]){
+  for(const id of ids.slice(i*8,i*8+8))p.togglePhoto(evt(id))
+  p.inputMemoryTitle({detail:{value:title}});p.inputMemoryText({detail:{value:'原话'+title}});p.saveMemory()
+ }
+ const memories=JSON.parse(JSON.stringify(p.data.draft.memories))
+ p.filterPhotos(filter('unlinked'));assert.equal(p.data.visibleTiles.length,44)
+ assert.equal(p.data.visibleTiles[0].number,17);assert.equal(p.data.selectableCount,44)
+ p.selectVisible();assert.deepEqual(p.data.selected,ids.slice(16))
+ assert.equal(p.data.selectableCount,0);assert.equal(filterCount(p,'selected'),44)
+ p.filterPhotos(filter('linked'));assert.equal(p.data.hiddenSelected,44)
+ p.deselectVisible();assert.deepEqual(p.data.selected,ids.slice(16))
+ p=page(w);assert.deepEqual(p.data.selected,ids.slice(16));assert.deepEqual(p.data.draft.memories,memories);assert.deepEqual(p.data.draft.photos,photos)
+ p.inputMemoryText({detail:{value:'剩余照片的原话'}});p.saveMemory()
+ assert.equal(filterCount(p,'unlinked'),0);assert.equal(filterCount(p,'linked'),60)
+ assert.deepEqual(p.data.draft.memories.slice(0,2),memories)
+ assert.deepEqual(p.data.draft.memories[2].photoIds,ids.slice(16))
+ const pages=P.plan(p.data.draft),all=pages.flatMap(page=>page.photos.map(x=>x.id))
+ assert.equal(all.length,60);assert.equal(new Set(all).size,60)
+ assert.deepEqual(all,ids)
+})
+test('filter selection stays independent of visible list; deselect visible only, retain hidden order and edits',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.setHero(evt(b.id));p.setGroupFocus(evt(c.id))
+ p.togglePhoto(evt(c.id));p.togglePhoto(evt(a.id))
+ p.inputMemoryText({detail:{value:'作者原话'}})
+ p.filterPhotos(filter('focus'));assert.deepEqual(p.data.visibleTiles.map(x=>x.id),[b.id,c.id]);assert.equal(p.data.hiddenSelected,1)
+ p.selectVisible();assert.deepEqual(p.data.selected,[c.id,a.id,b.id])
+ p.deselectVisible();assert.deepEqual(p.data.selected,[a.id]);assert.equal(p.data.hiddenSelected,1)
+ assert.equal(p.data.memoryText,'作者原话');assert.deepEqual(p.data.draft.pending.selected,[a.id])
+ p.filterPhotos(filter('selected'));assert.equal(p.data.visibleTiles[0].number,1)
+ p.deselectVisible();assert.equal(p.data.visibleTiles.length,0);assert.equal(p.data.selected.length,0)
+})
+test('linked photos cannot accidentally enter a new story, but current story photos remain selectable in edit',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.togglePhoto(evt(a.id));p.inputMemoryTitle({detail:{value:'老朋友'}});p.inputMemoryText({detail:{value:'原话'}});p.saveMemory()
+ const m=p.data.draft.memories[0],before=JSON.stringify(p.data.draft)
+ p.filterPhotos(filter('linked'));assert.equal(p.data.selectableCount,0);assert.equal(p.data.visibleTiles[0].storyName,'老朋友')
+ p.togglePhoto(evt(a.id));assert.match(w.notifications.at(-1),/已关联「老朋友」/);assert.equal(JSON.stringify(p.data.draft),before)
+ p.selectVisible();assert.equal(p.data.selected.length,0)
+ p.openMemory(evt(m.id));assert.equal(p.data.visibleTiles[0].selectable,true)
+ p.deselectVisible();assert.equal(p.data.selected.length,0);p.selectVisible();assert.deepEqual(p.data.selected,[a.id])
+ p.filterPhotos(filter('unlinked'));p.selectVisible();assert.deepEqual(p.data.selected,[a.id,b.id,c.id])
+ p.saveMemory();assert.equal(p.data.draft.memories[0].text,'原话');assert.deepEqual(p.data.draft.memories[0].photoIds,[a.id,b.id,c.id])
+ assert.equal(p.data.visibleTiles.length,0)
+})
+test('filtering keeps global caption numbers and missing photos visible for repair without selecting them',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'原图注'}})
+ w.files.delete(b.path);p=page(w);p.filterPhotos(filter('uncaptioned'))
+ assert.deepEqual(p.data.visibleTiles.map(x=>x.number),[2,3]);p.inputCaptionBatch({detail:{value:'3. 第三张图注'}});p.applyCaptionBatch()
+ assert.equal(p.data.draft.photos[2].caption,'第三张图注');assert.equal(p.data.visibleTiles[0].number,2)
+ p.filterPhotos(filter('missing'));assert.deepEqual(p.data.visibleTiles.map(x=>x.id),[b.id]);assert.equal(p.data.selectableCount,0)
+ p.togglePhoto(evt(b.id));assert.match(w.notifications.at(-1),/先换图修复/)
+ p.filterPhotos(filter('all'));p.selectVisible();assert.deepEqual(p.data.selected,[a.id,c.id])
+ replacement(w,'/tmp/b',null);await p.replacePhoto(evt(b.id))
+ assert.equal(filterCount(p,'missing'),0);assert.equal(p.data.selectableCount,1)
+ p.selectVisible();assert.deepEqual(p.data.selected,[a.id,c.id,b.id])
+})
+test('bulk selection failure keeps pending state; opening another story never discards unsaved selection',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b]=p.data.draft.photos
+ p.togglePhoto(evt(a.id));p.inputMemoryText({detail:{value:'旧回忆'}});p.saveMemory()
+ p.togglePhoto(evt(b.id));const before=JSON.stringify(p.data.draft)
+ p.openMemory(evt(p.data.draft.memories[0].id));assert.match(w.notifications.at(-1),/先保存或取消/)
+ assert.equal(JSON.stringify(p.data.draft),before)
+ w.setStorageSync=()=>{throw Error('quota')}
+ p.filterPhotos(filter('unlinked'));p.selectVisible();assert.match(w.notifications.at(-1),/quota/);assert.equal(JSON.stringify(p.data.draft),before)
+ p.deselectVisible();assert.match(w.notifications.at(-1),/quota/);assert.equal(JSON.stringify(p.data.draft),before)
+})

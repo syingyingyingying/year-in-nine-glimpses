@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P42 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P43 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P43 | Find and select photos without scrolling through the whole year
+- Filter the photo library by unlinked, linked, selected, no caption, focus/star, or missing. Counts and original caption numbers stay consistent; selection survives changing filters and restarting the draft.
+- Select only eligible visible photos at once, or deselect just the visible selection. Hidden selection is explicitly counted and retained. A photo already linked to another story cannot accidentally enter a new story, and incomplete selections are not silently discarded.
+- A mocked native-entry 60-photo workflow selected the remaining 44 unlinked images in one action rather than 44 taps. All 60 survive planning in their original order without duplicate or changed story text. 64 tests passed; original rendering regressions passed, real-device UI pending.
 
 ### P42 | Replace a photo without rebuilding the story
 - Replace a specific photo from the album in the mobile studio. The story and photo order, selected slot, and emphasis survive; explicitly choose to retain or clear the old caption. The new local copy is verified before switching.

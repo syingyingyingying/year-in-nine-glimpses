@@ -48,3 +48,12 @@
 .focus-chip{min-height:44rpx;padding:8rpx 4rpx;text-align:center;font-size:22rpx;color:#496352;border-top:1rpx solid #e2ded3;box-sizing:border-box}.focus-active{font-weight:650;background:#f1d8bd;color:#753d28}.focus-action{font-size:23rpx;line-height:1.45;padding:12rpx 4rpx}
 
 .photo-quick-actions{gap:0;align-items:stretch}.replace-chip,.photo-quick-actions .focus-chip{flex:1;min-width:0;min-height:44rpx;padding:8rpx 0;text-align:center;box-sizing:border-box;border-top:1rpx solid #e2ded3;font-size:22rpx}.replace-chip{color:#285741;border-right:1rpx solid #e2ded3;background:#fffdf8}
+
+.photo-filter-panel{margin-top:20rpx;border-top:1rpx solid #e2ded3;padding-top:18rpx}
+.photo-filters{display:flex;flex-wrap:wrap;gap:10rpx}
+.filter-chip{border:1rpx solid #d9ded0;border-radius:28rpx;background:#f4f3eb;color:#435f50;padding:12rpx 17rpx;font-size:23rpx;line-height:1.3}
+.filter-active{background:#285741;color:white;border-color:#285741;font-weight:600}
+.filter-action{font-size:23rpx;line-height:1.4;padding:13rpx 4rpx;white-space:normal}
+.filter-empty{padding:20rpx 12rpx;background:#f1f3eb;border-radius:12rpx;text-align:center;color:#657367;font-size:24rpx}
+.photo-story{padding:6rpx 9rpx;min-height:34rpx;box-sizing:border-box;font-size:19rpx;color:#285741;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.photo-locked{color:#785140;background:#f3e7d3}.badge-missing{color:#a64d38}

@@ -25,7 +25,7 @@
    <button wx:if="{{draft.replaceUndo}}" class="soft" disabled="{{busy||blocked}}" bindtap="undoReplace">撤销上次换图（恢复原图和图注）</button>
    <button class="soft" disabled="{{busy||blocked}}" bindtap="toggleCaptions">{{captionMode?'完成图注编辑':'批量写图注（可选）'}}</button>
    <block wx:if="{{captionMode}}">
-    <text class="hint">每张照片最多24字。也可把已有说明按下方照片编号粘贴，一次填写；不会覆盖不同的已写图注。</text>
+    <text class="hint">每张照片最多24字。也可把已有说明按照片原编号粘贴（筛选不会改变编号），一次填写；不会覆盖不同的已写图注。</text>
     <textarea class="input smalltextarea" maxlength="-1" value="{{batchCaptionText}}" bindinput="inputCaptionBatch" placeholder="1. 海边看日落&#10;2. 奶茶投喂"/>
     <button class="accent" disabled="{{busy||blocked}}" bindtap="applyCaptionBatch">按编号填入图注</button>
    </block>
@@ -33,13 +33,26 @@
     <button class="soft flex focus-action" disabled="{{busy||blocked}}" data-enabled="{{true}}" bindtap="setGroupFocus">已选 {{selected.length}} 张设重点</button>
     <button class="soft flex focus-action" disabled="{{busy||blocked}}" data-enabled="{{false}}" bindtap="setGroupFocus">取消重点</button>
    </view>
+   <view wx:if="{{draft.photos.length}}" class="photo-filter-panel">
+    <view class="photo-filters">
+     <view wx:for="{{photoFilters}}" wx:key="key" class="filter-chip {{photoFilter===item.key?'filter-active':''}}" data-key="{{item.key}}" bindtap="filterPhotos">{{item.label}} {{item.count}}</view>
+    </view>
+    <view class="label">显示 {{visibleTiles.length}} 张 · 已选 {{selected.length}} 张<text wx:if="{{hiddenSelected}}">（筛选外 {{hiddenSelected}} 张）</text></view>
+    <view class="row">
+     <button class="soft flex filter-action" disabled="{{busy||blocked||!selectableCount}}" bindtap="selectVisible">选中可关联 {{selectableCount}} 张</button>
+     <button class="soft flex filter-action" disabled="{{busy||blocked||!visibleSelected}}" bindtap="deselectVisible">取消可见 {{visibleSelected}} 张</button>
+    </view>
+    <text class="hint">筛选不取消选择；批量选中按原照片顺序追加，仅选未关联或正在编辑的回忆照片。取消只影响当前可见照片，筛选外已选照片保留。</text>
+    <view wx:if="{{!visibleTiles.length}}" class="filter-empty">这一类暂时没有照片 · 可切换筛选继续整理</view>
+   </view>
    <view class="grid {{captionMode?'caption-grid':''}}">
-    <view class="tile {{item.selected?'chosen':''}}" wx:for="{{tiles}}" wx:key="id">
+    <view class="tile {{item.selected?'chosen':''}}" wx:for="{{visibleTiles}}" wx:key="id">
      <image class="thumb" mode="aspectFit" src="{{item.path}}" data-id="{{item.id}}" bindtap="togglePhoto"/>
-     <view class="tilebar"><text wx:if="{{captionMode}}" class="caption-index">{{index+1}}</text><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
+     <view class="tilebar"><text wx:if="{{captionMode}}" class="caption-index">{{item.number}}</text><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.missing}}" class="badge badge-missing">缺图</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
       <text class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
       <text class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
      </view>
+     <view wx:if="{{item.assigned}}" class="photo-story {{item.selectable?'':'photo-locked'}}">{{item.selectable?'本回忆':item.storyName}}</view>
      <view class="row photo-quick-actions"><view class="replace-chip" data-id="{{item.id}}" bindtap="replacePhoto">换图</view><view class="focus-chip {{item.groupFocus?'focus-active':''}}" data-id="{{item.id}}" bindtap="setGroupFocus">{{item.groupFocus?'✓ 重点图':'设重点'}}</view></view>
      <input wx:if="{{captionMode}}" class="caption-input" maxlength="24" data-id="{{item.id}}" value="{{item.caption||''}}" bindblur="changeCaption" placeholder="写这张图的小故事"/>
     </view>
