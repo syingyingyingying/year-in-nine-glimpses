@@ -75,6 +75,25 @@ function splitGroups(d){
  if(others.length)groups.push({key:'unlinked',title:'生活碎片',quote:'',theme:'scrapbook',photos:others})
  return groups
 }
+// Explicit author-provided section labels, not inferred seasons, dates, or feelings.
+function grammar(parts){
+ if(parts.some(p=>p.continued))return ''
+ const seasons=['春','夏','秋','冬']
+ const prefix=(title)=>String(title).match(/^([春夏秋冬])(?:天|季)?(?=[｜|：:·\s]|$)/)?.[1]
+ if(parts.length===4&&parts.every((p,i)=>prefix(p.title)===seasons[i]))return 'four-seasons'
+ if(parts.length===2&&/^A面(?=[｜|：:·\s]|$)/i.test(parts[0].title)&&/^B面(?=[｜|：:·\s]|$)/i.test(parts[1].title))return 'contrast-pair'
+ return ''
+}
+function semanticSavings(groups){
+ let saving=0
+ for(let i=0;i<groups.length;){
+  const four=groups.slice(i,i+4),two=groups.slice(i,i+2)
+  if(grammar(four)==='four-seasons'&&four.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){saving+=3;i+=4}
+  else if(grammar(two)==='contrast-pair'&&two.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){saving++;i+=2}
+  else i++
+ }
+ return saving
+}
 // Pack adjacent memories into a finite number of pages, with explicit section
 // boundaries. No merging of quotes, no inferred dates, no repeated photos.
 function compactPlan(groups,count,scope,title,reflection){
@@ -95,12 +114,14 @@ function compactPlan(groups,count,scope,title,reflection){
  for(let k=1;k<=count;k++)for(let end=k;end<=Math.min(k*capacity,n);end++){
    for(let start=Math.max(k-1,end-capacity);start<end;start++){
      const prior=dp[k-1][start];if(!prior)continue
-     const parts=sections(start,end);if(parts.length>limit)continue
+     const parts=sections(start,end)
+     const split=end<n&&flat[end-1].g.key===flat[end].g.key
+     const special=!split?grammar(parts):''
+     if(parts.length>limit&&special!=='four-seasons')continue
      // Splitting a story is a last resort. Balance use of each page while
      // preferring compact, readable groups and avoiding gratuitous continuations.
-     const split=end<n&&flat[end-1].g.key===flat[end].g.key
      const letters=parts.reduce((sum,p)=>sum+Array.from(p.title+p.quote).length,0)
-     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05
+     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05-(special==='four-seasons'?16:special==='contrast-pair'?6:0)
      if(!dp[k][end]||cost<dp[k][end].cost)dp[k][end]={cost,prev:start}
    }
  }
@@ -108,7 +129,9 @@ function compactPlan(groups,count,scope,title,reflection){
  const pages=[];let end=n
  for(let k=count;k>0;k--){
    const start=dp[k][end].prev,parts=sections(start,end),photos=parts.flatMap(p=>p.photos)
-   pages.unshift({theme:parts.length===1?parts[0].theme:'scrapbook',group:'compact',title:'',quote:'',photos,heroId:(photos.find(p=>p.priority)||photos[0]).id,sections:parts,refl:''})
+   const complete=end===n||flat[end-1].g.key!==flat[end].g.key
+   const semantic=complete?grammar(parts):''
+   pages.unshift({grammar:semantic,theme:semantic==='four-seasons'?'season':parts.length===1?parts[0].theme:'scrapbook',group:'compact',title:'',quote:'',photos,heroId:(photos.find(p=>p.priority)||photos[0]).id,sections:parts,refl:''})
    end=start
  }
  pages[0].title=clean(title)||SCOPES[scope]+'回忆'
@@ -124,7 +147,7 @@ function verifyPages(pages,d){
 function plan(d){
  validate(d);if(!d.photos.length)throw Error('先选择照片')
  const groups=splitGroups(d), min=groups.reduce((s,g)=>s+Math.ceil(g.photos.length/PER_PAGE),0)
- const count=d.count||Math.min(min,9)
+ const count=d.count||Math.min(min-semanticSavings(groups),9)
  const lower=Math.ceil(d.photos.length/PER_PAGE)
  if(count<lower||count>d.photos.length)throw Error('这批照片适合 '+lower+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；每张最多 '+PER_PAGE+' 张照片，不会删掉素材')
  if(count<min){
@@ -228,4 +251,4 @@ function layout(page,rect){
  if(!best)throw Error('这页无法安全排版，请增加张数')
  return best
 }
-module.exports={initial,validate,clone,upsertMemory,setCaption,setCaptionsFromText,removePhoto,theme,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={initial,validate,clone,upsertMemory,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

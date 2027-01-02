@@ -1,6 +1,6 @@
 // Platform-neutral Canvas 2D drawing. WX adapter supplies decoded local images.
 const {layout,THEMES,RATIOS}=require('./planner')
-const {palette,samplePhotos}=require('./palette')
+const {palette,samplePhotos,contrast}=require('./palette')
 const FAMILIES={'serif':'"Songti SC","Noto Serif CJK SC","PingFang SC",serif','sans-serif':'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'}
 function font(ctx,family,size,weight='normal'){ctx.font=weight+' '+size+'px '+(FAMILIES[family]||family)}
 function wrap(ctx,text,maxWidth,size,family,weight='normal'){
@@ -101,7 +101,7 @@ function compactGeometry(ctx,page,ratio,images){
  const top=statsY+(stats.length?62:6)
  const foot=wrap(ctx,page.refl,w-24,33,t.font)
  const bottom=H-36-(foot.length?foot.length*42+18:0)
- const sourceParts=page.sections.map(part=>({...part,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
+ const sourceParts=page.sections.map((part,index)=>({...part,index,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
  function measurePart(part,width){
    const style=THEMES[part.theme],title=wrap(ctx,part.title,width-56,48,style.font,'bold')
    const quote=wrap(ctx,part.quote,width-56,34,'sans-serif')
@@ -117,8 +117,57 @@ function compactGeometry(ctx,page,ratio,images){
    const coverage=area/(w*(bottom-top))
    const panelArea=result.reduce((sum,p)=>sum+p.w*p.h,0),photoCount=result.reduce((sum,p)=>sum+p.photos.length,0)
    const imbalance=result.reduce((sum,p)=>sum+Math.abs(p.w*p.h/panelArea-p.photos.length/photoCount),0)
-   const score=coverage+.38*Math.min(1,smallest/220)-.12*imbalance
+   const hero=result.reduce((sum,p)=>sum+p.grid.heroRelative,0)/result.length
+   const score=coverage+.38*Math.min(1,smallest/220)-.12*imbalance+(page.grammar ? .22*hero : 0)
    if(!best||(smallest>=120&&best.smallest<120)||((smallest>=120)===(best.smallest>=120)&&score>best.score))best={parts:result,smallest,coverage,score,composition}
+ }
+ // A true story grammar: the four labeled seasons share a four-panel spread.
+ // The horizontal and vertical proportions may vary, but their reading order
+ // remains spring/summer on top, autumn/winter below. Text bands stay distinct.
+ if(page.grammar==='four-seasons'){
+   const gutter=24
+   for(const topSplit of [.40,.45,.5,.55,.60])for(const bottomSplit of [.40,.45,.5,.55,.60])for(const vertical of [.42,.5,.58]){
+     const split=[topSplit,bottomSplit]
+     const row=[(bottom-top-gutter)*vertical,(bottom-top-gutter)*(1-vertical)]
+     const result=[];let failed=false
+     for(let i=0;i<4;i++){
+       const c=i%2,r=Math.floor(i/2),col=[(w-gutter)*split[r],(w-gutter)*(1-split[r])],px=x+(c?col[0]+gutter:0),py=top+(r?row[0]+gutter:0)
+       const pw=col[c],ph=row[r],p=measurePart(sourceParts[i],pw)
+       const photoHeight=ph-p.headHeight-14
+       if(photoHeight<120){failed=true;break}
+       try{const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight});result.push({...p,x:px,y:py,w:pw,h:ph,grid})}catch(_){failed=true;break}
+     }
+     if(!failed)consider(result,'season-quadrants')
+   }
+   if(!best||best.smallest<120)throw Error('四季回忆在当前比例过密，请增加成品张数或精简文字；不会丢弃照片和图注')
+   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
+ }
+ // The author explicitly chose A and B, so a real side-by-side visual
+ // comparison is appropriate. The central gutter belongs to the VS badge.
+ if(page.grammar==='contrast-pair'){
+   const gutter=58
+   for(const f of [.40,.45,.50,.55,.60]){
+     const widths=[(w-gutter)*f,(w-gutter)*(1-f)],result=[];let left=x,failed=false
+     for(let i=0;i<2;i++){
+       const pw=widths[i],p=measurePart(sourceParts[i],pw),height=bottom-top,ph=height-p.headHeight-14
+       if(ph<145){failed=true;break}
+       try{const grid=layout({...p,minSide:120},{x:left+10,y:top+p.headHeight,w:pw-20,h:ph});result.push({...p,x:left,y:top,w:pw,h:height,grid});left+=pw+gutter}catch(_){failed=true;break}
+     }
+     if(!failed)consider(result,'contrast-columns')
+   }
+   // Also compare top/bottom for short and wide photos. The selected layout
+   // prioritizes photo area, readable side length, and starred main images.
+   for(const f of [.42,.46,.5,.54,.58]){
+     const heights=[(bottom-top-gutter)*f,(bottom-top-gutter)*(1-f)],result=[];let py=top,failed=false
+     for(let i=0;i<2;i++){
+       const p=measurePart(sourceParts[i],w),ph=heights[i]-p.headHeight-14
+       if(ph<120){failed=true;break}
+       try{const grid=layout({...p,minSide:120},{x:x+10,y:py+p.headHeight,w:w-20,h:ph});result.push({...p,x,y:py,w,h:heights[i],grid});py+=heights[i]+gutter}catch(_){failed=true;break}
+     }
+     if(!failed)consider(result,'contrast-bands')
+   }
+   if(!best||best.smallest<120)throw Error('A/B 对照在当前比例过密，请增加成品张数或缩短文字；素材不会丢失')
+   return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
  }
  // Compare vertical sections and two-column story spreads. Each receives its
  // own measured text and photos; not just a colored outline around a grid.
@@ -155,13 +204,37 @@ function compactGeometry(ctx,page,ratio,images){
  if(!best||best.smallest<120)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
  return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
 }
+const seasonalRoles=[
+ ['#eaf4d5','#214d29','#e64f83','#cada9a'], // spring
+ ['#fff0cf','#72350f','#f4aa1d','#f5ce83'], // summer
+ ['#e6f2f9','#124663','#ef654a','#b7d8e9'], // autumn
+ ['#fff0f3','#6d304e','#e54378','#f0c9d6']  // winter
+]
+function seasonStyle(i){
+ const [paper,ink,accent,panel]=seasonalRoles[i]
+ if(contrast(ink,paper)<4.5||contrast(ink,panel)<4.5)throw Error('四季标题对比度不足')
+ return {...THEMES.season,paper,ink,accent,panel,headingBg:ink,headingInk:paper,paletteName:['春·新绿','夏·暖阳','秋·晴蓝','冬·繁花'][i]}
+}
+function contrastStyle(i,theme){
+ const colors=i===0?['#fff0d9','#71374c','#e64c77','#f5ccd4']:['#e8f4fb','#173e61','#e6ae18','#c8e0ed']
+ const [paper,ink,accent,panel]=colors
+ return {...THEMES[theme],paper,ink,accent,panel,headingBg:ink,headingInk:paper,paletteName:i===0?'A面·暖色':'B面·冷色'}
+}
+function drawComparisonBadge(ctx,g){
+ const a=g.parts[0],b=g.parts[1],vertical=g.composition==='contrast-bands'
+ const cx=vertical?g.W/2:(a.x+a.w+b.x)/2,cy=vertical?(a.y+a.h+b.y)/2:(a.y+a.h/2)
+ const r=23;ctx.fillStyle='#fff7e3';ctx.fillRect(cx-r,cy-r,r*2,r*2)
+ ctx.strokeStyle='#3c2847';ctx.lineWidth=2;ctx.strokeRect(cx-r,cy-r,r*2,r*2)
+ font(ctx,'sans-serif',27,'bold');ctx.fillStyle='#3c2847';ctx.textBaseline='top'
+ ctx.fillText('VS',cx-ctx.measureText('VS').width/2,cy-17)
+}
 function renderCompact(ctx,page,ratio,images,scratch){
  const g=compactGeometry(ctx,page,ratio,images),{W,H}=g
  // The largest story owns the outer paper; independent section palettes
  // remain visible. Keep the measured page font so geometry never shifts.
  const lead=page.sections.reduce((a,b)=>b.photos.length>a.photos.length?b:a)
- const t={...palette(lead.theme,samplePhotos(scratch,lead.photos,images,lead.heroId)),font:THEMES[page.theme].font}
- paper(ctx,t,lead.theme,W,H)
+ const t=page.grammar==='four-seasons'?{...THEMES.season,headingBg:'#315447',headingInk:'#f5f3e3',paletteName:'四季画册'}:{...palette(lead.theme,samplePhotos(scratch,lead.photos,images,lead.heroId)),font:THEMES[page.theme].font}
+ paper(ctx,t,page.grammar==='four-seasons'?'season':lead.theme,W,H)
  if(g.headings.length){
    ctx.fillStyle=t.headingBg;ctx.fillRect(42,24,W-84,g.headings.length*(g.headingSize+9)+15)
    ctx.fillStyle=t.accent;ctx.fillRect(W-54,24,12,g.headings.length*(g.headingSize+9)+15)
@@ -172,7 +245,7 @@ function renderCompact(ctx,page,ratio,images,scratch){
    g.stats.forEach((s,i)=>{ctx.fillStyle=t.panel;ctx.fillRect(54+i*cell,g.statsY,cell-9,48);text(ctx,[s],64+i*cell,g.statsY+5,32,'sans-serif',t.ink,'bold')})
  }
  for(const part of g.parts){
-   const s=palette(part.theme,samplePhotos(scratch,part.photos,images,part.heroId))
+   const s=page.grammar==='four-seasons'?seasonStyle(part.index):page.grammar==='contrast-pair'?contrastStyle(part.index,part.theme):palette(part.theme,samplePhotos(scratch,part.photos,images,part.heroId))
    ctx.fillStyle=s.paper;ctx.fillRect(part.x,part.y,part.w,part.h)
    const bandH=part.titleLines.length*57+10
    ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,part.w-24,bandH)
@@ -181,11 +254,12 @@ function renderCompact(ctx,page,ratio,images,scratch){
    let y=text(ctx,part.titleLines,part.x+28,part.y+16,48,s.font,s.headingInk,'bold')
    if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,34,'sans-serif',s.ink)
    for(const b of part.grid.boxes){
-      photoFrame(ctx,b,part.theme,s,b.id===part.heroId)
+      photoFrame(ctx,b,page.grammar==='four-seasons'?'season':part.theme,s,b.id===part.heroId)
       ctx.drawImage(images[b.id],b.photo.x,b.photo.y,b.photo.w,b.photo.h)
       drawCaption(ctx,b,s)
    }
  }
+ if(page.grammar==='contrast-pair')drawComparisonBadge(ctx,g)
  if(g.foot.length)text(ctx,g.foot,54,g.bottom+14,33,t.font,t.ink)
  return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:g.composition,sectionCount:g.parts.length,palette:t.paletteName}
 }
@@ -230,4 +304,4 @@ function render(ctx,page,ratio,images,scratch){
  if(foot.length)text(ctx,foot,54,roof+20,33,t.font,t.ink)
  return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName}
 }
-module.exports={render,wrap,preflight}
+module.exports={render,wrap,preflight,seasonStyle,contrastStyle}

@@ -1,0 +1,61 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const P=require('../../miniprogram/core/planner'),R=require('../../miniprogram/core/render')
+function fixture(titles,n){
+ let d=P.initial();d.title='自己的回忆';d.reflection='还想记住这些瞬间'
+ d.photos=Array.from({length:n},(_,i)=>({path:'img'+i,id:'p'+i,hash:'hash'+i,width:i%2?760:1100,height:i%2?1000:720,caption:'照片'+(i+1),priority:i%2===0}))
+ const g=n/titles.length
+ titles.forEach((title,i)=>{d=P.upsertMemory(d,{id:'m'+i,title,text:'属于这一段的原话',photoIds:d.photos.slice(i*g,(i+1)*g).map(p=>p.id)})})
+ return d
+}
+function capture(p,ratio){
+ const [W,H]=P.RATIOS[ratio],calls=[]
+ const ctx={measureText(s){return {width:Array.from(s).length*parseInt(this.font.match(/(\d+)px/)[1])}},fillText(s,x,y){const h=parseInt(this.font.match(/(\d+)px/)[1]),w=this.measureText(s).width;assert.ok(x>=0&&x+w<=W+1&&y>=0&&y+h<=H+1);calls.push({type:'text',s,x,y,w,h})},drawImage(im,x,y,w,h){assert.ok(Math.abs(w/h-im.width/im.height)<1e-6);calls.push({type:'photo',id:im.id,x,y,w,h})}}
+ for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{}
+ R.preflight(ctx,[p],ratio)
+ const r=R.render(ctx,p,ratio,Object.fromEntries(p.photos.map(x=>[x.id,x])))
+ const photos=calls.filter(c=>c.type==='photo')
+ assert.deepEqual(photos.map(x=>x.id),p.photos.map(x=>x.id))
+ for(const a of photos)for(const b of calls.filter(b=>b!==a))assert.ok(a.x>=b.x+b.w-1e-5||b.x>=a.x+a.w-1e-5||a.y>=b.y+b.h-1e-5||b.y>=a.y+a.h-1e-5,'overlap')
+ return {r,photos,calls}
+}
+test('explicit ordered seasons automatically create four independent panels in both aspect ratios',()=>{
+ const d=fixture(['春｜散步','夏｜毕业','秋｜旅行','冬｜看花'],8),pages=P.plan(d)
+ assert.equal(pages.length,1);const page=pages[0];assert.equal(page.grammar,'four-seasons')
+ assert.equal(page.sections.length,4)
+ for(const ratio of Object.keys(P.RATIOS)){
+  const {r,photos,calls}=capture(page,ratio)
+  assert.equal(r.composition,'season-quadrants');assert.ok(r.minPhotoSide>=120)
+  const centers=page.sections.map(s=>s.photos.map(p=>photos.find(b=>b.id===p.id)).map(b=>[b.x+b.w/2,b.y+b.h/2]))
+  assert.ok(Math.max(...centers[0].map(c=>c[0]))<Math.min(...centers[1].map(c=>c[0])))
+  assert.ok(Math.max(...centers[0].map(c=>c[1]))<Math.min(...centers[2].map(c=>c[1])))
+  assert.deepEqual(calls.filter(x=>x.type==='text'&&x.s.startsWith('属于')).length,4)
+ }
+ const colors=[0,1,2,3].map(i=>R.seasonStyle(i).paper);assert.equal(new Set(colors).size,4)
+})
+test('season names are not inferred from mentions, missing labels, unordered seasons or split stories',()=>{
+ for(const titles of [['看春花','夏｜毕业','秋｜旅行','冬｜看花'],['春｜散步','秋｜旅行','夏｜毕业','冬｜看花']]){
+  const d=fixture(titles,8);assert.ok(P.plan(d).every(p=>!p.grammar))
+  assert.throws(()=>P.plan({...d,count:1}),/回忆较多/)
+ }
+ const dense=fixture(['春｜散步','夏｜毕业','秋｜旅行','冬｜看花'],12)
+ assert.ok(P.plan(dense).every(p=>p.grammar!=='four-seasons'))
+})
+test('explicit A/B comparison keeps both groups separate, and prints VS without covering any photo',()=>{
+ const d=fixture(['A面｜认真工作','B面｜出去玩'],6)
+ const p=P.plan(d)[0];assert.equal(p.grammar,'contrast-pair')
+ for(const ratio of Object.keys(P.RATIOS)){
+  const {r,calls}=capture(p,ratio)
+  assert.ok(['contrast-columns','contrast-bands'].includes(r.composition))
+  assert.equal(calls.filter(x=>x.s==='VS').length,1)
+ }
+ assert.equal(P.plan({...d,count:2}).length,2)
+ const a=R.contrastStyle(0,'travel'),b=R.contrastStyle(1,'travel'),C=require('../../miniprogram/core/palette');assert.notEqual(a.paper,b.paper);for(const t of [a,b])assert.ok(C.contrast(t.ink,t.paper)>=4.5&&C.contrast(t.ink,t.panel)>=4.5)
+})
+test('ordinary stories preserve existing behavior and longer season quotes do not disappear',()=>{
+ const d=fixture(['春｜出门','夏｜毕业','秋｜旅行','冬｜看花'],8)
+ d.memories[0].text='长的话'.repeat(200)
+ const p=P.plan({...d,count:1})[0]
+ assert.throws(()=>capture(p,'3:4'),/过密/)
+ assert.equal(P.plan({...d,count:2}).flatMap(p=>p.photos).length,8)
+ assert.equal(P.grammar([{title:'A面｜生活'},{title:'朋友'}]),'')
+})
