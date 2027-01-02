@@ -89,3 +89,35 @@ test('rendered decorations do not change photo coordinates or texts and are skip
  try{O.placements=()=>[];const after=run();assert.deepEqual(before.calls,after.calls);assert.equal(before.result.coverage,after.result.coverage);assert.equal(before.result.minPhotoSide,after.result.minPhotoSide);assert.ok(before.result.decorations.length>0)}
  finally{O.placements=original}
 })
+
+test('explicit colorway overrides sampled hue, all choices retain accessible text roles',()=>{
+ for(const [theme,choices] of Object.entries(C.sets)){
+  for(const c of choices){
+   const s=C.palette(theme,Array(12).fill(1/12),c[0])
+   assert.equal(s.paletteName,c[0])
+   for(const [fg,bg] of [[s.ink,s.paper],[s.ink,s.panel],[s.headingInk,s.headingBg],[s.accentInk,s.paper]])assert.ok(C.contrast(fg,bg)>=4.5)
+  }
+  assert.equal(C.palette(theme,null,'invalid').paletteName,choices[0][0])
+ }
+})
+test('manual palette leaves all measured photo geometry, original content and typography unchanged',()=>{
+ const d={...P.initial(),photos:[{id:'a',path:'a',hash:'a',width:1000,height:700,caption:'原话'},{id:'b',path:'b',hash:'b',width:700,height:1000}],title:'自己的故事'}
+ const p=P.plan(d)[0],names=P.pagePalettes(p).map(x=>x.name),run=page=>{
+  const records=[],ctx={measureText(s){return {width:Array.from(s).length*parseInt(this.font.match(/(\d+)px/)[1])}},fillText(...a){records.push(['text',...a])},drawImage(...a){records.push(['photo',...a])}}
+  for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{}
+  const h=R.render(ctx,page,'9:16',Object.fromEntries(p.photos.map(x=>[x.id,x])))
+  return {records,geometry:[h.coverage,h.minPhotoSide,h.composition],palette:h.palette}
+ }
+ const base=run(p)
+ for(const name of names.slice(1)){
+  const n=P.setPagePalette(d,p,name),result=run(n.page)
+  assert.equal(result.palette,name);assert.deepEqual(result.records,base.records);assert.deepEqual(result.geometry,base.geometry)
+  assert.equal(P.plan(n.draft)[0].paletteChoice,name)
+  assert.equal(P.plan({...n.draft,ratio:'3:4'})[0].paletteChoice,undefined)
+  assert.equal(P.plan({...n.draft,photos:n.draft.photos.map((x,i)=>i===0?{...x,hash:'new'}:x)})[0].paletteChoice,undefined)
+  assert.ok(P.splitProblemPage([n.page],0).every(x=>!x.paletteChoice))
+  const reset=P.setPagePalette(n.draft,n.page,'');assert.equal(reset.draft.pagePaletteChoices.length,0);assert.deepEqual(run(reset.page),base)
+ }
+ assert.throws(()=>P.setPagePalette(d,p,'invalid'),/不支持/)
+ assert.deepEqual(P.pagePalettes({...p,sections:[{}]}),[])
+})

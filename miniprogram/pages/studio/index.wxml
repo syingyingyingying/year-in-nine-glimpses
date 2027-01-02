@@ -199,6 +199,15 @@
    <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="switchPageLayout">{{alternateChosen?'恢复推荐构图':'试试另一种构图'}}</button>
    <text class="hint">{{alternateApplied?'另一种构图 · 已保存在草稿，可恢复推荐。':alternateChosen?'素材已变，暂时采用安全推荐构图，可清除旧偏好。':'同一组照片与原话，尝试不同阅读动线；不裁图、不重排故事。'}}</text>
   </view>
+  <view wx:if="{{pagePalettes.length}}" class="page-color-panel">
+   <text class="label">本页配色 · 保留原图色彩</text>
+   <view class="page-color-choices">
+    <button wx:for="{{pagePalettes}}" wx:key="name" class="palette-chip {{pagePaletteChoice===item.name?'palette-current':''}}" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" data-name="{{item.name||'auto'}}" bindtap="changePagePalette">
+     <view wx:if="{{item.colors.length}}" class="palette-swatches"><view wx:for="{{item.colors}}" wx:for-item="color" wx:key="*this" class="palette-swatch" style="background-color:{{color}}"></view></view>
+     <text>{{item.label}}{{pagePaletteChoice===item.name?' ✓':''}}</text>
+    </button>
+   </view>
+  </view>
   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="openPageCopy">✎ {{copyCustomized?'已精修本页文案 · 可恢复':'直接修改本页文案'}}</button>
   <view wx:if="{{pageCopyOpen}}" class="page-caption-panel">
    <view class="section">精修第 {{pageIndex+1}} 张文案</view>

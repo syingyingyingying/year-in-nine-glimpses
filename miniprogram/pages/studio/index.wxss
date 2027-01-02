@@ -98,3 +98,12 @@
 .batch-story{margin:18rpx 0;padding:18rpx;border:1rpx solid #d7d9c5;border-radius:15rpx;background:#f5f7ef}.batch-story-item{border-top:1rpx solid #d6dccb;padding:14rpx 0}.batch-story-proof{margin-top:18rpx}.batch-story .order-chip{white-space:normal;overflow-wrap:anywhere}
 
 .copy-field{margin-top:14rpx}.copy-input{min-height:90rpx;height:112rpx;line-height:1.5;padding:12rpx;box-sizing:border-box;width:100%}
+
+/* A visual, reversible choice, not an arbitrary color picker. */
+.page-color-panel{margin:14rpx 0;padding:14rpx;background:#fffdf8;border:1rpx solid #e3dfd3;border-radius:16rpx}
+.page-color-panel .label{margin:0 0 10rpx}
+.page-color-choices{display:flex;gap:8rpx;flex-wrap:wrap}
+.palette-chip{flex:1 1 27%;min-width:0;margin:0;padding:10rpx 5rpx;line-height:1.4;font-size:22rpx;color:#344c3d;background:#f4f2e9;border:2rpx solid transparent;border-radius:10rpx}
+.palette-current{border-color:#285741;background:#e1ebd7;font-weight:650}
+.palette-swatches{display:flex;justify-content:center;gap:3rpx;margin-bottom:5rpx}
+.palette-swatch{width:26rpx;height:26rpx;border:1rpx solid rgba(0,0,0,.12);border-radius:50%}

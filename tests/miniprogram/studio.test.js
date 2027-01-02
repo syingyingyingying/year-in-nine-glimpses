@@ -968,3 +968,27 @@ test('failed geometry preflight leaves current page copy and receipts available 
  finally{R.preflight=original}
  await p.applyPageCopy();assert.equal(p.pages[0].title,'准备应用的新标题');assert.equal(p.data.pageCopyOpen,false)
 })
+
+test('page color chips edit the current poster only, persist, and restore auto without album writes',async()=>{
+ const w=sampleMock();let p=page(w);await p.startSample();await p.buildProof()
+ await p.jumpPage({currentTarget:{dataset:{index:1}}})
+ await p.jumpPage({currentTarget:{dataset:{index:0}}})
+ const other=JSON.stringify(p.pages.slice(1)),review=JSON.stringify(p.data.reviewPages.slice(1)),ms=JSON.stringify(p.data.draft.memories),name=p.data.pagePalettes[2].name
+ await p.changePagePalette({currentTarget:{dataset:{name}}})
+ assert.equal(p.data.pagePaletteChoice,name);assert.equal(p.data.ready,true);assert.match(p.data.status,new RegExp(name));assert.equal(p.data.reviewPages[0].proof,'')
+ assert.equal(JSON.stringify(p.pages.slice(1)),other);assert.equal(JSON.stringify(p.data.reviewPages.slice(1)),review);assert.equal(JSON.stringify(p.data.draft.memories),ms);assert.equal(w.saved.length,0)
+ p=page(w);await p.begin();assert.equal(p.data.pagePaletteChoice,name)
+ await p.changePagePalette({currentTarget:{dataset:{name:''}}});assert.equal(p.data.pagePaletteChoice,'');assert.equal(p.data.draft.pagePaletteChoices.length,0)
+})
+test('palette change cancellation, preflight and write failures cannot invalidate existing output',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();await p.begin();await p.saveImage();await p.buildProof()
+ const before=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages),old=p.pages[0],name=p.data.pagePalettes[2].name,event={currentTarget:{dataset:{name}}}
+ const show=w.showModal,write=w.setStorageSync,R=require('../../miniprogram/core/render'),pre=R.preflight
+ w.showModal=o=>o.success?.({confirm:false});await p.changePagePalette(event)
+ assert.equal(JSON.stringify(p.data.draft),before);assert.equal(JSON.stringify(p.data.reviewPages),review)
+ w.showModal=show;w.setStorageSync=()=>{throw Error('quota')};await p.changePagePalette(event);assert.equal(p.pages[0],old);assert.equal(JSON.stringify(p.data.reviewPages),review)
+ w.setStorageSync=write
+ try{R.preflight=()=>{throw Error('failed preflight')};await p.changePagePalette(event);assert.equal(JSON.stringify(p.data.draft),before);assert.equal(JSON.stringify(p.data.reviewPages),review)}
+ finally{R.preflight=pre}
+ await p.changePagePalette(event);assert.equal(p.data.pagePaletteChoice,name);assert.equal(w.saved.length,1);assert.equal(p.data.reviewPages[0].exportState,'pending')
+})

@@ -566,7 +566,7 @@ function preflight(ctx,pages,ratio){
 }
 function render(ctx,page,ratio,images,scratch){
  if(page.sections)return renderCompact(ctx,page,ratio,images,scratch)
- const [W,H]=RATIOS[ratio],t=palette(page.theme,samplePhotos(scratch,page.photos,images,page.heroId))
+ const [W,H]=RATIOS[ratio],t=palette(page.theme,page.paletteChoice?null:samplePhotos(scratch,page.photos,images,page.heroId),page.paletteChoice)
  paper(ctx,t,page.theme,W,H)
  let y=45
  const titleSize=Array.from(page.title).length<=11?84:65
