@@ -55,6 +55,7 @@ function clean(s){return String(s||'').trim().replace(/\s+/g,' ')}
 function pageCapacity(d){return d.dense===true?DENSE_PER_PAGE:PER_PAGE}
 function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
+ if(d.batchStory!==undefined&&(!d.batchStory||typeof d.batchStory.input!=='string'||!d.batchStory.input.trim()||Array.from(d.batchStory.input).length>8000||typeof d.batchStory.basis!=='string'||d.batchStory.basis.length>50000))throw Error('批量故事草稿无效')
  if(d.demo!==undefined&&typeof d.demo!=='boolean')throw Error('示例草稿标记无效')
  if(d.layoutChoices!==undefined&&(!Array.isArray(d.layoutChoices)||d.layoutChoices.length>48||new Set(d.layoutChoices).size!==d.layoutChoices.length||d.layoutChoices.some(k=>typeof k!=='string'||k.length>3000)))throw Error('构图偏好无效')
  if(d.dense!==undefined&&typeof d.dense!=='boolean')throw Error('密集模式设置无效')

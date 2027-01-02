@@ -1,5 +1,5 @@
 const P=require('../../core/planner'), L=require('../../core/local'), R=require('../../core/render')
-const Sample=require('../../core/sample')
+const Sample=require('../../core/sample'), Batch=require('../../core/batch_story')
 const PHOTO_FILTERS=[
  {key:'all',label:'全部',match:()=>true},
  {key:'unlinked',label:'未关联',match:p=>!p.assigned},
@@ -15,9 +15,9 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{alternateAvailable:false,alternateApplied:false,alternateChosen:false,highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{batchStoryOpen:false,batchStoryInput:'',batchStoryStale:false,batchStoryPreview:[],batchStoryCount:0,batchStoryPhotos:0,alternateAvailable:false,alternateApplied:false,alternateChosen:false,highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
-  try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||'',...this.highlightView(pending.highlight||'')});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
+  try{const d=L.read(wx),pending=d.pending||{};this.setData({batchStoryOpen:!!d.batchStory,editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||'',...this.highlightView(pending.highlight||'')});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
  refresh(d,selected=this.data.selected){
    const assigned=new Map();d.memories.forEach(m=>m.photoIds.forEach(id=>assigned.set(id,m)))
@@ -29,7 +29,9 @@ Page({
    const options=[{label:'请选择目标回忆'},{id:null,label:'移回生活碎片（未关联）'},...d.memories.map((m,i)=>({id:m.id,label:(i+1)+'. '+(m.title||'一段回忆')}))]
    const undoTransferAvailable=!!this.lastTransfer&&JSON.stringify(P.associationSnapshot(d))===JSON.stringify(this.lastTransfer.after)
    const perPage=P.pageCapacity(d),minPages=Math.ceil(d.photos.length/perPage)
-   this.setData({sampleAvailable:Sample.canStart(d),highlightSummary:P.highlightSummary(d),perPage,minPages,invalidCount:!!d.count&&(d.count<minPages||d.count>d.photos.length&&d.photos.length>0),storageMiB:Math.round(L.totalBytes(d)/1024/1024*10)/10,storyViews:d.memories.map(m=>({...m,highlightLabel:P.highlightLabel(m.highlight),styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
+   const stale=!!d.batchStory&&d.batchStory.basis!==Batch.basis(d)
+   if(stale)this.resetBatchPreview()
+   this.setData({batchStoryInput:d.batchStory?.input||'',batchStoryStale:stale,sampleAvailable:Sample.canStart(d),highlightSummary:P.highlightSummary(d),perPage,minPages,invalidCount:!!d.count&&(d.count<minPages||d.count>d.photos.length&&d.photos.length>0),storageMiB:Math.round(L.totalBytes(d)/1024/1024*10)/10,storyViews:d.memories.map(m=>({...m,highlightLabel:P.highlightLabel(m.highlight),styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
    orderedSelected:selected.map(id=>by.get(id)).filter(Boolean),undoOrder,draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles,missing,...this.photoView(tiles,this.data.photoFilter)})
  },
  // Filtering is a view, never a change to photo numbering or pending selection.
@@ -61,7 +63,7 @@ Page({
  },
  enterTransfer(){
    if(this.data.busy||this.data.blocked||this.data.transferMode)return
-   if(this.data.editing||this.data.memoryTitle||this.data.memoryText||this.data.memoryHighlight||this.data.selected.length||this.data.batchCaptionText){fail(Error('请先保存或取消未完成的回忆、选图及批量图注'));return}
+   if(this.data.batchStoryOpen||this.data.draft.batchStory||this.data.editing||this.data.memoryTitle||this.data.memoryText||this.data.memoryHighlight||this.data.selected.length||this.data.batchCaptionText){fail(Error('请先保存或取消未完成的回忆、选图及批量图注'));return}
    if(!this.data.draft.memories.length){fail(Error('请先保存至少一段回忆'));return}
    this.setData({transferMode:true,transferIds:[],photoFilter:'all',status:''});this.refresh(this.data.draft)
  },
@@ -93,7 +95,7 @@ Page({
    catch(e){fail(e)}
  },
  commit(d){L.write(wx,d);this.refresh(d)},
- keepPending(pending){const d=P.clone(this.data.draft);d.pending=pending;L.write(wx,d);this.setData({editing:pending?pending.editing:'',memoryTitle:pending?pending.title:'',memoryText:pending?pending.text:'',...this.highlightView(pending?.highlight||'')});this.refresh(d,pending?pending.selected:[])},
+ keepPending(pending){if(this.data.batchStoryOpen||this.data.draft.batchStory)throw Error('请先完成或退出批量故事编辑');const d=P.clone(this.data.draft);d.pending=pending;L.write(wx,d);this.setData({editing:pending?pending.editing:'',memoryTitle:pending?pending.title:'',memoryText:pending?pending.text:'',...this.highlightView(pending?.highlight||'')});this.refresh(d,pending?pending.selected:[])},
  highlightView(key){const index=Math.max(0,P.HIGHLIGHTS.findIndex(h=>h.key===key));return {memoryHighlight:P.HIGHLIGHTS[index].key,highlightIndex:index,highlightPrompt:P.HIGHLIGHTS[index].prompt}},
  working(overrides={}){return {editing:this.data.editing,title:this.data.memoryTitle,text:this.data.memoryText,selected:this.data.selected,...(this.data.memoryHighlight||this.data.draft.pending?.highlight!==undefined?{highlight:this.data.memoryHighlight}:{}),...overrides}},
  chooseHighlight(e){if(this.data.busy||this.data.blocked||this.data.transferMode)return;const choice=P.HIGHLIGHTS[Number(e.detail.value)];if(!choice)return;try{this.keepPending(this.working({highlight:choice.key}))}catch(e){fail(e);this.setData(this.highlightView(this.data.memoryHighlight))}},
@@ -107,6 +109,46 @@ Page({
  autoPages(){if(this.data.busy||this.data.blocked)return;try{const d=P.clone(this.data.draft);d.count=0;this.commit(d)}catch(e){fail(e)}},
  changeCount(e){if(this.data.busy||this.data.blocked)return;const value=e.detail.value.trim();const d=P.clone(this.data.draft);d.count=value?Number(value):0;try{this.commit(d)}catch(e){fail(e);this.setData({draft:this.data.draft})}},
  changeText(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d[e.currentTarget.dataset.key]=e.detail.value;try{this.commit(d)}catch(e){fail(e)}},
+ resetBatchPreview(){this.batchProof=null;this.setData({batchStoryPreview:[],batchStoryCount:0,batchStoryPhotos:0})},
+ startBatchStory(){
+  if(this.data.busy||this.data.blocked||this.data.transferMode||!this.data.draft.photos.length)return
+  if(Batch.pendingSingle(this.data.draft)||this.data.batchCaptionText){fail(Error('请先保存或取消当前选图、回忆或批量图注'));return}
+  this.resetBatchPreview();this.setData({batchStoryOpen:true})
+ },
+ inputBatchStory(e){
+  if(this.data.busy||this.data.blocked||!this.data.batchStoryOpen)return
+  try{this.commit(Batch.setInput(this.data.draft,e.detail.value));this.resetBatchPreview()}
+  catch(e){fail(e);this.refresh(this.data.draft)}
+ },
+ previewBatchStory(){
+  if(this.data.busy||this.data.blocked||!this.data.batchStoryOpen)return
+  try{const proof=Batch.preview(this.data.draft,L.missing(wx,this.data.draft));this.batchProof=proof;this.setData({batchStoryPreview:proof.records,batchStoryCount:proof.count,batchStoryPhotos:proof.photoCount})}
+  catch(e){this.resetBatchPreview();fail(e)}
+ },
+ async rebindBatchStory(){
+  if(this.data.busy||this.data.blocked||!this.data.batchStoryStale)return
+  this.setData({busy:true})
+  try{const r=await modal('照片编号或归属已改变。保留你写的文字，使用现在的编号重新核对？必须再看一次图文预览，尚不保存回忆。');if(!r.confirm)return
+   this.commit(Batch.setInput(this.data.draft,this.data.batchStoryInput,true));this.resetBatchPreview()
+  }catch(e){fail(e)}finally{this.setData({busy:false})}
+ },
+ async commitBatchStory(){
+  if(this.data.busy||this.data.blocked||!this.batchProof||!this.data.batchStoryOpen)return
+  this.setData({busy:true})
+  try{
+   const r=await modal('确认新增 '+this.batchProof.count+' 段回忆，关联 '+this.batchProof.photoCount+' 张已核对照片？现有回忆、图注和其他素材不变。');if(!r.confirm)return
+   const current=L.read(wx)
+   if(JSON.stringify(current)!==JSON.stringify(this.data.draft))throw Error('草稿已在别处更新，请重新打开后核对')
+   const n=Batch.commit(current,this.batchProof,L.uid,L.missing(wx,current))
+   L.write(wx,n);this.resetBatchPreview();this.setData({batchStoryOpen:false,status:'已一次保存 '+(n.memories.length-current.memories.length)+' 段回忆，其他照片与原话不变'});this.refresh(n)
+  }catch(e){fail(e)}finally{this.setData({busy:false})}
+ },
+ async cancelBatchStory(){
+  if(this.data.busy||this.data.blocked)return
+  try{if(this.data.draft.batchStory){const r=await modal('放弃尚未保存的批量故事文字？现有回忆不会改变。');if(!r.confirm)return;this.commit(Batch.setInput(this.data.draft,''))}
+   this.resetBatchPreview();this.setData({batchStoryOpen:false})
+  }catch(e){fail(e)}
+ },
  async startSample(){
   if(this.data.busy||this.data.blocked||this.data.transferMode||!Sample.canStart(this.data.draft)||this.data.batchCaptionText)return
   this.setData({busy:true,status:"正在准备公开素材体验"})
@@ -222,6 +264,7 @@ Page({
  },
  async cancelMemory(){if(this.data.busy||this.data.blocked)return;try{if(this.data.memoryTitle||this.data.memoryText||this.data.memoryHighlight||this.data.editing||this.data.selected.length){const r=await modal('放弃本次尚未保存的回忆编辑？原已保存的回忆不会改变。');if(!r.confirm)return}this.keepPending(null)}catch(e){fail(e)}},
  saveMemory(){if(this.data.busy||this.data.blocked)return;
+   if(this.data.batchStoryOpen||this.data.draft.batchStory){fail(Error('请先完成或退出批量故事编辑'));return}
    try{
     const {editing,selected,memoryTitle,memoryText,memoryHighlight}=this.data
     const d=P.upsertMemory(this.data.draft,{id:editing||L.uid(),photoIds:selected,title:memoryTitle.trim(),text:memoryText.trim(),...(memoryHighlight||this.data.draft.pending?.highlight!==undefined?{highlight:memoryHighlight}:{})})
@@ -235,11 +278,12 @@ Page({
  },
  async clear(){
   if(this.data.busy||this.data.transferMode)return
-  try{const r=await modal(this.data.draft.demo?'结束公开素材体验并清除示例草稿？已主动保存到相册的图片不会删除。':'清除当前小程序的全部草稿、回忆文字及本地照片副本？手机原图不会删除。');if(!r.confirm)return;this.refresh(L.clear(wx,this.data.draft),[]);this.setData({editing:'',memoryTitle:'',memoryText:'',...this.highlightView(''),blocked:false,futureOpen:false,batchCaptionText:'',batchPhotoIds:[],status:'草稿已清除'})}catch(e){fail(e)}
+  try{const r=await modal(this.data.draft.demo?'结束公开素材体验并清除示例草稿？已主动保存到相册的图片不会删除。':'清除当前小程序的全部草稿、回忆文字及本地照片副本？手机原图不会删除。');if(!r.confirm)return;this.refresh(L.clear(wx,this.data.draft),[]);this.resetBatchPreview();this.setData({batchStoryOpen:false});this.setData({editing:'',memoryTitle:'',memoryText:'',...this.highlightView(''),blocked:false,futureOpen:false,batchCaptionText:'',batchPhotoIds:[],status:'草稿已清除'})}catch(e){fail(e)}
  },
  async begin(){
    if(this.data.busy||this.data.blocked||this.data.transferMode)return
    try{
+    if(this.data.draft.batchStory)throw Error('还有批量故事尚未确认，请先预览保存或取消')
     if(this.data.missing.length)throw Error('草稿中有 '+this.data.missing.length+' 张本地副本不可读，请修复或移除后再生成')
     if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.memoryHighlight||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
     this.pages=P.plan(this.data.draft);this.checked=false;this.canvas=null

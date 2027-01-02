@@ -8,7 +8,7 @@ const STORIES=[
  {title:'示例｜散步遇见的小事',text:'不赶时间的散步，路边还有意外来客。',style:'travel',highlight:'explore',indices:[5,6,7]}
 ]
 function canStart(d){
- return !d.demo&&!d.photos.length&&!d.memories.length&&!d.replaceUndo&&!d.pending&&!String(d.title||'').trim()&&!String(d.reflection||'').trim()&&!Object.values(d.future||{}).some(v=>String(v).trim())&&!d.futureShare
+ return !d.demo&&!d.photos.length&&!d.memories.length&&!d.replaceUndo&&!d.batchStory&&!d.pending&&!String(d.title||'').trim()&&!String(d.reflection||'').trim()&&!Object.values(d.future||{}).some(v=>String(v).trim())&&!d.futureShare
 }
 async function start(wxapi,d){
  if(!canStart(d))throw Error('已有自己的草稿，示例不会覆盖它')

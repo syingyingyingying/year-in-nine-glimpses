@@ -854,3 +854,55 @@ test('public sample rollback on write failure or corrupted sample preserves orig
   if(failure==='changed')assert.equal(w.store.get(L.KEY).title,'其他会话草稿')
  }
 })
+
+function batchInput(p,text){p.inputBatchStory({detail:{value:text}})}
+test('bulk author timeline saves 12 memories for 60 selected source photos in one confirmation',async()=>{
+ const w=mock(),d=P.initial()
+ for(let i=0;i<60;i++){const bytes='photo-'+i,path='/sandbox/ying-bulk-'+i+'.jpg';w.files.set(path,bytes);d.photos.push({id:'p'+i,path,hash:crypto.createHash('md5').update(bytes).digest('hex'),width:640,height:480,caption:'原图注 '+(i+1)})}
+ L.write(w,d);let p=page(w);p.startBatchStory()
+ const text=Array.from({length:12},(_,i)=>[i*5+1+'-'+(i*5+5),(i+1)+'月｜照片记录','这段日子的原话 '+(i+1)].join(' || ')).join('\n')
+ batchInput(p,text);assert.equal(p.data.draft.memories.length,0)
+ p=page(w);assert.equal(p.data.batchStoryOpen,true);assert.equal(p.data.batchStoryInput,text)
+ await p.begin();assert.equal(p.data.step,'edit');assert.match(w.notifications.at(-1),/批量故事/)
+ p.previewBatchStory();assert.equal(p.data.batchStoryCount,12);assert.equal(p.data.batchStoryPhotos,60)
+ assert.equal(p.data.batchStoryPreview[0].photos[0].caption,'原图注 1')
+ const beforePhotos=JSON.stringify(p.data.draft.photos)
+ await p.commitBatchStory();assert.equal(p.data.draft.memories.length,12);assert.equal(p.data.draft.batchStory,undefined);assert.equal(p.data.batchStoryOpen,false)
+ assert.equal(JSON.stringify(p.data.draft.photos),beforePhotos)
+ assert.deepEqual(p.data.draft.memories.flatMap(m=>m.photoIds),d.photos.map(x=>x.id))
+ p=page(w);assert.equal(p.data.draft.memories.length,12);await p.begin();assert.equal(p.data.ready,true);assert.equal(new Set(p.pages.flatMap(x=>x.photos.map(y=>y.id))).size,60)
+})
+test('bulk story previews ordered explicit numbers and refuses conflicting, duplicate, malformed and unavailable photos',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.togglePhoto(evt(a.id));p.inputMemoryTitle({detail:{value:'以前的标题'}});p.inputMemoryText({detail:{value:'以前的原话'}});p.saveMemory()
+ p.startBatchStory()
+ for(const [input,pattern] of [
+ ['1 || 新故事 || 不覆盖',/已关联/],
+ ['2,2 || 新故事 || 不重复',/重复使用/],
+ ['3 || 新故事 || A\n3 || 另一个 || B',/重复使用/],
+ ['2-9 || 新故事 || 不越界',/超出/],
+ ['2 || 没有原话',/格式/],
+ ['2 || 新故事 || '+('字'.repeat(121)),/120字/]
+ ]){batchInput(p,input);p.previewBatchStory();assert.equal(p.data.batchStoryCount,0);assert.match(w.notifications.at(-1),pattern);assert.equal(p.data.draft.memories.length,1)}
+ w.files.delete(c.path);batchInput(p,'3 || 缺图 || 不使用');p.previewBatchStory();assert.match(w.notifications.at(-1),/不可读/)
+ w.files.set(c.path,'three');batchInput(p,'3、2｜｜地点｜城市名｜小故事｜｜原话');p.previewBatchStory();assert.deepEqual(p.data.batchStoryPreview[0].photoIds,[c.id,b.id])
+ await p.commitBatchStory();assert.equal(p.data.draft.memories[0].title,'以前的标题');assert.equal(p.data.draft.memories[0].text,'以前的原话');assert.deepEqual(p.data.draft.memories[1].photoIds,[c.id,b.id])
+})
+test('batch draft stays bound to original photo identity and explicit rebind requires new preview',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.startBatchStory();batchInput(p,'2,3 || 旅行 || 原话不变');p.previewBatchStory();assert.equal(p.data.batchStoryCount,1)
+ await p.remove(evt(a.id));assert.equal(p.data.batchStoryStale,true);assert.equal(p.data.batchStoryCount,0)
+ p.previewBatchStory();assert.match(w.notifications.at(-1),/编号或归属/);assert.equal(p.data.draft.memories.length,0)
+ await p.rebindBatchStory();assert.equal(p.data.batchStoryStale,false);assert.equal(p.data.batchStoryCount,0)
+ p.previewBatchStory();assert.match(w.notifications.at(-1),/超出/)
+ batchInput(p,'1-2 || 旅行 || 原话不变');p.previewBatchStory();assert.deepEqual(p.data.batchStoryPreview[0].photoIds,[b.id,c.id])
+ await p.commitBatchStory();assert.deepEqual(p.data.draft.memories[0].photoIds,[b.id,c.id])
+})
+test('batch storage failure and cancelled confirmation retain unconfirmed input and prior draft',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();p.startBatchStory();const text='1-2 || 旅行 || 原话不变'
+ batchInput(p,text);p.previewBatchStory()
+ const original=JSON.stringify(p.data.draft),set=w.setStorageSync,modal=w.showModal
+ w.showModal=o=>o.success?.({confirm:false});await p.commitBatchStory();assert.equal(JSON.stringify(p.data.draft),original)
+ w.showModal=modal;w.setStorageSync=()=>{throw Error('storage full')};await p.commitBatchStory();assert.equal(JSON.stringify(p.data.draft),original);assert.equal(p.data.batchStoryCount,1)
+ w.setStorageSync=set;await p.commitBatchStory();assert.equal(p.data.draft.memories.length,1);assert.equal(p.data.batchStoryOpen,false)
+})

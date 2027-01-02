@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P54 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P55 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ### 先看成品，再讲自己的故事 / Try before importing
 
@@ -268,6 +268,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P55 | Paste a whole timeline, confirm the photos once
+
+Already written a year's story in your notes? In the mini-program, every photo has its visible reference number. Paste each chapter as `1-3,5 || 1月｜跨年 || 你的原话` (single full-width bars inside the chapter title retain the timeline / season / route syntax). Inspect the numbered photos and text together, then confirm all new memories in one operation. Existing memories and captions are not rewritten; duplicate, already-linked, missing or out-of-range photos are rejected. The unconfirmed draft survives relaunch; changed photo identities or associations require an explicit recheck. 116 automated tests passed, including 60 simulated photo entries linked to 12 months in one confirmation. The same entry produced this [eight-image, four-month timeline in both real desktop Canvas ratios](docs/p55-batch-timeline.jpg). Native WeChat device testing is pending.
 
 ### P54 | Try the story-to-poster experience without personal photos
 
