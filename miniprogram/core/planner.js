@@ -11,6 +11,23 @@ const THEMES={
   season:{label:'四季色卡',paper:'#f5f3e3',ink:'#315447',accent:'#be7759',panel:'#d7e4bd',font:'serif',words:['春天','夏天','秋天','冬天','四季','赏花','花开','日出','落日']},
   scrapbook:{label:'生活手账',paper:'#fff6df',ink:'#473a32',accent:'#ac4a55',panel:'#e8d7f0',font:'sans-serif',words:[]}
 }
+// These are author-selected prompts, never inferred achievements, mood or rankings.
+const HIGHLIGHTS=[
+ {key:'',label:'不加关键词',prompt:'这段回忆为什么值得留住？按自己的方式写。'},
+ {key:'first',label:'第一次体验',prompt:'第一次做了什么？当时的感受和后来有什么不同？'},
+ {key:'favorite',label:'最难忘的事',prompt:'如果只留住一个瞬间，会是哪一个？为什么？'},
+ {key:'happy',label:'快乐高光',prompt:'那天是什么让你忍不住笑？'},
+ {key:'reward',label:'奖励自己',prompt:'给自己买了什么、去了哪儿、吃了什么？为什么值得？'},
+ {key:'turn',label:'转折与反差',prompt:'前后的生活有什么不同？哪一点最出乎意料？'},
+ {key:'people',label:'谢谢你们',prompt:'想记住谁的陪伴？一起做过什么具体的小事？'},
+ {key:'ordinary',label:'普通日子',prompt:'有什么平凡小事让生活有了滋味？'},
+ {key:'explore',label:'探索新地图',prompt:'在哪儿发现了新世界？说一个亲历的画面。'}
+]
+function highlightLabel(key){return key?(HIGHLIGHTS.find(x=>x.key===key)?.label||''):''}
+const validHighlight=key=>HIGHLIGHTS.some(x=>x.key===key)
+function highlightSummary(d){
+ return HIGHLIGHTS.filter(h=>h.key).map(h=>({key:h.key,label:h.label,count:d.memories.filter(m=>m.highlight===h.key).length})).filter(h=>h.count)
+}
 const FUTURE_FIELDS=[
  {key:'keep',label:'还想继续',prompt:'什么经历让你觉得值得再来一次？'},
  {key:'wish',label:'想去尝试',prompt:'下一阶段想体验什么？可以是弹性的范围。'},
@@ -43,6 +60,7 @@ function validate(d){
  const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
  for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');if(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption)))throw Error('图注需为24字以内的单行文字');if(p.groupFocus!==undefined&&typeof p.groupFocus!=='boolean')throw Error('重点图标记无效');ids.add(p.id);digest.add(p.hash)}
  for(const m of d.memories){if(!m.id||memIds.has(m.id)||!clean(m.text)||!Array.isArray(m.photoIds)||!m.photoIds.length)throw Error('请为每段回忆选择照片并填写原话');memIds.add(m.id)
+   if(m.highlight!==undefined&&!validHighlight(m.highlight))throw Error('回忆关键词无效')
    if(m.style!==undefined&&!STORY_STYLES.some(x=>x.key===m.style))throw Error('回忆风格无效')
    for(const id of m.photoIds){if(!ids.has(id)||assigned.has(id))throw Error('同一照片只能关联一段回忆');assigned.add(id)}
  }
@@ -54,6 +72,7 @@ function validate(d){
   const u=d.replaceUndo,p=u&&u.previous,current=p&&d.photos.find(x=>x.id===p.id)
   if(!p||!current||current.hash!==u.currentHash||d.photos.some(x=>x.path===p.path)||typeof p.path!=='string'||!p.hash||!Number.isFinite(p.width)||!Number.isFinite(p.height)||p.width<=0||p.height<=0||(p.bytes!==undefined&&(!Number.isFinite(p.bytes)||p.bytes<=0))||(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption))))throw Error('换图撤销记录无效')
  }
+ if(d.pending?.highlight!==undefined&&!validHighlight(d.pending.highlight))throw Error('待编辑关键词无效')
  if(d.pending&&(!Array.isArray(d.pending.selected)||d.pending.selected.some(id=>!ids.has(id))||typeof d.pending.title!=='string'||typeof d.pending.text!=='string'))throw Error('未保存的回忆格式不正确')
  return d
 }
@@ -122,7 +141,8 @@ function upsertMemory(d,m){
  // Require explicit removal from old memory instead of silently moving; retain all old wording.
  for(const old of n.memories)if(old.id!==m.id&&old.photoIds.some(x=>chosen.has(x)))throw Error('有照片已关联其他回忆，请先在原回忆中取消')
  const at=n.memories.findIndex(x=>x.id===m.id)
- if(at<0)n.memories.push(clone(m));else{const style=n.memories[at].style;n.memories[at]=clone(m);if(style!==undefined&&m.style===undefined)n.memories[at].style=style}
+ if(at<0)n.memories.push(clone(m));else{const {style,highlight}=n.memories[at];n.memories[at]=clone(m);if(style!==undefined&&m.style===undefined)n.memories[at].style=style;if(highlight!==undefined&&m.highlight===undefined)n.memories[at].highlight=highlight}
+ if(m.highlight==='')delete n.memories[at<0?n.memories.length-1:at].highlight
  return validate(n)
 }
 // Move only associations, not photo files or the author's text. A story
@@ -158,7 +178,7 @@ function undoTransfer(d,before,after){
 }
 function splitGroups(d){
  const by=new Map(d.photos.map(p=>[p.id,p])); const linked=new Set()
- const groups=d.memories.map(m=>{m.photoIds.forEach(id=>linked.add(id));return {key:m.id,title:clean(m.title)||'值得记住的事',quote:clean(m.text),theme:storyTheme(m),photos:m.photoIds.map(id=>by.get(id))}})
+ const groups=d.memories.map(m=>{m.photoIds.forEach(id=>linked.add(id));return {key:m.id,title:clean(m.title)||'值得记住的事',quote:clean(m.text),theme:storyTheme(m),...(m.highlight?{highlight:m.highlight}:{}),photos:m.photoIds.map(id=>by.get(id))}})
  const others=d.photos.filter(p=>!linked.has(p.id))
  if(others.length)groups.push({key:'unlinked',title:'生活碎片',quote:'',theme:'scrapbook',photos:others})
  return groups
@@ -215,7 +235,7 @@ function compactPlan(groups,count,scope,title,reflection,capacity){
    const result=[]
    for(const {g,p,first} of flat.slice(start,end)){
      let last=result[result.length-1]
-     if(!last||last.group!==g.key){last={group:g.key,title:g.title+(first?'':' · 续'),quote:first?g.quote:'',theme:g.theme,photos:[],continued:!first};result.push(last)}
+     if(!last||last.group!==g.key){last={group:g.key,title:g.title+(first?'':' · 续'),quote:first?g.quote:'',...(first&&g.highlight?{highlight:g.highlight}:{}),theme:g.theme,photos:[],continued:!first};result.push(last)}
      last.photos.push(p)
    }
    for(const part of result)part.heroId=(part.photos.find(p=>p.priority)||part.photos[0]).id
@@ -280,7 +300,7 @@ function plan(d){
    for(let i=0;i<counts[j];i++){
     const start=Math.round(i*g.photos.length/counts[j]),end=Math.round((i+1)*g.photos.length/counts[j])
     const photos=g.photos.slice(start,end),hero=photos.find(x=>x.priority)||photos[0]
-    pages.push({theme:g.theme,group:g.key,title:g.title+(counts[j]>1?' '+(i+1)+'/'+counts[j]:''),quote:g.quote,photos,heroId:hero.id,refl:''})
+    pages.push({theme:g.theme,group:g.key,title:g.title+(counts[j]>1?' '+(i+1)+'/'+counts[j]:''),quote:g.quote,...(i===0&&g.highlight?{highlight:g.highlight}:{}),photos,heroId:hero.id,refl:''})
    }
  })
  if(clean(d.title)){const first=pages[0];first.chapter=first.title;first.title=clean(d.title)}
@@ -298,13 +318,13 @@ function splitProblemPage(pages,index){
  const hero=photos=>(photos.find(p=>p.priority)||photos[0]).id
  let left={...old,photos:leftPhotos,heroId:hero(leftPhotos),refl:''}
  let right={...old,photos:rightPhotos,heroId:hero(rightPhotos),quote:'',title:(old.chapter||old.title||'回忆')+' · 续'}
- delete left.future;delete right.summary;delete right.chapter
+ delete left.future;delete right.summary;delete right.chapter;delete right.highlight
  if(old.sections){
    const a=[],b=[];let at=0,boundary=true
    for(const part of old.sections){
      const n=part.photos.length,front=Math.max(0,Math.min(n,cut-at))
      if(front){const photos=part.photos.slice(0,front);a.push({...part,photos,heroId:hero(photos)})}
-     if(front<n){const photos=part.photos.slice(front);b.push({...part,photos,heroId:hero(photos),...(front?{title:part.continued?part.title:part.title+' · 续',quote:'',continued:true}:{})})}
+     if(front<n){const photos=part.photos.slice(front);b.push({...part,photos,heroId:hero(photos),...(front?{title:part.continued?part.title:part.title+' · 续',quote:'',highlight:undefined,continued:true}:{})})}
      if(front>0&&front<n)boundary=false
      at+=n
    }
@@ -538,4 +558,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}
+module.exports={HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}

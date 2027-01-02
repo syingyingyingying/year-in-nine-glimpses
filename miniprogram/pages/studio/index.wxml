@@ -87,6 +87,12 @@
     </block>
     <input class="input" maxlength="28" value="{{memoryTitle}}" bindinput="inputMemoryTitle" placeholder="例如：第一次一个人出发"/>
     <text class="hint">想做四季画册？按顺序写春｜…、夏｜…、秋｜…、冬｜…；想做反差对照？写 A面｜…、B面｜…。想做月份时间轴？按顺序写 1月｜…、2月｜…，也可只记录实际有照片的月份（不会补猜空缺）。想做旅行路线？按你走过的顺序写 地点｜城市名｜小故事（可再次到同一地点），生成路线示意，不猜地点或距离。分别选择照片、保存回忆即可。</text>
+    <view class="highlight-panel">
+     <view class="label">这一段，想怎么记住？（可选）</view>
+     <picker range="{{highlightChoices}}" value="{{highlightIndex}}" bindchange="chooseHighlight" disabled="{{busy||blocked}}"><view class="pick">{{highlightChoices[highlightIndex]}} <text>⌄</text></view></picker>
+     <text class="hint">{{highlightPrompt}}</text>
+     <text class="hint">只把你选中的关键词印成故事标签，不自动猜测你经历过什么。</text>
+    </view>
     <textarea class="input textarea" maxlength="120" value="{{memoryText}}" bindinput="inputMemoryText" placeholder="写你自己的话，我们不替你编造。"/>
     <view class="row"><button class="accent flex" bindtap="saveMemory">保存这段回忆</button><button class="soft" bindtap="cancelMemory">取消编辑</button></view>
     <view wx:if="{{draft.memories.length>1}}" class="row">
@@ -96,6 +102,7 @@
     <view class="memory" wx:for="{{storyViews}}" wx:key="id">
       <picker disabled="{{busy||blocked||draft.memories.length<2}}" range="{{memoryPositions}}" value="{{index}}" data-id="{{item.id}}" bindchange="moveMemory"><view class="memory-order">{{index+1}} ▾</view></picker>
       <view class="flex"><text class="memtitle">{{item.title||'一段回忆'}}</text><view class="hint">{{item.photoIds.length}} 张 · {{item.text}}</view>
+       <text wx:if="{{item.highlightLabel}}" class="story-highlight">{{item.highlightLabel}}</text>
        <picker range="{{styleLabels}}" value="{{item.styleIndex}}" data-id="{{item.id}}" disabled="{{busy||blocked}}" bindchange="changeStoryStyle"><view class="story-style">{{item.styleLabel}} ▾</view></picker>
       </view>
       <text class="link" data-id="{{item.id}}" bindtap="openMemory">修改</text>
@@ -135,9 +142,10 @@
     <view><text class="review-big">{{reviewCount}}/{{pageCount}}</text><text class="hint">实际已渲染</text></view>
     <view><text class="review-big">{{reviewWarnings}}</text><text class="hint">需留意页面</text></view>
    </view>
+   <view wx:if="{{highlightSummary.length}}" class="highlight-panel"><view class="label">你亲自选出的关键词</view><text wx:for="{{highlightSummary}}" wx:key="key" class="story-highlight">{{item.label}} {{item.count}} 段</text><text class="hint">只统计本人标记的回忆段数，不推断全年次数。</text></view>
    <text class="hint">每张照片只规划一次。{{reviewUnlinked?reviewUnlinked+' 张未关联照片仍保留为生活碎片。':'全部照片均有本人回忆关联。'}} 下方是该页的部分原图与故事目录，不是最终缩略图。点任意一张直接查看真正成品。</text>
    <view wx:for="{{reviewPages}}" wx:key="number" class="review-card {{pageIndex===item.index?'review-current':''}}" bindtap="jumpPage" data-index="{{item.index}}">
-    <view class="row"><text class="review-num">{{item.number}}</text><view class="flex"><view class="memtitle">{{item.title}}</view><text wx:if="{{item.sections}}" class="hint">{{item.sections}}</text><text class="hint">{{item.styleLabel}}</text></view><text class="link">查看 →</text></view>
+    <view class="row"><text class="review-num">{{item.number}}</text><view class="flex"><view class="memtitle">{{item.title}}</view><text wx:if="{{item.sections}}" class="hint">{{item.sections}}</text><text class="hint">{{item.styleLabel}}</text><text wx:if="{{item.highlights}}" class="story-highlight">{{item.highlights}}</text></view><text class="link">查看 →</text></view>
     <view class="review-thumbs"><image lazy-load="{{true}}" wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" mode="aspectFit" src="{{photo.path}}"/><text wx:if="{{item.extraPhotos}}">＋{{item.extraPhotos}} 张</text></view>
     <view class="row"><text class="hint flex">{{item.count}} 张照片{{item.unlinked?' · '+item.unlinked+' 张生活碎片':''}}</text><text class="review-state {{item.state==='failed'||item.small?'review-warning':''}}">{{item.state==='failed'?'渲染失败':item.state==='rendered'?'已渲染':'待查看'}}{{item.small?' · 小图偏小':''}}</text></view>
     <text wx:if="{{item.detail}}" class="hint review-warning">{{item.detail}}</text>

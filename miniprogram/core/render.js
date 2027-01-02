@@ -1,5 +1,5 @@
 // Platform-neutral Canvas 2D drawing. WX adapter supplies decoded local images.
-const {layout,THEMES,RATIOS,monthLabel}=require('./planner')
+const {layout,THEMES,RATIOS,monthLabel,highlightLabel}=require('./planner')
 const {palette,samplePhotos,contrast}=require('./palette')
 const FAMILIES={'serif':'"Songti SC","Noto Serif CJK SC","PingFang SC",serif','sans-serif':'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'}
 function font(ctx,family,size,weight='normal'){ctx.font=weight+' '+size+'px '+(FAMILIES[family]||family)}
@@ -24,6 +24,15 @@ function text(ctx,lines,x,y,size,family,color,weight='normal'){
  font(ctx,family,size,weight);ctx.textBaseline='top';ctx.fillStyle=color
  lines.forEach((s,i)=>ctx.fillText(s,x,y+i*(size+9)))
  return y+lines.length*(size+9)
+}
+// A small label in its own measured text band, never on top of a photo.
+function drawHighlight(ctx,lines,x,y,t){
+ if(!lines.length)return y
+ font(ctx,'sans-serif',26,'bold')
+ const w=Math.max(...lines.map(line=>ctx.measureText(line).width))+22
+ ctx.fillStyle=t.panel;ctx.fillRect(x,y,w,lines.length*35+4)
+ ctx.fillStyle=t.accent;ctx.fillRect(x,y,5,lines.length*35+4)
+ return text(ctx,lines,x+14,y+3,26,'sans-serif',t.ink,'bold')+7
 }
 // Material details are drawn only outside image bounds. The source photo
 // itself is never rotated, blurred, cropped or covered by stickers.
@@ -145,8 +154,9 @@ function compactGeometry(ctx,page,ratio,images){
    const style=page.grammar==='four-seasons'?THEMES.season:THEMES[part.theme],titleSize=rail?38:48,quoteSize=rail?30:34
    const title=wrap(ctx,route?String(part.index+1).padStart(2,'0')+' / '+part.title.replace(/^(?:地点|城市)[｜|：:]\s*/,''):part.title,width-56,titleSize,style.font,'bold')
    const quote=wrap(ctx,part.quote,width-56,quoteSize,'sans-serif')
-   const h=16+title.length*(titleSize+9)+quote.length*(quoteSize+9)+(quote.length?8:0)+10
-   return {...part,style,titleLines:title,quoteLines:quote,headHeight:h,titleSize,quoteSize}
+   const highlightLines=wrap(ctx,highlightLabel(part.highlight),width-78,26,'sans-serif','bold')
+   const h=16+title.length*(titleSize+9)+quote.length*(quoteSize+9)+(quote.length?8:0)+10+(highlightLines.length?highlightLines.length*35+14:0)
+   return {...part,style,titleLines:title,quoteLines:quote,highlightLines,headHeight:h,titleSize,quoteSize}
  }
  const parts=sourceParts.map(p=>measurePart(p,w))
  const usable=bottom-top-(parts.length-1)*gap-parts.reduce((sum,p)=>sum+p.headHeight+14,0)
@@ -422,6 +432,7 @@ function renderCompact(ctx,page,ratio,images,scratch){
      ctx.setLineDash([])
    }
    let y=text(ctx,part.titleLines,part.x+28,part.y+16,part.titleSize,s.font,page.grammar==='place-route'?s.ink:s.headingInk,'bold')
+   if(part.highlightLines.length)y=drawHighlight(ctx,part.highlightLines,part.x+28,y+3,s)
    if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,part.quoteSize,'sans-serif',s.ink)
    for(const b of part.grid.boxes){
       photoFrame(ctx,b,page.grammar==='four-seasons'?'season':page.grammar==='place-route'?'travel':part.theme,s,b.id===part.heroId)
@@ -507,6 +518,7 @@ function render(ctx,page,ratio,images,scratch){
    y+=headings.length*(titleSize+9)+10
  }else{y=text(ctx,headings,54,y,titleSize,t.font,t.headingInk,'bold')+10}
  if(page.chapter&&page.chapter!=='生活碎片'){y=text(ctx,wrap(ctx,page.chapter,W-108,33,t.font),54,y,33,t.font,t.accentInk)+8}
+ y=drawHighlight(ctx,wrap(ctx,highlightLabel(page.highlight),W-130,26,'sans-serif','bold'),54,y,t)
  const quote=wrap(ctx,page.quote,W-134,36,'sans-serif')
  if(quote.length){ctx.fillStyle=t.accent;ctx.fillRect(54,y+4,5,quote.length*45-8);y=text(ctx,quote,74,y,36,'sans-serif',t.ink)+25}else y+=12
  const foot=wrap(ctx,page.refl,W-108,33,t.font),footerHeight=foot.length?(foot.length*42+34):0

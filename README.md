@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P49 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P50 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P50 | A year interpreted by its author, not by a template
+- Optional guided memory prompts: first experience, unforgettable moment, joyful highlight, reward yourself, contrast/turning point, thank-you, ordinary day, exploring new places. Pick a cue, tell the real story in your own words, and choose whether to include a small measured story label. No guessed event, ranking, feeling, or year-long count.
+- Cue choice survives a relaunch and can be changed or removed without changing the original quote, photo assets, order, caption, or selected visual theme. Labels are placed outside photos in their own measured region; continuations do not duplicate a label. The book review shows exact counts of tagged memories and identifies the labels page by page.
+- 96 mini-program automated tests passed. Six real public CC0 compositions across 9:16 and 3:4 (12 canvases) confirm the selected labels, original photo ratios/order and text/photo non-overlap; the 12-photo dense example retains a minimum 166/153 px edge. The native device and app review are still pending. This is a development preview, not a released mini-program.
 
 ### P49 | A real nine-post dense album, with a readability floor
 - Optional dense mode raises the per-page ceiling from 8 to 12; the normal mode is unchanged. Bounded adaptive rows and columns fit original aspect ratios and measured caption bands. Every page with more than eight photos must satisfy a 150 px minimum photo edge, otherwise fixed-count generation refuses rather than cropping or deleting.

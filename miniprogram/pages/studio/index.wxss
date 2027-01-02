@@ -75,3 +75,7 @@
 .export-panel .label{margin-top:0}.export-panel button{margin-top:12rpx}
 
 .story-style{display:inline-block;padding:9rpx 13rpx;border-radius:10rpx;background:#e1ebd7;color:#285741;font-size:23rpx;line-height:1.4;max-width:100%;overflow-wrap:anywhere}
+
+.highlight-panel{background:#fff2d6;border-radius:14rpx;padding:14rpx;margin:14rpx 0}
+.highlight-panel .label{margin-top:0}
+.story-highlight{display:inline-block;background:#f9e2a8;color:#5f4822;border-radius:7rpx;margin:4rpx 8rpx 4rpx 0;padding:5rpx 11rpx;font-size:23rpx;font-weight:600}

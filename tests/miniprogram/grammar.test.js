@@ -120,3 +120,36 @@ test('place routes never infer locations from captions, interior prose or contin
  assert.equal(P.grammar([{title:'地点｜甲城',continued:true},{title:'地点｜乙城'}]),'')
  assert.equal(P.placeLabel('地点｜甲城｜小记'),'甲城')
 })
+
+test('author-confirmed story highlights render in measured bands in single, timeline, season, route and contrast layouts',()=>{
+ const cases=[
+  {titles:['周末'],n:4,keys:['ordinary']},
+  {titles:['1月｜出门','3月｜遇见','6月｜回顾','12月｜纪念'],n:4,keys:['first','happy','favorite','reward']},
+  {titles:['春｜散步','夏｜毕业','秋｜旅行','冬｜看花'],n:4,keys:['ordinary','turn','explore','happy']},
+  {titles:['地点｜甲城','地点｜乙城'],n:4,keys:['first','explore']},
+  {titles:['A面｜工作','B面｜生活'],n:4,keys:['turn','reward']}
+ ]
+ for(const c of cases){
+  const d=fixture(c.titles,c.n);d.memories.forEach((m,i)=>m.highlight=c.keys[i])
+  const pages=P.plan(d)
+  assert.equal(pages.length,1)
+  for(const ratio of Object.keys(P.RATIOS)){
+   const {calls,photos}=capture(pages[0],ratio),labels=c.keys.map(P.highlightLabel)
+   assert.equal(photos.length,c.n)
+   for(const label of labels){const hits=calls.filter(x=>x.s===label);assert.equal(hits.length,1);for(const badge of hits)for(const q of calls.filter(k=>k.type==='text'&&k!==badge))assert.ok(badge.x>=q.x+q.w-1e-5||q.x>=badge.x+badge.w-1e-5||badge.y>=q.y+q.h-1e-5||q.y>=badge.y+badge.h-1e-5,'badge text overlaps')}
+  }
+ }
+})
+test('optional highlights are never guessed, duplicate tag not repeated on continuations, and dense split keeps the first label',()=>{
+ let d=fixture(['与朋友第一次旅游'],12)
+ assert.ok(P.plan(d).every(p=>p.highlight===undefined))
+ d.memories[0].highlight='first';const normal=P.plan(d)
+ assert.equal(normal.filter(p=>p.highlight==='first').length,1)
+ const dense=P.plan({...d,dense:true,count:1});const split=P.splitProblemPage(dense,0)
+ assert.equal(split.filter(p=>p.highlight==='first').length,1);assert.deepEqual(split.flatMap(p=>p.photos),d.photos)
+ const compound=fixture(['样片甲','样片乙'],12);compound.memories[0].highlight='favorite';compound.memories[1].highlight='people'
+ const cp=P.plan({...compound,dense:true,count:1});const sp=P.splitProblemPage(cp,0)
+ assert.deepEqual(sp.flatMap(p=>p.sections.map(s=>s.highlight)).filter(Boolean),['favorite','people'])
+ assert.deepEqual(sp.flatMap(p=>p.photos),compound.photos)
+ assert.throws(()=>P.plan({...d,memories:[{...d.memories[0],highlight:'invented'}]}),/关键词无效/)
+})

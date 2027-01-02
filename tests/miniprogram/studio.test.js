@@ -630,3 +630,24 @@ test('auto dense fallback uses normal plan when splitting would create more page
   assert.deepEqual(p.pages.flatMap(x=>x.photos.map(x=>x.id)),ids);assert.ok(p.pages.every(x=>x.photos.length===8))
  }finally{R.preflight=original}
 })
+
+test('guided highlight persists in draft and saved memory, renders selected label, and can be removed',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const id=p.data.draft.photos[0].id
+ p.togglePhoto(evt(id));const pick=key=>({detail:{value:String(P.HIGHLIGHTS.findIndex(h=>h.key===key))}})
+ p.chooseHighlight(pick('reward'));assert.equal(p.data.memoryHighlight,'reward');assert.match(p.data.highlightPrompt,/为什么值得/)
+ p.inputMemoryTitle({detail:{value:'小店午饭'}});p.inputMemoryText({detail:{value:'作者的真实原话'}})
+ p=page(w);assert.equal(p.data.memoryHighlight,'reward');assert.equal(p.data.memoryText,'作者的真实原话')
+ p.saveMemory();assert.equal(p.data.draft.memories[0].highlight,'reward');assert.equal(p.data.memoryHighlight,'');assert.equal(p.data.storyViews[0].highlightLabel,'奖励自己');assert.deepEqual(p.data.highlightSummary,[{key:'reward',label:'奖励自己',count:1}])
+ await p.begin();assert.equal(p.data.reviewPages[0].highlights,'奖励自己');assert.equal(p.pages[0].quote,'作者的真实原话')
+ assert.equal(p.data.reviewPages[1].highlights,'');p.back()
+ p.openMemory(evt(p.data.draft.memories[0].id));assert.equal(p.data.memoryHighlight,'reward')
+ p.chooseHighlight(pick(''));p.saveMemory();assert.equal(p.data.draft.memories[0].highlight,undefined);assert.deepEqual(p.data.highlightSummary,[])
+ await p.begin();assert.equal(p.data.reviewPages[0].highlights,'')
+})
+test('unsaved highlight alone is not silently lost or rendered; cancel and storage failure are safe',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();p.chooseHighlight({detail:{value:'1'}})
+ assert.equal(p.data.memoryHighlight,'first')
+ await p.begin();assert.equal(p.data.step,'edit');assert.match(w.notifications.at(-1),/先保存或取消/)
+ w.setStorageSync=()=>{throw Error('quota')};p.chooseHighlight({detail:{value:'2'}});assert.equal(p.data.memoryHighlight,'first')
+ const next=page(w);assert.equal(next.data.memoryHighlight,'first')
+})
