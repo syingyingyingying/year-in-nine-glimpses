@@ -290,7 +290,7 @@ test('60-photo library: select remaining unlinked photos in one tap; preserve im
  for(let start=0;start<60;start+=9){
   const paths=Array.from({length:Math.min(9,60-start)},(_,i)=>'/tmp/photo-'+(start+i+1))
   paths.forEach((path,i)=>w.files.set(path,'public fixture bytes '+(start+i+1)))
-  w.chooseMedia=o=>{assert.equal(o.count,paths.length);o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))})}
+  w.chooseMedia=o=>{assert.ok(o.count>=paths.length);o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))})}
   await p.addPhotos()
  }
  assert.equal(p.data.draft.photos.length,60)
@@ -563,4 +563,36 @@ test('manual style does not break chronological grammar or reassign pictures; wh
  const next=P.plan(p.data.draft)[0];assert.equal(next.grammar,'month-timeline');assert.equal(next.sections[1].theme,'food')
  assert.deepEqual(next.photos,old.photos);assert.deepEqual(next.sections.map(s=>s.quote),old.sections.map(s=>s.quote))
  await p.begin();assert.equal(p.data.ready,true);assert.equal(p.data.reviewPages[0].styleLabel,'月份时间轴')
+})
+
+test('120 photo native-entry batches reach capacity, nine-page request is not silently changed, auto recovers',async()=>{
+ const w=mock(),p=page(w);p.ninePages()
+ for(let start=0;start<120;start+=9){
+  const paths=Array.from({length:Math.min(9,120-start)},(_,i)=>'/tmp/scale-'+(start+i+1))
+  paths.forEach((path,i)=>w.files.set(path,'scale fixture '+(start+i+1)))
+  w.chooseMedia=o=>{assert.equal(o.count,paths.length);o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))})}
+  await p.addPhotos()
+ }
+ assert.equal(p.data.draft.photos.length,120);assert.equal(p.data.minPages,15);assert.equal(p.data.invalidCount,true);assert.equal(p.data.draft.count,9)
+ const before=JSON.stringify(p.data.draft);await p.addPhotos();assert.equal(JSON.stringify(p.data.draft),before);assert.match(w.notifications.at(-1),/最多120张/)
+ p.ninePages();assert.match(w.notifications.at(-1),/至少需要 15 张/);p.autoPages()
+ assert.equal(p.data.draft.count,0);assert.equal(p.data.invalidCount,false)
+ const restored=page(w);assert.equal(restored.data.draft.photos.length,120);assert.equal(restored.data.minPages,15)
+ await restored.begin();assert.equal(restored.data.ready,true);assert.equal(restored.data.reviewPhotos,120);assert.equal(restored.data.pageCount,15)
+ assert.equal(new Set(restored.pages.flatMap(p=>p.photos.map(x=>x.id))).size,120)
+})
+test('import verifies new local copy bytes and digest before storing; corrupt file never appears in photo library',async()=>{
+ const w=mock(),p=page(w),fs=w.getFileSystemManager()
+ w.getFileSystemManager=()=>({...fs,copyFile(o){w.files.set(o.destPath,'corrupt');o.success({})}})
+ await p.addPhotos()
+ assert.equal(p.data.draft.photos.length,0);assert.match(p.data.status,/副本校验失败/)
+ assert.ok(![...w.files.keys()].some(x=>x.startsWith('/sandbox/')))
+ assert.ok(w.files.has('/tmp/a'))
+})
+test('capacity does not relax byte limit or silently overwrite existing photos',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ const d=P.clone(p.data.draft);d.photos[0].bytes=100*1024*1024-1;L.write(w,d);p.refresh(d)
+ w.files.set('/tmp/big','more than one byte');w.chooseMedia=o=>o.success({tempFiles:[{tempFilePath:'/tmp/big'}]})
+ const before=JSON.stringify(p.data.draft);await p.addPhotos()
+ assert.equal(JSON.stringify(p.data.draft),before);assert.match(p.data.status,/上限100MB/);assert.equal(p.data.storageMiB,100)
 })

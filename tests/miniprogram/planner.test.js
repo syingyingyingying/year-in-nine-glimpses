@@ -220,3 +220,17 @@ test('adaptive column caption bands remain measured below the original image',()
   assert.ok(b.photo.x>=b.box.x+12-1e-5&&b.photo.x+b.photo.w<=b.box.x+b.box.w-12+1e-5)
  }
 })
+
+test('120 photos can exceed nine pages without dropping photos, supports 15–24 outputs',()=>{
+ let d=fixture(120)
+ assert.equal(P.MAX_PHOTOS,120);assert.equal(P.MAX_PAGES,24);assert.equal(P.PER_PAGE,8)
+ const all=P.plan(d);assert.equal(all.length,15);assert.deepEqual(all.flatMap(p=>p.photos.map(x=>x.id)),d.photos.map(x=>x.id))
+ assert.throws(()=>P.plan({...d,count:9}),/适合 15–24 张/)
+ assert.equal(P.plan({...d,count:24}).length,24)
+ for(let i=0;i<12;i++)d=P.upsertMemory(d,{id:'m'+i,title:(i+1)+'月｜样例',text:'本人原话'+i,photoIds:d.photos.slice(i*10,(i+1)*10).map(p=>p.id)})
+ const spreads=P.plan(d);assert.ok(spreads.length>=15&&spreads.length<=24)
+ assert.deepEqual(spreads.flatMap(p=>p.photos.map(x=>x.id)),d.photos.map(x=>x.id))
+ const quotes=spreads.flatMap(p=>p.sections?p.sections.map(s=>s.quote):[p.quote]).filter(Boolean)
+ assert.deepEqual(quotes,d.memories.map(m=>m.text))
+ assert.throws(()=>P.plan(fixture(121)),/数量超出/)
+})

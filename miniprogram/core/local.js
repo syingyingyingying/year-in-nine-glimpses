@@ -17,7 +17,7 @@ async function add(wxapi,d,items){
  const fs=wxapi.getFileSystemManager(),next=P.clone(d),newPaths=[],duplicates=[],errors=[]
  const hashes=new Set(next.photos.map(p=>p.hash));let fullBytes=totalBytes(next)
  for(const item of items){
-  if(next.photos.length>=P.MAX_PHOTOS){errors.push('已达60张');break}
+  if(next.photos.length>=P.MAX_PHOTOS){errors.push('已达'+P.MAX_PHOTOS+'张');break}
   let dest=''
   try{
    const info=await wxCall(fs.getFileInfo.bind(fs),{filePath:item.tempFilePath,digestAlgorithm:'md5'})
@@ -25,8 +25,10 @@ async function add(wxapi,d,items){
    if(hashes.has(info.digest)){duplicates.push(item.tempFilePath);continue}
    if(fullBytes+info.size>LIMIT)throw Error('本版草稿上限100MB，建议先整理照片')
    const image=await wxCall(wxapi.getImageInfo.bind(wxapi),{src:item.tempFilePath})
-   const type=String(image.type||'').toLowerCase().replace('jpeg','jpg');if(!['jpg','png','webp','gif','bmp'].includes(type))throw Error('暂不支持此照片格式，请选择 JPEG 或 PNG');const id=uid();dest=pathFor(wxapi,id,type)
+   const type=String(image.type||'').toLowerCase().replace('jpeg','jpg');if(!['jpg','png','webp','gif','bmp'].includes(type)||!Number.isFinite(image.width)||!Number.isFinite(image.height)||image.width<=0||image.height<=0)throw Error('暂不支持此照片格式，请选择有效 JPEG 或 PNG');const id=uid();dest=pathFor(wxapi,id,type)
    await wxCall(fs.copyFile.bind(fs),{srcPath:item.tempFilePath,destPath:dest})
+   const copy=await wxCall(fs.getFileInfo.bind(fs),{filePath:dest,digestAlgorithm:'md5'})
+   if(copy.digest!==info.digest||copy.size!==info.size)throw Error('照片副本校验失败，未导入这张')
    next.photos.push({id,hash:info.digest,path:dest,width:image.width,height:image.height,bytes:info.size,priority:false})
    hashes.add(info.digest);newPaths.push(dest);fullBytes+=info.size
   }catch(e){if(dest)unlink(wxapi,dest);errors.push(e.message||e.errMsg||'照片导入失败')}
@@ -98,4 +100,4 @@ function missing(wxapi,d){
  const fs=wxapi.getFileSystemManager()
  return d.photos.filter(p=>{try{if(!validPath(wxapi,p.path))return true;fs.accessSync(p.path);return false}catch(_){return true}}).map(p=>p.id)
 }
-module.exports={read,write,add,replacePhoto,undoReplace,deletePhoto,clear,missing,wxCall,uid,KEY}
+module.exports={LIMIT,totalBytes,read,write,add,replacePhoto,undoReplace,deletePhoto,clear,missing,wxCall,uid,KEY}

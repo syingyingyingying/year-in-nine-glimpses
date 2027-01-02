@@ -14,12 +14,14 @@
     <picker class="flex" range="{{ratios}}" value="{{draft.ratio==='3:4'?1:0}}" bindchange="selectRatio"><view class="pick">{{draft.ratio}} 比例 <text>⌄</text></view></picker>
     <input class="input flex" type="number" value="{{draft.count||''}}" bindblur="changeCount" placeholder="张数：自动"/>
    </view>
-   <button class="soft" disabled="{{busy||blocked}}" bindtap="ninePages">九张回忆礼物 · 自动合页</button>
-   <text class="hint">1–12 张成品，每张最多 8 张照片、3 个独立回忆区块（明确标注月份、地点的路线或四季画册可有 4 个）。留空按故事自动分配，多段回忆优先合成九张。文字或照片太密时提示增加张数。</text>
+   <view class="row"><button class="soft flex" disabled="{{busy||blocked||minPages>9}}" bindtap="ninePages">九张回忆礼物</button><button class="soft flex" disabled="{{busy||blocked}}" bindtap="autoPages">自动分配张数</button></view>
+   <view wx:if="{{draft.photos.length}}" class="{{invalidCount?'alert':'hint'}}">{{draft.photos.length}} 张照片至少需要 {{minPages}} 张成品（故事或文字较多时需要更多）。{{invalidCount?'当前张数不够或超出照片数，请调整，原图不会删减。':''}}{{minPages>9?' 已超九张安全容量，建议自动分配。':''}}</view>
+   <text class="hint">1–{{maxPages}} 张成品，每张最多 {{perPage}} 张照片、3 个独立回忆区块（明确标注月份、地点的路线或四季画册可有 4 个）。自动优先合成九张，照片多则安全增加张数，不删图。</text>
   </view>
   <view class="card">
-   <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / 60</text></view>
-   <button wx:if="{{!transferMode}}" class="accent" disabled="{{busy||blocked}}" bindtap="addPhotos">＋ 从相册加入照片</button>
+   <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / {{maxPhotos}}</text></view>
+   <button wx:if="{{!transferMode}}" class="accent" disabled="{{busy||blocked||draft.photos.length>=maxPhotos}}" bindtap="addPhotos">＋ 从相册加入照片</button>
+   <text class="hint">本地副本约 {{storageMiB}} / 100 MiB（设备实际空间可能更少，原图不动）。</text>
    <text wx:if="{{!transferMode}}" class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。合照、人物照等可标为重点图，多张一起优先放大，空间不足时保持安全排版。换图保留故事位置，可撤销最近一次。</text>
    <button wx:if="{{!transferMode&&draft.memories.length}}" class="soft" disabled="{{busy||blocked}}" bindtap="enterTransfer">批量调整照片归属</button>
    <button wx:if="{{!transferMode&&undoTransferAvailable}}" class="soft" disabled="{{busy||blocked||editing||selected.length||memoryTitle||memoryText}}" bindtap="undoPhotoTransfer">撤销上次归类</button>
@@ -55,7 +57,7 @@
    </view>
    <view class="grid {{captionMode&&!transferMode?'caption-grid':''}}">
     <view class="tile {{item.selected?'chosen':''}}" wx:for="{{visibleTiles}}" wx:key="id">
-     <image class="thumb" mode="aspectFit" src="{{item.path}}" data-id="{{item.id}}" bindtap="togglePhoto"/>
+     <image class="thumb" lazy-load="{{true}}" mode="aspectFit" src="{{item.path}}" data-id="{{item.id}}" bindtap="togglePhoto"/>
      <view class="tilebar"><text wx:if="{{captionMode&&!transferMode}}" class="caption-index">{{item.number}}</text><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.missing}}" class="badge badge-missing">缺图</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
       <text wx:if="{{!transferMode}}" class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
       <text wx:if="{{!transferMode}}" class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
@@ -75,7 +77,7 @@
       <scroll-view scroll-x class="order-scroll">
         <view class="order-strip">
           <view class="order-tile" wx:for="{{orderedSelected}}" wx:key="id">
-            <image class="order-thumb" mode="aspectFit" src="{{item.path}}"/>
+            <image class="order-thumb" lazy-load="{{true}}" mode="aspectFit" src="{{item.path}}"/>
             <picker disabled="{{busy||blocked}}" range="{{selectedPositions}}" value="{{index}}" data-id="{{item.id}}" bindchange="moveSelected"><view class="order-chip">第 {{index+1}} 张 ▾</view></picker>
           </view>
         </view>
@@ -114,7 +116,7 @@
    </block>
   </view>
   <view wx:if="{{status}}" class="status">{{status}}</view>
-  <view wx:if="{{!transferMode}}" class="actions"><button class="primary" disabled="{{busy||blocked}}" bindtap="begin">生成我的回忆礼物 →</button><button class="quiet" disabled="{{busy}}" bindtap="clear">清除本地草稿</button></view>
+  <view wx:if="{{!transferMode}}" class="actions"><button class="primary" disabled="{{busy||blocked||invalidCount}}" bindtap="begin">生成我的回忆礼物 →</button><button class="quiet" disabled="{{busy}}" bindtap="clear">清除本地草稿</button></view>
  </block>
  <block wx:else>
   <view class="previewtop">
@@ -133,7 +135,7 @@
    <text class="hint">每张照片只规划一次。{{reviewUnlinked?reviewUnlinked+' 张未关联照片仍保留为生活碎片。':'全部照片均有本人回忆关联。'}} 下方是该页的部分原图与故事目录，不是最终缩略图。点任意一张直接查看真正成品。</text>
    <view wx:for="{{reviewPages}}" wx:key="number" class="review-card {{pageIndex===item.index?'review-current':''}}" bindtap="jumpPage" data-index="{{item.index}}">
     <view class="row"><text class="review-num">{{item.number}}</text><view class="flex"><view class="memtitle">{{item.title}}</view><text wx:if="{{item.sections}}" class="hint">{{item.sections}}</text><text class="hint">{{item.styleLabel}}</text></view><text class="link">查看 →</text></view>
-    <view class="review-thumbs"><image wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" mode="aspectFit" src="{{photo.path}}"/><text wx:if="{{item.extraPhotos}}">＋{{item.extraPhotos}} 张</text></view>
+    <view class="review-thumbs"><image lazy-load="{{true}}" wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" mode="aspectFit" src="{{photo.path}}"/><text wx:if="{{item.extraPhotos}}">＋{{item.extraPhotos}} 张</text></view>
     <view class="row"><text class="hint flex">{{item.count}} 张照片{{item.unlinked?' · '+item.unlinked+' 张生活碎片':''}}</text><text class="review-state {{item.state==='failed'||item.small?'review-warning':''}}">{{item.state==='failed'?'渲染失败':item.state==='rendered'?'已渲染':'待查看'}}{{item.small?' · 小图偏小':''}}</text></view>
     <text wx:if="{{item.detail}}" class="hint review-warning">{{item.detail}}</text>
     <text class="review-state {{item.exportState==='failed'?'review-warning':''}}">{{item.exportState==='saved'?'✓ 已保存相册':item.exportState==='failed'?'相册保存失败：'+item.exportDetail:'尚未保存'}}</text>

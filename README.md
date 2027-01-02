@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P47 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P48 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P48 | Double the mini-program photo capacity, without squeezing out memories
+- Up to 120 compressed local photos and 1–24 output pages (8 per page remains the safe capacity). The automatic planner uses no fewer than the mathematical minimum; nine remains a flagship option for up to 72 images. Explicit impossible counts are flagged, never silently reduced or padded. Local copy budget remains 100 MiB, and actual device limits may be lower.
+- Show the minimum page count and stored size while importing; lazy load photo thumbnails, verify each imported file's digest and size before committing. Corrupt copies are discarded without changing valid earlier material.
+- 86 automated tests passed, including 120-photo native-entry batch import/relaunch, count recovery and byte-limit/corruption protection. Real [120-image CC0 stress sample](docs/p48-demo-manifest.json): 12 illustrative groups with 120 captions, 15 pages in each ratio, 30 actual canvases, exact coverage and order. Smallest photo side 145 px (9:16) and 123 px (3:4); 3/4 pages flagged below 150 px. Device performance remains unverified.
 
 ### P47 | The user's story, the user's visual voice
 - Each saved memory exposes the automatically recommended visual theme and an explicit six-theme choice. Override colors, title family and frame treatment without rewriting the memory, then return to the automatic recommendation whenever desired. Story text, captions, photo associations, ordering and other memories remain intact.

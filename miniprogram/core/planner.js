@@ -1,6 +1,6 @@
 /* Portable local planner, adapted from recap.py's explicit story associations.
    No network, invented dates, relationships, scores, or captions. */
-const MAX_PHOTOS=60, PER_PAGE=8, MAX_PAGES=12
+const MAX_PHOTOS=120, PER_PAGE=8, MAX_PAGES=24
 const SCOPES=['年度','季度','月度','旅行','任意阶段']
 const RATIOS={'9:16':[1080,1920],'3:4':[1080,1440]}
 const THEMES={
@@ -256,8 +256,9 @@ function verifyPages(pages,d){
 function plan(d){
  validate(d);if(!d.photos.length)throw Error('先选择照片')
  const groups=splitGroups(d), min=groups.reduce((s,g)=>s+Math.ceil(g.photos.length/PER_PAGE),0)
- const count=d.count||Math.min(min-semanticSavings(groups),9)
  const lower=Math.ceil(d.photos.length/PER_PAGE)
+ // Nine remains the flagship, not a hard limit that silently drops photos.
+ const count=d.count||Math.max(lower,Math.min(min-semanticSavings(groups),9))
  if(count<lower||count>d.photos.length)throw Error('这批照片适合 '+lower+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；每张最多 '+PER_PAGE+' 张照片，不会删掉素材')
  if(count<min){
    const upper=d.count?count:Math.min(MAX_PAGES,d.photos.length)
@@ -473,4 +474,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE}

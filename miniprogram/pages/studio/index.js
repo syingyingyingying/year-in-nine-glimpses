@@ -14,7 +14,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -27,7 +27,8 @@ Page({
    const tiles=d.photos.map((p,i)=>{const m=assigned.get(p.id),unavailable=missingSet.has(p.id);return {...p,number:i+1,selected:set.has(p.id),assigned:m?.id||'',storyName:m?(m.title||'一段回忆'):'',missing:unavailable,selectable:!unavailable&&(moving||!m||m.id===editing)}})
    const options=[{label:'请选择目标回忆'},{id:null,label:'移回生活碎片（未关联）'},...d.memories.map((m,i)=>({id:m.id,label:(i+1)+'. '+(m.title||'一段回忆')}))]
    const undoTransferAvailable=!!this.lastTransfer&&JSON.stringify(P.associationSnapshot(d))===JSON.stringify(this.lastTransfer.after)
-   this.setData({storyViews:d.memories.map(m=>({...m,styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
+   const minPages=Math.ceil(d.photos.length/P.PER_PAGE)
+   this.setData({minPages,invalidCount:!!d.count&&(d.count<minPages||d.count>d.photos.length&&d.photos.length>0),storageMiB:Math.round(L.totalBytes(d)/1024/1024*10)/10,storyViews:d.memories.map(m=>({...m,styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
    orderedSelected:selected.map(id=>by.get(id)).filter(Boolean),undoOrder,draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles,missing,...this.photoView(tiles,this.data.photoFilter)})
  },
  // Filtering is a view, never a change to photo numbering or pending selection.
@@ -98,12 +99,13 @@ Page({
  toggleFutureShare(e){if(this.data.busy||this.data.blocked)return;try{this.commit(P.setFutureShare(this.data.draft,!!e.detail.value))}catch(e){fail(e)}},
  selectScope(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d.scope=Number(e.detail.value);try{this.commit(d)}catch(e){fail(e)}},
  selectRatio(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d.ratio=this.data.ratios[Number(e.detail.value)];try{this.commit(d)}catch(e){fail(e)}},
- ninePages(){if(this.data.busy||this.data.blocked)return;try{const d=P.clone(this.data.draft);d.count=9;this.commit(d)}catch(e){fail(e)}},
+ ninePages(){if(this.data.busy||this.data.blocked)return;if(this.data.minPages>9){fail(Error('当前照片至少需要 '+this.data.minPages+' 张成品；请使用自动张数，不会丢弃照片'));return}try{const d=P.clone(this.data.draft);d.count=9;this.commit(d)}catch(e){fail(e)}},
+ autoPages(){if(this.data.busy||this.data.blocked)return;try{const d=P.clone(this.data.draft);d.count=0;this.commit(d)}catch(e){fail(e)}},
  changeCount(e){if(this.data.busy||this.data.blocked)return;const value=e.detail.value.trim();const d=P.clone(this.data.draft);d.count=value?Number(value):0;try{this.commit(d)}catch(e){fail(e);this.setData({draft:this.data.draft})}},
  changeText(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d[e.currentTarget.dataset.key]=e.detail.value;try{this.commit(d)}catch(e){fail(e)}},
  async addPhotos(){
   if(this.data.busy||this.data.blocked)return
-  if(this.data.draft.photos.length>=P.MAX_PHOTOS){fail(Error('本版最多60张'));return}
+  if(this.data.draft.photos.length>=P.MAX_PHOTOS){fail(Error('本版最多'+P.MAX_PHOTOS+'张'));return}
   this.setData({busy:true,status:''})
   try{
    await privacy()
