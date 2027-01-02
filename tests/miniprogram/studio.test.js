@@ -810,3 +810,47 @@ test('P53 alternative is conditional on original assets, scope and readability, 
  assert.equal(focused.alternativeApplied,undefined)
  assert.equal(P.layout({...page,photos:photos.slice(0,1)},rect).alternativeAvailable,undefined)
 })
+
+function sampleMock(){
+ const w=mock(),f=w.getFileSystemManager()
+ f.writeFile=o=>{assert.equal(o.encoding,'base64');w.files.set(o.filePath,Buffer.from(o.data,'base64'));o.success({})}
+ w.chooseMedia=()=>{throw Error('unexpected album request')}
+ w.requirePrivacyAuthorize=()=>{throw Error('unexpected privacy request')}
+ return w
+}
+test('one-tap public sample uses bundled photos without album access, renders and persists',async()=>{
+ const w=sampleMock(),p=page(w),S=require('../../miniprogram/core/sample')
+ assert.equal(p.data.sampleAvailable,true)
+ assert.equal(S.ASSETS.length,8)
+ for(const a of S.ASSETS){const bytes=Buffer.from(a.data,'base64');assert.equal(bytes.length,a.bytes);assert.equal(crypto.createHash('md5').update(bytes).digest('hex'),a.md5);assert.match(a.source,/^https:\/\/wordpress\.org\/photos\/photo\//)}
+ await p.startSample();assert.equal(p.data.draft.demo,true);assert.equal(p.data.draft.photos.length,8);assert.equal(p.data.draft.memories.length,3);assert.equal(p.data.pageCount,3);assert.equal(p.data.step,'preview');assert.equal(p.data.ready,true)
+ assert.equal(new Set(p.pages.flatMap(x=>x.photos.map(y=>y.id))).size,8)
+ for(const m of p.data.draft.memories)assert.match(m.title,/示例/)
+ assert.equal(w.saved.length,0)
+ const restored=page(w);assert.equal(restored.data.draft.demo,true);assert.equal(restored.data.sampleAvailable,false)
+ const before=JSON.stringify(restored.data.draft)
+ await restored.addPhotos();await restored.replacePhoto(evt(restored.data.draft.photos[0].id));assert.equal(JSON.stringify(restored.data.draft),before)
+ await restored.clear();assert.equal(restored.data.draft.demo,undefined);assert.equal(restored.data.sampleAvailable,true);assert.equal([...w.files.keys()].filter(k=>k.startsWith('/sandbox/')).length,0)
+})
+test('public sample does not replace personal draft, incomplete story, or future words',async()=>{
+ const w=sampleMock(),p=page(w)
+ p.changeText({currentTarget:{dataset:{key:'title'}},detail:{value:'我的故事'}})
+ assert.equal(p.data.sampleAvailable,false)
+ await p.startSample();assert.equal(p.data.draft.title,'我的故事');assert.equal(p.data.draft.photos.length,0)
+ const S=require('../../miniprogram/core/sample')
+ assert.equal(S.canStart({...P.initial(),future:{wish:'自己的愿望'}}),false)
+ assert.equal(S.canStart({...P.initial(),pending:{title:'未保存',text:'',selected:[]}}),false)
+})
+test('public sample rollback on write failure or corrupted sample preserves original draft',async()=>{
+ for(const failure of ['file','storage','digest','changed']){
+  const w=sampleMock(),p=page(w),f=w.getFileSystemManager(),original=JSON.stringify(p.data.draft),write=f.writeFile
+  if(failure==='file')f.writeFile=o=>{write({...o,success:()=>o.fail({errMsg:'write failed'})})}
+  if(failure==='storage')w.setStorageSync=()=>{throw Error('quota')}
+  if(failure==='digest'){const before=f.getFileInfo;f.getFileInfo=o=>before({...o,success:r=>o.success({...r,digest:'bad'})})}
+  if(failure==='changed'){f.writeFile=o=>write({...o,success:()=>{w.store.set(L.KEY,{...P.initial(),title:'其他会话草稿'});o.success({})}})}
+  await p.startSample()
+  assert.equal(JSON.stringify(p.data.draft),original);assert.equal(p.data.step,'edit');assert.equal([...w.files.keys()].filter(k=>k.startsWith('/sandbox/')).length,0)
+  assert.equal(w.saved.length,0)
+  if(failure==='changed')assert.equal(w.store.get(L.KEY).title,'其他会话草稿')
+ }
+})

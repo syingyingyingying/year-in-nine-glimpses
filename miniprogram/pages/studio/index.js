@@ -1,4 +1,5 @@
 const P=require('../../core/planner'), L=require('../../core/local'), R=require('../../core/render')
+const Sample=require('../../core/sample')
 const PHOTO_FILTERS=[
  {key:'all',label:'全部',match:()=>true},
  {key:'unlinked',label:'未关联',match:p=>!p.assigned},
@@ -28,7 +29,7 @@ Page({
    const options=[{label:'请选择目标回忆'},{id:null,label:'移回生活碎片（未关联）'},...d.memories.map((m,i)=>({id:m.id,label:(i+1)+'. '+(m.title||'一段回忆')}))]
    const undoTransferAvailable=!!this.lastTransfer&&JSON.stringify(P.associationSnapshot(d))===JSON.stringify(this.lastTransfer.after)
    const perPage=P.pageCapacity(d),minPages=Math.ceil(d.photos.length/perPage)
-   this.setData({highlightSummary:P.highlightSummary(d),perPage,minPages,invalidCount:!!d.count&&(d.count<minPages||d.count>d.photos.length&&d.photos.length>0),storageMiB:Math.round(L.totalBytes(d)/1024/1024*10)/10,storyViews:d.memories.map(m=>({...m,highlightLabel:P.highlightLabel(m.highlight),styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
+   this.setData({sampleAvailable:Sample.canStart(d),highlightSummary:P.highlightSummary(d),perPage,minPages,invalidCount:!!d.count&&(d.count<minPages||d.count>d.photos.length&&d.photos.length>0),storageMiB:Math.round(L.totalBytes(d)/1024/1024*10)/10,storyViews:d.memories.map(m=>({...m,highlightLabel:P.highlightLabel(m.highlight),styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
    orderedSelected:selected.map(id=>by.get(id)).filter(Boolean),undoOrder,draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles,missing,...this.photoView(tiles,this.data.photoFilter)})
  },
  // Filtering is a view, never a change to photo numbering or pending selection.
@@ -106,8 +107,15 @@ Page({
  autoPages(){if(this.data.busy||this.data.blocked)return;try{const d=P.clone(this.data.draft);d.count=0;this.commit(d)}catch(e){fail(e)}},
  changeCount(e){if(this.data.busy||this.data.blocked)return;const value=e.detail.value.trim();const d=P.clone(this.data.draft);d.count=value?Number(value):0;try{this.commit(d)}catch(e){fail(e);this.setData({draft:this.data.draft})}},
  changeText(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d[e.currentTarget.dataset.key]=e.detail.value;try{this.commit(d)}catch(e){fail(e)}},
+ async startSample(){
+  if(this.data.busy||this.data.blocked||this.data.transferMode||!Sample.canStart(this.data.draft)||this.data.batchCaptionText)return
+  this.setData({busy:true,status:"正在准备公开素材体验"})
+  try{const next=await Sample.start(wx,this.data.draft);this.refresh(next,[]);this.setData({status:"示例已准备，可修改图注或构图；不需要相册权限",busy:false});await this.begin()}
+  catch(e){fail(e);this.setData({status:"示例未载入；原草稿未改变"})}finally{this.setData({busy:false})}
+ },
  async addPhotos(){
   if(this.data.busy||this.data.blocked)return
+  if(this.data.draft.demo){fail(Error('请先结束公开素材体验，再加入自己的照片'));return}
   if(this.data.draft.photos.length>=P.MAX_PHOTOS){fail(Error('本版最多'+P.MAX_PHOTOS+'张'));return}
   this.setData({busy:true,status:''})
   try{
@@ -173,6 +181,7 @@ Page({
   p.priority=!p.priority;try{this.commit(d)}catch(e){fail(e)}},
  async replacePhoto(e){
   if(this.data.busy||this.data.blocked)return
+  if(this.data.draft.demo){fail(Error("示例不能混入私人照片；请先结束体验"));return}
   const id=e.currentTarget.dataset.id,old=this.data.draft.photos.find(p=>p.id===id)
   if(!old)return
   this.setData({busy:true})
@@ -226,7 +235,7 @@ Page({
  },
  async clear(){
   if(this.data.busy||this.data.transferMode)return
-  try{const r=await modal('清除当前小程序的全部草稿、回忆文字及本地照片副本？手机原图不会删除。');if(!r.confirm)return;this.refresh(L.clear(wx,this.data.draft),[]);this.setData({editing:'',memoryTitle:'',memoryText:'',...this.highlightView(''),blocked:false,futureOpen:false,batchCaptionText:'',batchPhotoIds:[],status:'草稿已清除'})}catch(e){fail(e)}
+  try{const r=await modal(this.data.draft.demo?'结束公开素材体验并清除示例草稿？已主动保存到相册的图片不会删除。':'清除当前小程序的全部草稿、回忆文字及本地照片副本？手机原图不会删除。');if(!r.confirm)return;this.refresh(L.clear(wx,this.data.draft),[]);this.setData({editing:'',memoryTitle:'',memoryText:'',...this.highlightView(''),blocked:false,futureOpen:false,batchCaptionText:'',batchPhotoIds:[],status:'草稿已清除'})}catch(e){fail(e)}
  },
  async begin(){
    if(this.data.busy||this.data.blocked||this.data.transferMode)return

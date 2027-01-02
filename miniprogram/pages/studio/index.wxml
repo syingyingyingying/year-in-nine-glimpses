@@ -5,6 +5,10 @@
    <text class="eyebrow">把回忆做成礼物</text>
    <view class="headline"><view>有些日子，</view><view>值得再看一遍。</view></view>
    <view class="lede">不是让照片排队，是把你亲口讲的故事放进画面。照片和草稿只保存在小程序本地。</view>
+   <button wx:if="{{sampleAvailable}}" class="soft sample-entry" disabled="{{busy||blocked}}" bindtap="startSample">先看看成品 · 公开素材体验 →</button>
+   <text wx:if="{{sampleAvailable}}" class="hint">8 张公开照片、3 段示例故事，一键生成，不读你的相册。</text>
+   <view wx:if="{{draft.demo}}" class="sample-notice">正在编辑公开素材示例（非真实个人故事）。结束体验后再使用自己的照片。</view>
+   <button wx:if="{{draft.demo}}" class="quiet" disabled="{{busy}}" bindtap="clear">结束体验 · 开始自己的故事</button>
   </view>
   <view wx:if="{{!transferMode}}" class="card">
    <view class="section"><text class="number">01</text> 这次回顾什么？</view>
@@ -22,7 +26,7 @@
   </view>
   <view class="card">
    <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / {{maxPhotos}}</text></view>
-   <button wx:if="{{!transferMode}}" class="accent" disabled="{{busy||blocked||draft.photos.length>=maxPhotos}}" bindtap="addPhotos">＋ 从相册加入照片</button>
+   <button wx:if="{{!transferMode}}" class="accent" disabled="{{busy||blocked||draft.demo||draft.photos.length>=maxPhotos}}" bindtap="addPhotos">＋ 从相册加入照片</button>
    <text class="hint">本地副本约 {{storageMiB}} / 100 MiB（设备实际空间可能更少，原图不动）。</text>
    <text wx:if="{{!transferMode}}" class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。合照、人物照等可标为重点图，多张一起优先放大，空间不足时保持安全排版。换图保留故事位置，可撤销最近一次。</text>
    <button wx:if="{{!transferMode&&draft.memories.length}}" class="soft" disabled="{{busy||blocked}}" bindtap="enterTransfer">批量调整照片归属</button>
@@ -129,10 +133,11 @@
  </block>
  <block wx:else>
   <view class="previewtop">
+   <view wx:if="{{draft.demo}}" class="sample-notice">公开素材体验 · 文案仅为虚构示例。返回编辑即可结束体验。</view>
    <text class="section">回忆礼物 · {{pageIndex+1}} / {{pageCount}}</text>
    <text class="hint">{{status}}</text>
    <text wx:if="{{autoDensityNote}}" class="hint">{{autoDensityNote}}</text>
-   <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段本人回忆 · {{pageCount}} 张成品</text>
+   <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段{{draft.demo?"示例故事":"本人回忆"}} · {{pageCount}} 张成品</text>
   </view>
   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>
   <view wx:if="{{overviewOpen}}" class="review-board">

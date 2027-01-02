@@ -6,11 +6,17 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P53 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P54 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
-<img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
+### 先看成品，再讲自己的故事 / Try before importing
 
-*真实引擎输出的公开素材演示，不是开发者个人相册；87 张照片来源见 [素材署名与许可](docs/public-demo-credits.md)。*
+<img src="docs/mini-sample-p54.jpg" alt="Three actual 9:16 mini-program canvas renders with eight CC0 sample images" width="700" />
+
+*P54 小程序一键体验：8 张公开 CC0 照片、3 段虚构示例、3 张实际画布输出（桌面 Canvas 适配验证，不是微信真机截图）。[素材许可与出处](miniprogram/demo/README.md)。*
+
+- **小程序开发预览**：用微信开发者工具打开 `miniprogram/`（需具备自己的合法 AppID 才能进入正式开发及真机验收），空白草稿点击「先看看成品」。不读私人相册、不联网，不覆盖已有草稿。示例可以试改文字、比例、构图；结束体验后再加入自己的照片。[开发与验收说明](miniprogram/README.md)。
+- **桌面/CLI**：已有 Python + Pillow 即可离线体验；详见下方 Quick start 和 [原创插画演示命令](LOCAL.md#先看一遍演示)。支持年度、季度、月度、旅行和任意主题，不必固定九张。
+- [早期 87 张公开照片九图演示](docs/public-demo.jpg)（[素材许可](docs/public-demo-credits.md)）。这些都是公开或虚构测试，不是开发者的私人相册。
 
 
 ## 为什么做这个项目？
@@ -97,7 +103,9 @@ For CLI instructions and the fully synthetic demo, see [LOCAL.md](LOCAL.md). Stu
 - [x] 60 / 120 / 200 素材的测试及视觉回归（P0；高密度版仍需进一步打磨）
 - [x] Local Studio, photo-level review, page edits and export (P1-P2 preview)
 - [x] Optional agent-assisted visual-label import and explicit approval (P3)
-- [ ] 后续探索：月度报告、交互年度报告与动态视频
+- [x] 月度、季度、旅行与自由张数回忆册（本地与小程序开发预览）
+- [x] 小程序无需相册授权的公开素材体验（P54）
+- [ ] 微信真机体验、合法 AppID 与发布审核；互动年度报告、动态视频仍待探索
 
 ## Privacy / 隐私原则
 
@@ -260,6 +268,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P54 | Try the story-to-poster experience without personal photos
+
+The mini-program now loads eight embedded CC0 photos and three clearly labelled fictional sample memories directly into an empty draft. It renders three posters through the same planner and preview flow as a personal project, without an album request or network request. The example is saved as an explicitly marked local demo, may be edited and switched between ratios, and can be cleared before importing private photos. Existing personal drafts, unsaved words and future notes are protected; file integrity and storage failures roll back all newly written example copies. No automatic album export. 112 automated tests passed; the actual desktop Canvas adapter rendered all three pages in both ratios (8/8 images, no repeats, no album writes, successful demo cleanup). Native WeChat execution and package size validation remain pending.
 
 ### P53 | Change the actual composition, not the photos
 - A finished ordinary poster can offer a second layout when the solver finds meaningfully different placement while preserving story order, original aspect ratios, readable images and starred prominence. Alternatives maintain at least 90% of the original photo coverage and a bounded minimum-side loss; no alternative is offered for dense or distinct focused/semantic layouts.
