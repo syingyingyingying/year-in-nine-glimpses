@@ -757,3 +757,56 @@ test('failed geometry preflight keeps original canvas and page caption draft ava
  assert.match(w.notifications.at(-1),/第 2 张：空间不足/)
  await p.applyPageCaptions();assert.equal(p.data.pageCaptionsOpen,false);assert.equal(p.pages[1].photos[0].caption,'图注')
 })
+
+function squareMock(w){
+ w.getImageInfo=o=>o.success({type:'jpeg',width:640,height:640})
+ const orig=w.canvas.createImage;w.canvas.createImage=function(){const im=orig.call(this);im.height=640;return im}
+ return w
+}
+test('P53 choose alternate composition, preserve original photo/story and other pages, persist and restore',async()=>{
+ const w=squareMock(mock()),p=page(w);await p.addPhotos()
+ const [a,b,c]=p.data.draft.photos
+ // Supply a second story with one photo; two landscape photos can form two
+ // clearly different safe layouts in the taller format (if not, use three).
+ for(const x of [a,b,c])p.togglePhoto(evt(x.id))
+ p.inputMemoryTitle({detail:{value:'旅行'}});p.inputMemoryText({detail:{value:'同一段旅行原话'}});p.saveMemory()
+ const d=p.data.draft,extra={...c,id:'extra',hash:'unique-extra',path:'/sandbox/ying-extra.jpg'}
+ w.files.set(extra.path,'extra');const next={...d,photos:d.photos.concat(extra),count:2};L.write(w,next);p.refresh(next)
+ await p.begin();assert.equal(p.data.ready,true,JSON.stringify(p.data.status));assert.equal(p.data.alternateAvailable,true,JSON.stringify(p.pages))
+ w.canvasToTempFilePath=o=>o.success({tempFilePath:'/tmp/'+o.fileType+'-'+p.data.pageIndex})
+ await p.buildProof();await p.saveAll();await p.jumpPage({currentTarget:{dataset:{index:0}}})
+ const old=p.pages[0],other=p.pages[1],otherReview=p.data.reviewPages[1],photos=JSON.stringify(p.data.draft.photos),memories=JSON.stringify(p.data.draft.memories)
+ await p.switchPageLayout()
+ assert.equal(p.data.alternateApplied,true);assert.equal(p.data.alternateChosen,true);assert.equal(p.data.ready,true)
+ assert.equal(p.pages[1],other);assert.deepEqual(p.data.reviewPages[1],otherReview)
+ assert.deepEqual(p.pages[0].photos,old.photos);assert.equal(p.pages[0].quote,old.quote)
+ assert.equal(JSON.stringify(p.data.draft.photos),photos);assert.equal(JSON.stringify(p.data.draft.memories),memories)
+ assert.equal(p.data.exportSaved,1);assert.equal(p.data.proofCount,1);assert.equal(w.saved.length,2)
+ const restored=page(w);await restored.begin();assert.equal(restored.data.alternateApplied,true)
+ await restored.switchPageLayout();assert.equal(restored.data.alternateChosen,false);assert.equal(restored.data.alternateApplied,false)
+ assert.equal(P.plan(restored.data.draft)[0].layoutChoice,undefined)
+})
+test('P53 failed storage and declined old-album warning preserve all current state',async()=>{
+ const w=squareMock(mock()),p=page(w);await p.addPhotos();p.changeCount({detail:{value:'1'}});await p.begin()
+ assert.equal(p.data.alternateAvailable,true,JSON.stringify(p.pages));await p.saveImage()
+ const before=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages)
+ w.showModal=o=>o.success({confirm:false});await p.switchPageLayout()
+ assert.equal(JSON.stringify(p.data.draft),before);assert.equal(JSON.stringify(p.data.reviewPages),review);assert.equal(p.data.ready,true)
+ w.showModal=o=>o.success?.({confirm:true});w.setStorageSync=()=>{throw Error('quota')};await p.switchPageLayout()
+ assert.equal(JSON.stringify(p.data.draft),before);assert.equal(JSON.stringify(p.data.reviewPages),review);assert.equal(p.data.ready,true)
+})
+test('P53 alternative is conditional on original assets, scope and readability, no focus/dense downgrade',()=>{
+ const photos=Array.from({length:3},(_,i)=>({id:'p'+i,hash:'h'+i,path:'/p'+i,width:640,height:480}))
+ const d={...P.initial(),photos,count:1},page=P.plan(d)[0],rect={x:42,y:100,w:996,h:1600}
+ const original=P.layout(page,rect),alt=P.layout({...page,layoutChoice:'alternate'},rect)
+ assert.equal(alt.alternativeApplied,true);assert.deepEqual(alt.boxes.map(b=>b.id),original.boxes.map(b=>b.id))
+ assert.ok(alt.coverage>=original.coverage*.9);assert.ok(alt.smallest>=Math.max(150,original.smallest*.85))
+ const selected=P.setPageLayout(d,page,true)
+ assert.equal(P.plan(selected)[0].layoutChoice,'alternate')
+ assert.equal(P.plan({...selected,ratio:'3:4'})[0].layoutChoice,undefined)
+ assert.equal(P.plan({...selected,photos:[...photos.slice(0,2),{...photos[2],hash:'changed'}]})[0].layoutChoice,undefined)
+ assert.equal(P.plan({...selected,photos:photos.slice().reverse()})[0].layoutChoice,undefined)
+ const focused=P.layout({...page,photos:photos.map((p,i)=>({...p,groupFocus:i===0})),layoutChoice:'alternate'},rect)
+ assert.equal(focused.alternativeApplied,undefined)
+ assert.equal(P.layout({...page,photos:photos.slice(0,1)},rect).alternativeAvailable,undefined)
+})

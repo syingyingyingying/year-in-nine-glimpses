@@ -498,7 +498,7 @@ function preflight(ctx,pages,ratio){
   try{
    const p=pages[i],images=Object.fromEntries(p.photos.map(x=>[x.id,x]))
    if(p.sections){const g=compactGeometry(ctx,p,ratio,images);results.push({coverage:g.coverage,minPhotoSide:g.smallest,composition:g.composition})}
-   else{const h=render(dry,p,ratio,images);results.push({coverage:h.coverage,minPhotoSide:h.minPhotoSide,composition:h.composition})}
+   else{const h=render(dry,p,ratio,images);results.push({coverage:h.coverage,minPhotoSide:h.minPhotoSide,composition:h.composition,alternativeAvailable:!!h.alternativeAvailable,alternativeApplied:!!h.alternativeApplied})}
   }catch(e){const failure=Error('第 '+(i+1)+' 张：'+e.message);failure.pageIndex=i;throw failure}
  }
  return results
@@ -537,6 +537,6 @@ function render(ctx,page,ratio,images,scratch){
  }
  if(future.height)drawFuture(ctx,future,42,roof+10,W-84,t)
  if(foot.length)text(ctx,foot,54,roof+future.height+20,33,t.font,t.ink)
- return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName}
+ return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName,alternativeAvailable:!!grid.alternativeAvailable,alternativeApplied:!!grid.alternativeApplied}
 }
 module.exports={render,wrap,preflight,seasonStyle,contrastStyle}

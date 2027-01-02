@@ -165,6 +165,10 @@
    </view>
   </view>
   <view class="canvasframe"><canvas type="2d" id="poster" style="width:664rpx;height:{{canvasHeight}}rpx"/></view>
+  <view wx:if="{{alternateAvailable||alternateChosen}}" class="layout-switch">
+   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!ready}}" bindtap="switchPageLayout">{{alternateChosen?'恢复推荐构图':'试试另一种构图'}}</button>
+   <text class="hint">{{alternateApplied?'另一种构图 · 已保存在草稿，可恢复推荐。':alternateChosen?'素材已变，暂时采用安全推荐构图，可清除旧偏好。':'同一组照片与原话，尝试不同阅读动线；不裁图、不重排故事。'}}</text>
+  </view>
   <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||!ready}}" bindtap="openPageCaptions">✎ 直接修改本页图注</button>
   <view class="page-caption-panel" wx:if="{{pageCaptionsOpen}}">
    <view class="section">只改第 {{pageIndex+1}} 张</view>

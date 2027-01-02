@@ -55,6 +55,7 @@ function clean(s){return String(s||'').trim().replace(/\s+/g,' ')}
 function pageCapacity(d){return d.dense===true?DENSE_PER_PAGE:PER_PAGE}
 function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
+ if(d.layoutChoices!==undefined&&(!Array.isArray(d.layoutChoices)||d.layoutChoices.length>48||new Set(d.layoutChoices).size!==d.layoutChoices.length||d.layoutChoices.some(k=>typeof k!=='string'||k.length>3000)))throw Error('构图偏好无效')
  if(d.dense!==undefined&&typeof d.dense!=='boolean')throw Error('密集模式设置无效')
  if(!Array.isArray(d.photos)||!Array.isArray(d.memories)||d.photos.length>MAX_PHOTOS)throw Error('照片数量超出本版范围')
  const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
@@ -269,7 +270,16 @@ function compactPlan(groups,count,scope,title,reflection,capacity){
  pages[pages.length-1].refl=clean(reflection)
  return pages
 }
+// Stable per-page preference: exact ordered photo identities, story and ratio.
+function layoutKey(page,ratio){return JSON.stringify([ratio,page.group,page.theme,page.photos.map(p=>[p.id,p.hash])])}
+function setPageLayout(d,page,alternate){
+ const key=layoutKey(page,d.ratio),choices=(d.layoutChoices||[]).filter(k=>k!==key)
+ const next={...d,layoutChoices:(alternate?choices.concat(key):choices).slice(-48)}
+ return validate(next)
+}
 function verifyPages(pages,d){
+ for(const p of pages)if((d.layoutChoices||[]).includes(layoutKey(p,d.ratio))&&!p.sections)p.layoutChoice='alternate'
+
  const ids=pages.flatMap(p=>p.photos.map(x=>x.id))
  if(ids.length!==d.photos.length||new Set(ids).size!==ids.length||d.photos.some(p=>!ids.includes(p.id)))throw Error('素材覆盖核验失败')
  if(d.futureShare===true){const items=FUTURE_FIELDS.filter(f=>clean((d.future||{})[f.key])).map(f=>({label:f.label,text:d.future[f.key].trim()}));if(items.length)pages[pages.length-1].future=items}
@@ -318,7 +328,7 @@ function splitProblemPage(pages,index){
  const hero=photos=>(photos.find(p=>p.priority)||photos[0]).id
  let left={...old,photos:leftPhotos,heroId:hero(leftPhotos),refl:''}
  let right={...old,photos:rightPhotos,heroId:hero(rightPhotos),quote:'',title:(old.chapter||old.title||'回忆')+' · 续'}
- delete left.future;delete right.summary;delete right.chapter;delete right.highlight
+ delete left.layoutChoice;delete right.layoutChoice;delete left.future;delete right.summary;delete right.chapter;delete right.highlight
  if(old.sections){
    const a=[],b=[];let at=0,boundary=true
    for(const part of old.sections){
@@ -526,6 +536,22 @@ function layout(page,rect){
  // Multiple highlighted photos should gain space together, not compete
  // for a single hero slot. Keep the ordinary layout as an exact fallback.
  const focus=photos.filter(p=>p.groupFocus).map(p=>p.id)
+ // Offer a genuinely different composition, not a tiny coordinate shuffle.
+ // Protect readability/hero, preserve author order and exclude focus walls,
+ // dense or semantic sections until equivalent guarantees can be measured.
+ if((!focus.length||focus.length===photos.length)&&best.safe&&photos.length>=2&&photos.length<=8){
+   const original=best,positions=new Map(original.boxes.map(b=>[b.id,b.photo]))
+   const distinct=v=>v.boxes.reduce((sum,b)=>{
+     const p=positions.get(b.id),q=b.photo
+     return sum+Math.hypot((p.x+p.w/2-q.x-q.w/2)/rect.w,(p.y+p.h/2-q.y-q.h/2)/rect.h)
+   },0)/photos.length
+   const family=v=>['columns','asymmetric'].includes(v.composition)?'columns':'rows'
+   const choices=evaluated.filter(v=>v.safe&&
+     v.smallest>=Math.max(page.minSide||90,Math.min(150,original.smallest),original.smallest*.85)&&
+     v.coverage>=original.coverage*.90&&(!explicit||v.heroRelative>=original.heroRelative-.015)&&distinct(v)>=(family(v)===family(original)?.13:.09))
+   choices.sort((a,b)=>b.score-a.score)
+   if(choices.length)return {...(page.layoutChoice==='alternate'?choices[0]:original),alternativeAvailable:true,alternativeApplied:page.layoutChoice==='alternate'}
+ }
  if(!focus.length||focus.length===photos.length||!best.safe)return best
  const base=best,area=b=>b.photo.w*b.photo.h,short=b=>Math.min(b.photo.w,b.photo.h)
  const old=new Map(base.boxes.map(b=>[b.id,b]))
@@ -558,4 +584,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}
+module.exports={setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}
