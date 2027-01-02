@@ -73,3 +73,5 @@
 
 .export-panel{background:#fffdf8;padding:18rpx;border:1rpx solid #e3dfd3;border-radius:20rpx}
 .export-panel .label{margin-top:0}.export-panel button{margin-top:12rpx}
+
+.story-style{display:inline-block;padding:9rpx 13rpx;border-radius:10rpx;background:#e1ebd7;color:#285741;font-size:23rpx;line-height:1.4;max-width:100%;overflow-wrap:anywhere}

@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P46 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P47 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P47 | The user's story, the user's visual voice
+- Each saved memory exposes the automatically recommended visual theme and an explicit six-theme choice. Override colors, title family and frame treatment without rewriting the memory, then return to the automatic recommendation whenever desired. Story text, captions, photo associations, ordering and other memories remain intact.
+- Special layouts (four seasons, time line, travel route, contrasts) retain their semantic grammar; the review shows actual page grammar. Four-season title measurement now uses the actual serif font.
+- 82 automated tests passed; six author-selected styles on the identical four CC0 photos in both ratios produced 12 distinct real canvases, unchanged photo order, aspect and quote. Style does not force a different geometry; real device remains pending.
 
 ### P46 | Save the whole booklet to the phone in one action
 - Sequentially render and save all unsaved posters at the selected full-resolution ratio. Count only successful album callbacks, skip confirmed saves in the current generation, and allow stopping after the current in-flight operation.

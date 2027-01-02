@@ -24,6 +24,16 @@ function theme(text){
   hits.sort((a,b)=>a.at-b.at||b.len-a.len||a.key.localeCompare(b.key))
   return hits.length?hits[0].key:'scrapbook'
 }
+// The author can override a text-derived style without changing their story.
+const STORY_STYLES=[{key:'auto',label:'自动推荐'},...Object.entries(THEMES).map(([key,t])=>({key,label:t.label}))]
+function storyTheme(m){return m.style&&m.style!=='auto'?m.style:theme(clean(m.title)+' '+clean(m.text))}
+function setStoryStyle(d,id,style){
+ if(!STORY_STYLES.some(x=>x.key===style))throw Error('所选风格不存在')
+ const n=clone(d),m=n.memories.find(x=>x.id===id)
+ if(!m)throw Error('回忆已不存在')
+ if(style==='auto')delete m.style;else m.style=style
+ return validate(n)
+}
 function clean(s){return String(s||'').trim().replace(/\s+/g,' ')}
 function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
@@ -31,6 +41,7 @@ function validate(d){
  const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
  for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');if(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption)))throw Error('图注需为24字以内的单行文字');if(p.groupFocus!==undefined&&typeof p.groupFocus!=='boolean')throw Error('重点图标记无效');ids.add(p.id);digest.add(p.hash)}
  for(const m of d.memories){if(!m.id||memIds.has(m.id)||!clean(m.text)||!Array.isArray(m.photoIds)||!m.photoIds.length)throw Error('请为每段回忆选择照片并填写原话');memIds.add(m.id)
+   if(m.style!==undefined&&!STORY_STYLES.some(x=>x.key===m.style))throw Error('回忆风格无效')
    for(const id of m.photoIds){if(!ids.has(id)||assigned.has(id))throw Error('同一照片只能关联一段回忆');assigned.add(id)}
  }
  if(d.future!==undefined){
@@ -109,7 +120,7 @@ function upsertMemory(d,m){
  // Require explicit removal from old memory instead of silently moving; retain all old wording.
  for(const old of n.memories)if(old.id!==m.id&&old.photoIds.some(x=>chosen.has(x)))throw Error('有照片已关联其他回忆，请先在原回忆中取消')
  const at=n.memories.findIndex(x=>x.id===m.id)
- if(at<0)n.memories.push(clone(m));else n.memories[at]=clone(m)
+ if(at<0)n.memories.push(clone(m));else{const style=n.memories[at].style;n.memories[at]=clone(m);if(style!==undefined&&m.style===undefined)n.memories[at].style=style}
  return validate(n)
 }
 // Move only associations, not photo files or the author's text. A story
@@ -145,7 +156,7 @@ function undoTransfer(d,before,after){
 }
 function splitGroups(d){
  const by=new Map(d.photos.map(p=>[p.id,p])); const linked=new Set()
- const groups=d.memories.map(m=>{m.photoIds.forEach(id=>linked.add(id));return {key:m.id,title:clean(m.title)||'值得记住的事',quote:clean(m.text),theme:theme(clean(m.title)+' '+clean(m.text)),photos:m.photoIds.map(id=>by.get(id))}})
+ const groups=d.memories.map(m=>{m.photoIds.forEach(id=>linked.add(id));return {key:m.id,title:clean(m.title)||'值得记住的事',quote:clean(m.text),theme:storyTheme(m),photos:m.photoIds.map(id=>by.get(id))}})
  const others=d.photos.filter(p=>!linked.has(p.id))
  if(others.length)groups.push({key:'unlinked',title:'生活碎片',quote:'',theme:'scrapbook',photos:others})
  return groups
@@ -462,4 +473,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

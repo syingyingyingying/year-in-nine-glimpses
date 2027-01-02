@@ -528,3 +528,39 @@ test('nine-page 3:4 full export uses exact selected ratio and one full-size file
  assert.deepEqual(w.saved,Array.from({length:9},(_,i)=>'/tmp/page-'+(i+1)+'.png'))
  assert.equal(w.drawn.length,9)
 })
+
+test('author chooses a narrative style without changing words, photos, sequence or other stories; restore automatic',async()=>{
+ const {w,p,photos}=await transferFixture(),original=JSON.parse(JSON.stringify(p.data.draft))
+ const id=original.memories[0].id
+ assert.equal(p.data.storyViews[0].styleLabel,'推荐：成长存档')
+ const choice=(key)=>({currentTarget:{dataset:{id}},detail:{value:String(P.STORY_STYLES.findIndex(s=>s.key===key))}})
+ p.changeStoryStyle(choice('memory'));assert.equal(p.data.storyViews[0].styleLabel,'自选：友情相片墙')
+ assert.equal(p.data.draft.memories[0].style,'memory')
+ assert.deepEqual(p.data.draft.photos,original.photos);assert.deepEqual(p.data.draft.memories[1],original.memories[1])
+ const result={...p.data.draft.memories[0]};delete result.style;assert.deepEqual(result,original.memories[0])
+ const restored=page(w);assert.equal(restored.data.storyViews[0].styleIndex,P.STORY_STYLES.findIndex(s=>s.key==='memory'))
+ await restored.begin();assert.equal(restored.pages[0].theme,'memory');assert.equal(restored.data.reviewPages[0].styleLabel,'友情相片墙');restored.back()
+ restored.openMemory(evt(id));restored.inputMemoryText({detail:{value:'改写后的本人原话'}});restored.saveMemory();assert.equal(restored.data.draft.memories[0].style,'memory')
+ restored.changeStoryStyle(choice('auto'));assert.equal(restored.data.draft.memories[0].style,undefined);assert.match(restored.data.storyViews[0].styleLabel,/推荐/)
+})
+test('style choice preserves in-progress edits and refuses invalid style or failed storage',async()=>{
+ const {w,p,photos}=await transferFixture(),id=p.data.draft.memories[0].id
+ p.togglePhoto(evt(photos[6].id));p.inputMemoryText({detail:{value:'未保存的新原话'}})
+ const pending=JSON.parse(JSON.stringify(p.data.draft.pending))
+ p.changeStoryStyle({currentTarget:{dataset:{id}},detail:{value:'2'}})
+ assert.deepEqual(p.data.draft.pending,pending)
+ const before=JSON.stringify(p.data.draft);p.changeStoryStyle({currentTarget:{dataset:{id}},detail:{value:'99'}});assert.equal(JSON.stringify(p.data.draft),before)
+ assert.throws(()=>P.setStoryStyle(p.data.draft,id,'bogus'),/不存在/)
+ w.setStorageSync=()=>{throw Error('quota')};p.changeStoryStyle({currentTarget:{dataset:{id}},detail:{value:'3'}})
+ assert.equal(JSON.stringify(p.data.draft),before);assert.match(w.notifications.at(-1),/quota/)
+})
+test('manual style does not break chronological grammar or reassign pictures; whole-book review identifies actual composition',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ const ids=p.data.draft.photos.map(p=>p.id)
+ for(let i=0;i<3;i++){p.togglePhoto(evt(ids[i]));p.inputMemoryTitle({detail:{value:(i+1)+'月｜纪念'}});p.inputMemoryText({detail:{value:'原话'+i}});p.saveMemory()}
+ const old=P.plan(p.data.draft)[0],mid=p.data.draft.memories[1].id
+ p.changeStoryStyle({currentTarget:{dataset:{id:mid}},detail:{value:'3'}})
+ const next=P.plan(p.data.draft)[0];assert.equal(next.grammar,'month-timeline');assert.equal(next.sections[1].theme,'food')
+ assert.deepEqual(next.photos,old.photos);assert.deepEqual(next.sections.map(s=>s.quote),old.sections.map(s=>s.quote))
+ await p.begin();assert.equal(p.data.ready,true);assert.equal(p.data.reviewPages[0].styleLabel,'月份时间轴')
+})

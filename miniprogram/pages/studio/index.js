@@ -14,7 +14,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -27,7 +27,7 @@ Page({
    const tiles=d.photos.map((p,i)=>{const m=assigned.get(p.id),unavailable=missingSet.has(p.id);return {...p,number:i+1,selected:set.has(p.id),assigned:m?.id||'',storyName:m?(m.title||'一段回忆'):'',missing:unavailable,selectable:!unavailable&&(moving||!m||m.id===editing)}})
    const options=[{label:'请选择目标回忆'},{id:null,label:'移回生活碎片（未关联）'},...d.memories.map((m,i)=>({id:m.id,label:(i+1)+'. '+(m.title||'一段回忆')}))]
    const undoTransferAvailable=!!this.lastTransfer&&JSON.stringify(P.associationSnapshot(d))===JSON.stringify(this.lastTransfer.after)
-   this.setData({transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
+   this.setData({storyViews:d.memories.map(m=>({...m,styleIndex:Math.max(0,P.STORY_STYLES.findIndex(s=>s.key===(m.style||'auto'))),styleLabel:(m.style&&m.style!=='auto'?'自选：':'推荐：')+P.THEMES[P.storyTheme(m)].label})),transferOptions:options,transferLabels:options.map(o=>o.label),undoTransferAvailable,activeSelected:active.length,memoryPositions:memoryIds.map((_,i)=>'第 '+(i+1)+' 段'),selectedPositions:selected.map((_,i)=>'第 '+(i+1)+' 张'),
    orderedSelected:selected.map(id=>by.get(id)).filter(Boolean),undoOrder,draft:d,futureFields:P.FUTURE_FIELDS.map(f=>({...f,value:(d.future||{})[f.key]||''})),selected,tiles,missing,...this.photoView(tiles,this.data.photoFilter)})
  },
  // Filtering is a view, never a change to photo numbering or pending selection.
@@ -138,6 +138,13 @@ Page({
  moveSelected(e){
   if(this.data.busy||this.data.blocked)return
   try{const ids=P.moveId(this.data.selected,e.currentTarget.dataset.id,Number(e.detail.value));this.keepPending(this.working({selected:ids}))}catch(e){fail(e)}
+ },
+ changeStoryStyle(e){
+  if(this.data.busy||this.data.blocked||this.data.transferMode)return
+  const style=P.STORY_STYLES[Number(e.detail.value)]
+  if(!style)return
+  try{this.commit(P.setStoryStyle(this.data.draft,e.currentTarget.dataset.id,style.key));this.setData({status:'回忆风格已更新；原话、图注和照片关联不变'})}
+  catch(e){fail(e);this.refresh(this.data.draft)}
  },
  moveMemory(e){
   if(this.data.busy||this.data.blocked)return
@@ -259,8 +266,9 @@ Page({
  buildReview(geometry){
    const reviewPages=this.pages.map((p,i)=>{
     const names=p.sections?p.sections.map(x=>x.title):[p.chapter||p.title]
+    const styleLabel=p.grammar==='four-seasons'?'四季画册':p.grammar==='place-route'?'旅行路线':p.grammar==='contrast-pair'?'反差对照':p.grammar==='month-timeline'?'月份时间轴':p.sections?[...new Set(p.sections.map(x=>P.THEMES[x.theme].label))].join(' / '):P.THEMES[p.theme].label
     const unlinked=p.sections?p.sections.filter(x=>x.group==='unlinked').reduce((n,x)=>n+x.photos.length,0):p.group==='unlinked'?p.photos.length:0
-    return {index:i,number:i+1,title:p.title||names.join(' / '),sections:p.sections?names.join(' · '):'',count:p.photos.length,unlinked,
+    return {index:i,number:i+1,title:p.title||names.join(' / '),sections:p.sections?names.join(' · '):'',styleLabel,count:p.photos.length,unlinked,
      photos:p.photos.slice(0,3).map(x=>({id:x.id,path:x.path})),extraPhotos:Math.max(0,p.photos.length-3),
      state:'planned',exportState:'pending',exportDetail:'',minSide:Math.round(geometry[i].minPhotoSide),small:geometry[i].minPhotoSide<150,detail:''}
    })

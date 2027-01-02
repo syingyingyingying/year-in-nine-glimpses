@@ -141,7 +141,7 @@ function compactGeometry(ctx,page,ratio,images){
  const bottom=H-36-(foot.length?foot.length*42+18:0)-future.height
  const sourceParts=page.sections.map((part,index)=>({...part,index,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
  function measurePart(part,width,rail=false){
-   const style=THEMES[part.theme],titleSize=rail?38:48,quoteSize=rail?30:34
+   const style=page.grammar==='four-seasons'?THEMES.season:THEMES[part.theme],titleSize=rail?38:48,quoteSize=rail?30:34
    const title=wrap(ctx,route?String(part.index+1).padStart(2,'0')+' / '+part.title.replace(/^(?:地点|城市)[｜|：:]\s*/,''):part.title,width-56,titleSize,style.font,'bold')
    const quote=wrap(ctx,part.quote,width-56,quoteSize,'sans-serif')
    const h=16+title.length*(titleSize+9)+quote.length*(quoteSize+9)+(quote.length?8:0)+10
