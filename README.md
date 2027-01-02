@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P40 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P41 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,11 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P41 | Give important people and group photos room together
+- Mark any number of locally selected photos as focus images, individually or in a batch; remove the mark at any time. This is an author preference, not face recognition or a relationship claim.
+- Compare safe layouts using the area of the entire focus set rather than a single hero. Keep photo aspect ratio, captions, reading order, original files, and an explicit star. Where a safe improvement is unavailable, retain the existing layout.
+- Six mixed public CC0 photo sets in both aspect ratios (24 before/after canvases): seven of twelve paired cases enlarged the marked area by 13.8–141.8%, five retained the original layout. 50 automated tests passed; device acceptance remains pending. See [mini-program notes](miniprogram/README.md#p41-多张重点图一起放大).
 
 ### P40 | Repair story and photo order without starting over
 

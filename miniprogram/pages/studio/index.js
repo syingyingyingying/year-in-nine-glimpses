@@ -45,6 +45,15 @@ Page({
  inputCaptionBatch(e){const value=e.detail.value;this.setData({batchCaptionText:value,batchPhotoIds:!value?[]:this.data.batchCaptionText?this.data.batchPhotoIds:this.data.draft.photos.map(p=>p.id)})},
  applyCaptionBatch(){if(this.data.busy||this.data.blocked)return;try{if(JSON.stringify(this.data.batchPhotoIds)!==JSON.stringify(this.data.draft.photos.map(p=>p.id)))throw Error('照片列表已变动，请清空并重新按当前编号粘贴，避免错配');const r=P.setCaptionsFromText(this.data.draft,this.data.batchCaptionText);this.commit(r.draft);this.setData({batchCaptionText:'',batchPhotoIds:[],status:'已填写 '+r.count+' 张图注'})}catch(e){fail(e)}},
  changeCaption(e){if(this.data.busy||this.data.blocked)return;try{this.commit(P.setCaption(this.data.draft,e.currentTarget.dataset.id,e.detail.value))}catch(e){fail(e);this.refresh(this.data.draft)}},
+ setGroupFocus(e){
+  if(this.data.busy||this.data.blocked)return
+  try{
+   const {id,enabled}=e.currentTarget.dataset,ids=id?[id]:this.data.selected
+   const next=typeof enabled==='boolean'?enabled:!this.data.draft.photos.find(p=>p.id===id)?.groupFocus
+   this.commit(P.setGroupFocus(this.data.draft,ids,next))
+   this.setData({status:next?'已标记 '+ids.length+' 张重点图；排版时一起争取更大面积':'已取消 '+ids.length+' 张重点图标记'})
+  }catch(e){fail(e)}
+ },
  togglePhoto(e){if(this.data.busy||this.data.blocked)return;
   const id=e.currentTarget.dataset.id,selected=new Set(this.data.selected)
   if(selected.has(id))selected.delete(id);else selected.add(id)

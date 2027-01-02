@@ -44,3 +44,5 @@
 .future-entry{margin-top:20rpx}.future-card{border:2rpx solid #e5b5ad}.future-share{margin-top:24rpx;align-items:center;font-weight:600}
 
 .order-scroll{width:100%;white-space:nowrap;margin:12rpx 0}.order-strip{display:inline-flex;gap:12rpx}.order-tile{width:144rpx;flex:none;background:#f1f3eb;border-radius:10rpx;overflow:hidden}.order-thumb{width:144rpx;height:122rpx;display:block}.order-chip,.memory-order{font-size:23rpx;font-weight:650;color:#285741;background:#e1ebd7;min-height:50rpx;padding:11rpx 10rpx;box-sizing:border-box;text-align:center}.memory-order{border-radius:8rpx;min-width:66rpx;flex-shrink:0}.undo-order{font-size:23rpx;line-height:1.4;padding:10rpx 14rpx;white-space:nowrap}
+
+.focus-chip{min-height:44rpx;padding:8rpx 4rpx;text-align:center;font-size:22rpx;color:#496352;border-top:1rpx solid #e2ded3;box-sizing:border-box}.focus-active{font-weight:650;background:#f1d8bd;color:#753d28}.focus-action{font-size:23rpx;line-height:1.45;padding:12rpx 4rpx}

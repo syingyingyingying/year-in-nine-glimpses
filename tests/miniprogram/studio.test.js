@@ -167,3 +167,25 @@ test('failed reorder storage write leaves displayed draft and original order unc
  p.moveMemory({currentTarget:{dataset:{id:p.data.draft.memories[1].id}},detail:{value:'0'}})
  assert.equal(JSON.stringify(p.data.draft),before);assert.equal(p.data.undoOrder,false);assert.match(w.notifications.at(-1),/quota/)
 })
+
+test('batch and individual focus tags persist through relaunch without changing selection, captions, or order',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b,c]=p.data.draft.photos
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'本人的图注'}})
+ p.togglePhoto(evt(b.id));p.togglePhoto(evt(a.id))
+ p.setGroupFocus({currentTarget:{dataset:{enabled:true}}})
+ assert.deepEqual(p.data.draft.photos.filter(p=>p.groupFocus).map(p=>p.id),[a.id,b.id])
+ assert.deepEqual(p.data.selected,[b.id,a.id]);p=page(w)
+ assert.equal(p.data.draft.photos[0].caption,'本人的图注')
+ assert.deepEqual(p.data.selected,[b.id,a.id])
+ p.setGroupFocus(evt(a.id));assert.equal(p.data.draft.photos[0].groupFocus,undefined)
+ p.setGroupFocus(evt(c.id));assert.equal(p.data.draft.photos[2].groupFocus,true)
+ p.inputMemoryTitle({detail:{value:'朋友们'}});p.inputMemoryText({detail:{value:'作者的回忆'}});p.saveMemory()
+ assert.deepEqual(p.data.draft.memories[0].photoIds,[b.id,a.id])
+ await p.begin();assert.equal(p.data.ready,true);assert.deepEqual(w.drawn,[b.path,a.path])
+})
+test('focus storage failure rolls back with no mutation of selected photos',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();p.togglePhoto(evt(p.data.draft.photos[0].id))
+ const before=JSON.stringify(p.data.draft);w.setStorageSync=()=>{throw Error('quota')}
+ p.setGroupFocus({currentTarget:{dataset:{enabled:true}}})
+ assert.equal(JSON.stringify(p.data.draft),before);assert.match(w.notifications.at(-1),/quota/)
+})

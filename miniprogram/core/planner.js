@@ -29,7 +29,7 @@ function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
  if(!Array.isArray(d.photos)||!Array.isArray(d.memories)||d.photos.length>MAX_PHOTOS)throw Error('照片数量超出本版范围')
  const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
- for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');if(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption)))throw Error('图注需为24字以内的单行文字');ids.add(p.id);digest.add(p.hash)}
+ for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');if(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption)))throw Error('图注需为24字以内的单行文字');if(p.groupFocus!==undefined&&typeof p.groupFocus!=='boolean')throw Error('重点图标记无效');ids.add(p.id);digest.add(p.hash)}
  for(const m of d.memories){if(!m.id||memIds.has(m.id)||!clean(m.text)||!Array.isArray(m.photoIds)||!m.photoIds.length)throw Error('请为每段回忆选择照片并填写原话');memIds.add(m.id)
    for(const id of m.photoIds){if(!ids.has(id)||assigned.has(id))throw Error('同一照片只能关联一段回忆');assigned.add(id)}
  }
@@ -53,6 +53,13 @@ function setCaption(d,id,caption){
  const n=clone(d),p=n.photos.find(x=>x.id===id);if(!p)throw Error('照片已不存在')
  if(typeof caption!=='string')throw Error('图注格式错误')
  p.caption=caption.trim();return validate(n)
+}
+// A reversible, author-controlled group emphasis. No identity inference.
+function setGroupFocus(d,ids,enabled){
+ if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||typeof enabled!=='boolean'||ids.some(id=>!d.photos.some(p=>p.id===id)))throw Error('请重新选择有效照片')
+ const n=clone(d),selected=new Set(ids)
+ for(const p of n.photos)if(selected.has(p.id)){if(enabled)p.groupFocus=true;else delete p.groupFocus}
+ return validate(n)
 }
 // Explicit numbered batch input is safer than silently matching line positions.
 function setCaptionsFromText(d,input){
@@ -236,16 +243,16 @@ function fit(p,b){const f=Math.min(b.w/p.width,b.h/p.height);const w=p.width*f,h
 function rowPatterns(n){if(!n)return [[]];const out=[];for(let k=1;k<=Math.min(3,n);k++)for(const rest of rowPatterns(n-k))out.push([k,...rest]);return out}
 // The row solver is retained as a safe baseline. Asymmetric column candidates
 // preserve the supplied narrative order (left column, then right column).
-function rowLayouts(photos,rect,heroId){
+function rowLayouts(photos,rect,heroId,boost=1){
  const gap=22,frame=12,out=[]
  for(const pattern of rowPatterns(photos.length)){
-   let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:(rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2+(list.some(p=>p.captionMeasure)?52:0)}})
+   let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:((rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2+(list.some(p=>p.captionMeasure)?52:0))*(1+(boost-1)*list.filter(p=>p.groupFocus).length/n)}})
    const available=rect.h-(rows.length-1)*gap,total=rows.reduce((s,r)=>s+r.height,0)
    if(available<=0||total<=0)continue
    let y=rect.y;const boxes=[]
    for(const row of rows){
      const rh=row.height*available/total
-     const weights=row.list.map(p=>Math.max(.18,Math.min(5,p.width/p.height))*(p.id===heroId?1.22:1)),sum=weights.reduce((a,b)=>a+b,0)
+     const weights=row.list.map(p=>Math.max(.18,Math.min(5,p.width/p.height))*(p.id===heroId?1.22:1)*(p.groupFocus?boost:1)),sum=weights.reduce((a,b)=>a+b,0)
      let x=rect.x
      for(let i=0;i<row.list.length;i++){
        const p=row.list[i],w=(rect.w-(row.list.length-1)*gap)*weights[i]/sum
@@ -327,6 +334,16 @@ function shortlist(photos,rect,heroId){
  return rowLayouts(photos,rect,heroId).map(boxes=>({boxes,...metrics(boxes,heroId,rect)}))
  .sort((a,b)=>(b.coverage+.20*Math.min(1,b.smallest/150)+.12*b.heroRelative)-(a.coverage+.20*Math.min(1,a.smallest/150)+.12*a.heroRelative)).slice(0,3)
 }
+function focusShortlist(photos,rect,heroId){
+ if(!photos.some(p=>p.groupFocus))return shortlist(photos,rect,heroId).slice(0,2)
+ const ids=new Set(photos.filter(p=>p.groupFocus).map(p=>p.id))
+ const candidates=[1,1.45,1.8].flatMap(boost=>rowLayouts(photos,rect,heroId,boost).map(boxes=>{
+   const m=metrics(boxes,heroId,rect),focused=boxes.filter(b=>ids.has(b.id))
+   const area=focused.reduce((sum,b)=>sum+b.photo.w*b.photo.h,0)/(rect.w*rect.h)
+   return {boxes,...m,score:m.coverage+.50*area+.2*Math.min(1,m.smallest/150)+.08*m.heroRelative}
+ }))
+ return candidates.sort((a,b)=>b.score-a.score).slice(0,2)
+}
 function layout(page,rect){
  const photos=page.photos,heroId=page.heroId,explicit=photos.some(p=>p.id===heroId&&p.priority)
  const candidates=rowLayouts(photos,rect,heroId).map(boxes=>({boxes,composition:'rows'}))
@@ -374,7 +391,40 @@ function layout(page,rect){
  }
  // Prefer the author's actual star to a larger incidental photo when
  // a comparable, readable arrangement exists. Never force it on dense pages.
- if(best.heroRelative<.985&&heroBest&&heroBest.coverage>=best.coverage-.02&&heroBest.smallest>=best.smallest*.95)return heroBest
+ if(best.heroRelative<.985&&heroBest&&heroBest.coverage>=best.coverage-.02&&heroBest.smallest>=best.smallest*.95)best=heroBest
+ // Multiple highlighted photos should gain space together, not compete
+ // for a single hero slot. Keep the ordinary layout as an exact fallback.
+ const focus=photos.filter(p=>p.groupFocus).map(p=>p.id)
+ if(!focus.length||focus.length===photos.length||!best.safe)return best
+ const base=best,area=b=>b.photo.w*b.photo.h,short=b=>Math.min(b.photo.w,b.photo.h)
+ const old=new Map(base.boxes.map(b=>[b.id,b]))
+ const oldTotal=focus.reduce((sum,id)=>sum+area(old.get(id)),0)
+ let gain=0
+ const extra=[1.25,1.5,1.8].flatMap(boost=>rowLayouts(photos,rect,heroId,boost).map(boxes=>({boxes,composition:'focus-wall',...metrics(boxes,heroId,rect),safe:true})))
+ // Search contiguous split blocks with group-aware shortlist. The ordinary
+ // search favours a large hero and can discard layouts that help later groups.
+ for(let cut=1;cut<photos.length;cut++)for(const fraction of [.30,.40,.50,.60,.70]){
+   const gap=22,w=(rect.w-gap)*fraction,h=(rect.h-gap)*fraction
+   for(const [left,right] of [
+     [{...rect,w},{x:rect.x+w+gap,y:rect.y,w:rect.w-w-gap,h:rect.h}],
+     [{...rect,h},{x:rect.x,y:rect.y+h+gap,w:rect.w,h:rect.h-h-gap}]
+   ]){
+     for(const a of focusShortlist(photos.slice(0,cut),left,heroId))for(const b of focusShortlist(photos.slice(cut),right,heroId)){
+       const boxes=a.boxes.concat(b.boxes);extra.push({boxes,composition:'focus-wall',...metrics(boxes,heroId,rect),safe:true})
+     }
+   }
+ }
+ for(const v of evaluated.concat(extra)){
+   if(v.smallest<Math.max(page.minSide||90,Math.min(150,base.smallest),base.smallest*.90)||v.coverage<base.coverage-.05||(explicit&&v.heroRelative<base.heroRelative-.015))continue
+   const by=new Map(v.boxes.map(b=>[b.id,b]))
+   // Every selected photo must retain almost its original dimensions;
+   // no sacrificing a group photo to enlarge another.
+   if(focus.some(id=>area(by.get(id))<area(old.get(id))*.97||short(by.get(id))<short(old.get(id))*.97))continue
+   const total=focus.reduce((sum,id)=>sum+area(by.get(id)),0),change=total/oldTotal-1
+   if(change<.075||(v.coverage<base.coverage-.025&&change<.50))continue
+   const score=change+.3*(v.coverage-base.coverage)+.1*(v.smallest/base.smallest-1)
+   if(score>gain){gain=score;best={...v,safe:true,composition:'focus-wall',focusGain:change}}
+ }
  return best
 }
-module.exports={monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
