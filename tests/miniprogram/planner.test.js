@@ -9,7 +9,7 @@ test('story controls style, unrelated photos separate, originals retained',()=>{
  assert.equal(pages[0].theme,'food');assert.equal(pages[0].heroId,'2');assert.equal(pages[0].title,'旅行手记')
  assert.equal(pages[1].theme,'travel');assert.equal(pages[2].quote,'')
  assert.equal(new Set(pages.flatMap(p=>p.photos.map(x=>x.id))).size,12)
- assert.throws(()=>P.plan({...d,count:2}),/不能/)
+ assert.equal(P.plan({...d,count:2}).length,2)
  assert.equal(P.plan({...d,count:5}).length,5)
  assert.equal(d.photos.length,12)
 })
@@ -82,4 +82,57 @@ test('three tall photos can choose a genuinely asymmetric layout',()=>{
  const photos=Array.from({length:3},(_,i)=>({id:String(i),width:600,height:900,priority:i===0}))
  const l=P.layout({photos,heroId:'0',theme:'food'},{x:42,y:200,w:996,h:1000})
  assert.equal(l.composition,'asymmetric');assert.ok(l.smallest>=300);assert.equal(l.heroRelative,1)
+})
+
+function monthFixture(){
+ let d=fixture(60)
+ d.title='把这一年装进九张照片';d.reflection='原话留在这里。'
+ for(let i=0;i<12;i++)d=P.upsertMemory(d,{id:'month'+i,title:(i+1)+'月',text:'这是第'+(i+1)+'个月的真实记录。',photoIds:d.photos.slice(i*5,i*5+5).map(p=>p.id)})
+ return d
+}
+test('12 monthly stories and 60 photos fit 9 distinct spreads without duplicates or quote loss',()=>{
+ const d=monthFixture(),pages=P.plan({...d,count:9})
+ assert.equal(pages.length,9);assert.equal(P.plan(d).length,9)
+ assert.deepEqual(pages.flatMap(p=>p.photos.map(x=>x.id)),d.photos.map(x=>x.id))
+ assert.ok(pages.every(p=>p.sections.length<=3&&p.photos.length<=8))
+ const sections=pages.flatMap(p=>p.sections)
+ assert.deepEqual(sections.filter(s=>s.quote).map(s=>s.quote),d.memories.map(m=>m.text))
+ assert.equal(pages[0].title,d.title);assert.equal(pages[8].refl,d.reflection)
+ for(const s of sections)assert.ok(s.photos.every(p=>d.memories.find(m=>m.id===s.group).photoIds.includes(p.id)))
+})
+function recordingCtx(W,H){
+ const calls=[],ctx={measureText(s){return {width:Array.from(s).length*parseInt(this.font.match(/(\d+)px/)[1])}},fillText(s,x,y){const size=parseInt(this.font.match(/(\d+)px/)[1]);assert.ok(x>=0&&x+this.measureText(s).width<=W+1);assert.ok(y>=0&&y+size<=H+1);calls.push({type:'text',s,x,y,w:this.measureText(s).width,h:size})},drawImage(im,x,y,w,h){assert.ok(x>=0&&y>=0&&x+w<=W+1&&y+h<=H+1);assert.ok(Math.abs(w/h-im.width/im.height)<1e-6);calls.push({type:'image',id:im.id,x,y,w,h})}}
+ for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{}
+ return {ctx,calls}
+}
+test('full nine-page 60-photo report is preflighted and rendered at both phone ratios, no text/photo collision',()=>{
+ const d=monthFixture(),pages=P.plan({...d,count:9})
+ for(const [ratio,[W,H]] of Object.entries(P.RATIOS)){
+  const all=[]
+  const first=recordingCtx(W,H);R.preflight(first.ctx,pages,ratio)
+  for(const p of pages){
+    const {ctx,calls}=recordingCtx(W,H),images=Object.fromEntries(p.photos.map(x=>[x.id,x]))
+    const h=R.render(ctx,p,ratio,images);assert.ok(h.minPhotoSide>=120)
+    assert.deepEqual(calls.filter(x=>x.type==='image').map(x=>x.id),p.photos.map(x=>x.id))
+    for(let i=0;i<calls.length;i++)for(let j=0;j<i;j++){
+      const a=calls[i],b=calls[j];if(a.type===b.type&&a.type==='text')continue
+      assert.ok(a.x>=b.x+b.w-1e-5||b.x>=a.x+a.w-1e-5||a.y>=b.y+b.h-1e-5||b.y>=a.y+a.h-1e-5,'overlap')
+    }
+    all.push(...calls)
+  }
+  assert.equal(all.filter(x=>x.type==='image').length,60)
+  const text=all.filter(x=>x.type==='text').map(x=>x.s).join('')
+  for(const m of d.memories)assert.ok(text.includes(m.text))
+ }
+})
+test('too many distinct stories or text cannot be silently condensed',()=>{
+ let d=fixture(30)
+ for(let i=0;i<30;i++)d=P.upsertMemory(d,{id:'story'+i,title:'标题'+i,text:'原话'+i,photoIds:[String(i)]})
+ assert.throws(()=>P.plan({...d,count:9}),/回忆较多/)
+ assert.equal(P.plan(d).length,10)
+ let long=fixture(4)
+ for(let i=0;i<4;i++)long=P.upsertMemory(long,{id:'s'+i,title:'标题'+i,text:'过长的原话'.repeat(100),photoIds:[String(i)]})
+ const pages=P.plan({...long,count:2}),{ctx}=recordingCtx(1080,1440)
+ assert.throws(()=>R.preflight(ctx,pages,'3:4'),/增加成品张数/)
+ assert.equal(long.memories[0].text,'过长的原话'.repeat(100))
 })

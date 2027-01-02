@@ -53,12 +53,66 @@ function splitGroups(d){
  if(others.length)groups.push({key:'unlinked',title:'生活碎片',quote:'',theme:'scrapbook',photos:others})
  return groups
 }
+// Pack adjacent memories into a finite number of pages, with explicit section
+// boundaries. No merging of quotes, no inferred dates, no repeated photos.
+function compactPlan(groups,count,scope,title,reflection){
+ const flat=groups.flatMap(g=>g.photos.map((p,i)=>({g,p,first:i===0}))),n=flat.length
+ const capacity=PER_PAGE,limit=3
+ const dp=Array.from({length:count+1},()=>Array(n+1).fill(null))
+ dp[0][0]={cost:0,prev:-1}
+ function sections(start,end){
+   const result=[]
+   for(const {g,p,first} of flat.slice(start,end)){
+     let last=result[result.length-1]
+     if(!last||last.group!==g.key){last={group:g.key,title:g.title+(first?'':' · 续'),quote:first?g.quote:'',theme:g.theme,photos:[],continued:!first};result.push(last)}
+     last.photos.push(p)
+   }
+   for(const part of result)part.heroId=(part.photos.find(p=>p.priority)||part.photos[0]).id
+   return result
+ }
+ for(let k=1;k<=count;k++)for(let end=k;end<=Math.min(k*capacity,n);end++){
+   for(let start=Math.max(k-1,end-capacity);start<end;start++){
+     const prior=dp[k-1][start];if(!prior)continue
+     const parts=sections(start,end);if(parts.length>limit)continue
+     // Splitting a story is a last resort. Balance use of each page while
+     // preferring compact, readable groups and avoiding gratuitous continuations.
+     const split=end<n&&flat[end-1].g.key===flat[end].g.key
+     const letters=parts.reduce((sum,p)=>sum+Array.from(p.title+p.quote).length,0)
+     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05
+     if(!dp[k][end]||cost<dp[k][end].cost)dp[k][end]={cost,prev:start}
+   }
+ }
+ if(!dp[count][n])return null
+ const pages=[];let end=n
+ for(let k=count;k>0;k--){
+   const start=dp[k][end].prev,parts=sections(start,end),photos=parts.flatMap(p=>p.photos)
+   pages.unshift({theme:parts.length===1?parts[0].theme:'scrapbook',group:'compact',title:'',quote:'',photos,heroId:(photos.find(p=>p.priority)||photos[0]).id,sections:parts,refl:''})
+   end=start
+ }
+ pages[0].title=clean(title)||SCOPES[scope]+'回忆'
+ pages[0].summary={photos:n,memories:groups.filter(g=>g.key!=='unlinked').length,pages:count}
+ pages[pages.length-1].refl=clean(reflection)
+ return pages
+}
+function verifyPages(pages,d){
+ const ids=pages.flatMap(p=>p.photos.map(x=>x.id))
+ if(ids.length!==d.photos.length||new Set(ids).size!==ids.length||d.photos.some(p=>!ids.includes(p.id)))throw Error('素材覆盖核验失败')
+ return pages
+}
 function plan(d){
  validate(d);if(!d.photos.length)throw Error('先选择照片')
  const groups=splitGroups(d), min=groups.reduce((s,g)=>s+Math.ceil(g.photos.length/PER_PAGE),0)
- if(min>MAX_PAGES)throw Error('回忆分组过多，请减少或合并同类回忆')
- const count=d.count||min
- if(count<min||count>d.photos.length)throw Error('这批照片适合 '+min+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；不能因压缩张数丢照片或混写不同回忆')
+ const count=d.count||Math.min(min,9)
+ const lower=Math.ceil(d.photos.length/PER_PAGE)
+ if(count<lower||count>d.photos.length)throw Error('这批照片适合 '+lower+'–'+Math.min(MAX_PAGES,d.photos.length)+' 张；每张最多 '+PER_PAGE+' 张照片，不会删掉素材')
+ if(count<min){
+   const upper=d.count?count:Math.min(MAX_PAGES,d.photos.length)
+   for(let pages=count;pages<=upper;pages++){
+     const result=compactPlan(groups,pages,d.scope,d.title,d.reflection)
+     if(result)return verifyPages(result,d)
+   }
+   throw Error('回忆较多，当前张数无法保留独立的故事区块。请增加成品张数或减少故事分段，不会丢弃原话。')
+ }
  const counts=groups.map(g=>Math.ceil(g.photos.length/PER_PAGE))
  for(let i=min;i<count;i++){
   const options=groups.map((g,j)=>({j,load:g.photos.length/counts[j]})).filter(x=>groups[x.j].photos.length>counts[x.j]).sort((a,b)=>b.load-a.load||a.j-b.j)
@@ -75,8 +129,7 @@ function plan(d){
  if(clean(d.title)){const first=pages[0];first.chapter=first.title;first.title=clean(d.title)}
  else if(pages[0].group==='unlinked')pages[0].title=SCOPES[d.scope]+'回忆'
  pages[pages.length-1].refl=clean(d.reflection)
- const ids=pages.flatMap(p=>p.photos.map(x=>x.id));if(ids.length!==d.photos.length||new Set(ids).size!==ids.length)throw Error('素材覆盖核验失败')
- return pages
+ return verifyPages(pages,d)
 }
 function fit(p,b){const f=Math.min(b.w/p.width,b.h/p.height);const w=p.width*f,h=p.height*f;return {x:b.x+(b.w-w)/2,y:b.y+(b.h-h)/2,w,h}}
 function rowPatterns(n){if(!n)return [[]];const out=[];for(let k=1;k<=Math.min(3,n);k++)for(const rest of rowPatterns(n-k))out.push([k,...rest]);return out}
@@ -142,7 +195,7 @@ function layout(page,rect){
    const preference=candidate.composition==='asymmetric'&&['memory','travel','scrapbook','milestone'].includes(page.theme)?.026:0
    const score=m.coverage+.25*Math.min(1,m.smallest/300)+(explicit?.36:.12)*m.heroRelative+preference
    // Never choose a decorative alternative at the expense of readable photos.
-   const safe=m.smallest>=90
+   const safe=m.smallest>=(page.minSide||90)
    if(!best||(safe&&!best.safe)||(safe===best.safe&&score>best.score))best={...candidate,...m,score,safe}
  }
  if(!best)throw Error('这页无法安全排版，请增加张数')

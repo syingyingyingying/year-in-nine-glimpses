@@ -1,0 +1,424 @@
+{
+  "description": "Public CC0 photo-directory fixture. Captions are illustrative descriptions of visible material, not a real person’s life. All photos are from existing public-demo-credits.md.",
+  "photoLicense": "CC0-1.0",
+  "photoCredits": "public-demo-credits.md",
+  "ratiosTested": [
+    "9:16",
+    "3:4"
+  ],
+  "photoCount": 60,
+  "storyCount": 12,
+  "pageCount": 9,
+  "photos": [
+    {
+      "id": "1936b34e44",
+      "url": "https://wordpress.org/photos/photo/1936b34e44/"
+    },
+    {
+      "id": "3646b31cb5",
+      "url": "https://wordpress.org/photos/photo/3646b31cb5/"
+    },
+    {
+      "id": "4486b2577d",
+      "url": "https://wordpress.org/photos/photo/4486b2577d/"
+    },
+    {
+      "id": "6506b347b1",
+      "url": "https://wordpress.org/photos/photo/6506b347b1/"
+    },
+    {
+      "id": "5106b33429",
+      "url": "https://wordpress.org/photos/photo/5106b33429/"
+    },
+    {
+      "id": "45669caef8",
+      "url": "https://wordpress.org/photos/photo/45669caef8/"
+    },
+    {
+      "id": "6856b2d63a",
+      "url": "https://wordpress.org/photos/photo/6856b2d63a/"
+    },
+    {
+      "id": "7626b2e810",
+      "url": "https://wordpress.org/photos/photo/7626b2e810/"
+    },
+    {
+      "id": "9376b2a9d3",
+      "url": "https://wordpress.org/photos/photo/9376b2a9d3/"
+    },
+    {
+      "id": "93269d7ef4",
+      "url": "https://wordpress.org/photos/photo/93269d7ef4/"
+    },
+    {
+      "id": "3216a16687",
+      "url": "https://wordpress.org/photos/photo/3216a16687/"
+    },
+    {
+      "id": "34769dfe83",
+      "url": "https://wordpress.org/photos/photo/34769dfe83/"
+    },
+    {
+      "id": "63069d755b",
+      "url": "https://wordpress.org/photos/photo/63069d755b/"
+    },
+    {
+      "id": "6676a586c5",
+      "url": "https://wordpress.org/photos/photo/6676a586c5/"
+    },
+    {
+      "id": "8216b33ade",
+      "url": "https://wordpress.org/photos/photo/8216b33ade/"
+    },
+    {
+      "id": "10168edeae",
+      "url": "https://wordpress.org/photos/photo/10168edeae/"
+    },
+    {
+      "id": "2176b33de8",
+      "url": "https://wordpress.org/photos/photo/2176b33de8/"
+    },
+    {
+      "id": "8306b33ddf",
+      "url": "https://wordpress.org/photos/photo/8306b33ddf/"
+    },
+    {
+      "id": "14766bbb55",
+      "url": "https://wordpress.org/photos/photo/14766bbb55/"
+    },
+    {
+      "id": "532640d9e8",
+      "url": "https://wordpress.org/photos/photo/532640d9e8/"
+    },
+    {
+      "id": "226b0989c2",
+      "url": "https://wordpress.org/photos/photo/226b0989c2/"
+    },
+    {
+      "id": "296afd4fa2",
+      "url": "https://wordpress.org/photos/photo/296afd4fa2/"
+    },
+    {
+      "id": "4146b2629b",
+      "url": "https://wordpress.org/photos/photo/4146b2629b/"
+    },
+    {
+      "id": "5626b11b0b",
+      "url": "https://wordpress.org/photos/photo/5626b11b0b/"
+    },
+    {
+      "id": "6616b34dfe",
+      "url": "https://wordpress.org/photos/photo/6616b34dfe/"
+    },
+    {
+      "id": "28672f1221",
+      "url": "https://wordpress.org/photos/photo/28672f1221/"
+    },
+    {
+      "id": "416ab727dd",
+      "url": "https://wordpress.org/photos/photo/416ab727dd/"
+    },
+    {
+      "id": "7536b1ea46",
+      "url": "https://wordpress.org/photos/photo/7536b1ea46/"
+    },
+    {
+      "id": "9026a1f0f4",
+      "url": "https://wordpress.org/photos/photo/9026a1f0f4/"
+    },
+    {
+      "id": "9926a0a629",
+      "url": "https://wordpress.org/photos/photo/9926a0a629/"
+    },
+    {
+      "id": "50368a2135",
+      "url": "https://wordpress.org/photos/photo/50368a2135/"
+    },
+    {
+      "id": "6346892dfa",
+      "url": "https://wordpress.org/photos/photo/6346892dfa/"
+    },
+    {
+      "id": "7046afff80",
+      "url": "https://wordpress.org/photos/photo/7046afff80/"
+    },
+    {
+      "id": "736ae983ed",
+      "url": "https://wordpress.org/photos/photo/736ae983ed/"
+    },
+    {
+      "id": "8276af4a65",
+      "url": "https://wordpress.org/photos/photo/8276af4a65/"
+    },
+    {
+      "id": "2376a26908",
+      "url": "https://wordpress.org/photos/photo/2376a26908/"
+    },
+    {
+      "id": "4796a26627",
+      "url": "https://wordpress.org/photos/photo/4796a26627/"
+    },
+    {
+      "id": "506a214832",
+      "url": "https://wordpress.org/photos/photo/506a214832/"
+    },
+    {
+      "id": "656b2279d6",
+      "url": "https://wordpress.org/photos/photo/656b2279d6/"
+    },
+    {
+      "id": "7126b11189",
+      "url": "https://wordpress.org/photos/photo/7126b11189/"
+    },
+    {
+      "id": "496b333496",
+      "url": "https://wordpress.org/photos/photo/496b333496/"
+    },
+    {
+      "id": "5266b34d39",
+      "url": "https://wordpress.org/photos/photo/5266b34d39/"
+    },
+    {
+      "id": "7316b07840",
+      "url": "https://wordpress.org/photos/photo/7316b07840/"
+    },
+    {
+      "id": "7706b34d86",
+      "url": "https://wordpress.org/photos/photo/7706b34d86/"
+    },
+    {
+      "id": "6036b34d64",
+      "url": "https://wordpress.org/photos/photo/6036b34d64/"
+    },
+    {
+      "id": "68367ef69f",
+      "url": "https://wordpress.org/photos/photo/68367ef69f/"
+    },
+    {
+      "id": "7576a1f110",
+      "url": "https://wordpress.org/photos/photo/7576a1f110/"
+    },
+    {
+      "id": "7926a26915",
+      "url": "https://wordpress.org/photos/photo/7926a26915/"
+    },
+    {
+      "id": "8366a216e4",
+      "url": "https://wordpress.org/photos/photo/8366a216e4/"
+    },
+    {
+      "id": "999675715d",
+      "url": "https://wordpress.org/photos/photo/999675715d/"
+    },
+    {
+      "id": "4886b1d8ab",
+      "url": "https://wordpress.org/photos/photo/4886b1d8ab/"
+    },
+    {
+      "id": "5886ab3ec2",
+      "url": "https://wordpress.org/photos/photo/5886ab3ec2/"
+    },
+    {
+      "id": "6076b06fb2",
+      "url": "https://wordpress.org/photos/photo/6076b06fb2/"
+    },
+    {
+      "id": "6236b10f15",
+      "url": "https://wordpress.org/photos/photo/6236b10f15/"
+    },
+    {
+      "id": "536689575c",
+      "url": "https://wordpress.org/photos/photo/536689575c/"
+    },
+    {
+      "id": "2046aad059",
+      "url": "https://wordpress.org/photos/photo/2046aad059/"
+    },
+    {
+      "id": "386adf000e",
+      "url": "https://wordpress.org/photos/photo/386adf000e/"
+    },
+    {
+      "id": "5236a216f0",
+      "url": "https://wordpress.org/photos/photo/5236a216f0/"
+    },
+    {
+      "id": "7596aace87",
+      "url": "https://wordpress.org/photos/photo/7596aace87/"
+    },
+    {
+      "id": "7726b23de6",
+      "url": "https://wordpress.org/photos/photo/7726b23de6/"
+    }
+  ],
+  "report": [
+    [
+      {
+        "title": "海边的旅行",
+        "quote": "一组海岸、浪花和日落的照片。",
+        "photos": [
+          "1936b34e44",
+          "3646b31cb5",
+          "4486b2577d",
+          "6506b347b1",
+          "5106b33429"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "咖啡时间",
+        "quote": "热饮、冰咖啡，杯子旁有甜点。",
+        "photos": [
+          "45669caef8",
+          "6856b2d63a",
+          "7626b2e810",
+          "9376b2a9d3",
+          "93269d7ef4"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "春天的颜色",
+        "quote": "收集花开时的粉色、红色和黄色。",
+        "photos": [
+          "3216a16687",
+          "34769dfe83",
+          "63069d755b",
+          "6676a586c5",
+          "8216b33ade"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "出发与远方",
+        "quote": "从缆车、云海看到山间的城市。",
+        "photos": [
+          "10168edeae",
+          "2176b33de8",
+          "8306b33ddf",
+          "14766bbb55",
+          "532640d9e8"
+        ]
+      },
+      {
+        "title": "今天吃点什么",
+        "quote": "不同餐桌上的丰盛料理。",
+        "photos": [
+          "226b0989c2",
+          "296afd4fa2"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "今天吃点什么 · 续",
+        "quote": "",
+        "photos": [
+          "4146b2629b",
+          "5626b11b0b",
+          "6616b34dfe"
+        ]
+      },
+      {
+        "title": "城市建筑",
+        "quote": "城市的窗口、桥、夜景和高楼。",
+        "photos": [
+          "28672f1221",
+          "416ab727dd",
+          "7536b1ea46",
+          "9026a1f0f4",
+          "9926a0a629"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "觅食清单",
+        "quote": "米饭、面条、饺子，一碗接着一碗。",
+        "photos": [
+          "50368a2135",
+          "6346892dfa",
+          "7046afff80",
+          "736ae983ed",
+          "8276af4a65"
+        ]
+      },
+      {
+        "title": "散步看风景",
+        "quote": "溪水、长廊、石板路和秋色。",
+        "photos": [
+          "2376a26908",
+          "4796a26627"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "散步看风景 · 续",
+        "quote": "",
+        "photos": [
+          "506a214832",
+          "656b2279d6",
+          "7126b11189"
+        ]
+      },
+      {
+        "title": "天气转凉",
+        "quote": "树影、雪地与落叶记录季节。",
+        "photos": [
+          "496b333496",
+          "5266b34d39",
+          "7316b07840",
+          "7706b34d86",
+          "6036b34d64"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "街巷旅行",
+        "quote": "古建筑、雕刻、红色鸟居和街道。",
+        "photos": [
+          "68367ef69f",
+          "7576a1f110",
+          "7926a26915",
+          "8366a216e4",
+          "999675715d"
+        ]
+      },
+      {
+        "title": "生活的小仪式",
+        "quote": "猫、室内植物、庆祝的蛋糕和烟花。",
+        "photos": [
+          "4886b1d8ab",
+          "5886ab3ec2"
+        ]
+      }
+    ],
+    [
+      {
+        "title": "生活的小仪式 · 续",
+        "quote": "",
+        "photos": [
+          "6076b06fb2",
+          "6236b10f15",
+          "536689575c"
+        ]
+      },
+      {
+        "title": "美食续集",
+        "quote": "甜点、彩色小食和另一桌好吃的。",
+        "photos": [
+          "2046aad059",
+          "386adf000e",
+          "5236a216f0",
+          "7596aace87",
+          "7726b23de6"
+        ]
+      }
+    ]
+  ]
+}

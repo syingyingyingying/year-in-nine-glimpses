@@ -14,7 +14,8 @@
     <picker class="flex" range="{{ratios}}" value="{{draft.ratio==='3:4'?1:0}}" bindchange="selectRatio"><view class="pick">{{draft.ratio}} 比例 <text>⌄</text></view></picker>
     <input class="input flex" type="number" value="{{draft.count||''}}" bindblur="changeCount" placeholder="张数：自动"/>
    </view>
-   <text class="hint">首版支持 1–12 张成品，每页最多 8 张照片。留空按故事自动分配。</text>
+   <button class="soft" disabled="{{busy||blocked}}" bindtap="ninePages">九张回忆礼物 · 自动合页</button>
+   <text class="hint">1–12 张成品，每张最多 8 张照片、3 个独立回忆区块。留空按故事自动分配，多段回忆优先合成九张。文字或照片太密时提示增加张数。</text>
   </view>
   <view class="card">
    <view class="section"><text class="number">02</text> 捡起生活碎片 <text class="counter">{{draft.photos.length}} / 60</text></view>
@@ -52,6 +53,7 @@
   <view class="previewtop">
    <text class="section">回忆礼物 · {{pageIndex+1}} / {{pageCount}}</text>
    <text class="hint">{{status}}</text>
+   <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段本人回忆 · {{pageCount}} 张成品</text>
   </view>
   <view class="canvasframe"><canvas type="2d" id="poster" style="width:664rpx;height:{{canvasHeight}}rpx"/></view>
   <view class="row controls"><button class="soft flex" disabled="{{busy||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>

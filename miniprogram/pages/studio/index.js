@@ -19,6 +19,7 @@ Page({
  working(overrides={}){return {editing:this.data.editing,title:this.data.memoryTitle,text:this.data.memoryText,selected:this.data.selected,...overrides}},
  selectScope(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d.scope=Number(e.detail.value);try{this.commit(d)}catch(e){fail(e)}},
  selectRatio(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d.ratio=this.data.ratios[Number(e.detail.value)];try{this.commit(d)}catch(e){fail(e)}},
+ ninePages(){if(this.data.busy||this.data.blocked)return;try{const d=P.clone(this.data.draft);d.count=9;this.commit(d)}catch(e){fail(e)}},
  changeCount(e){if(this.data.busy||this.data.blocked)return;const value=e.detail.value.trim();const d=P.clone(this.data.draft);d.count=value?Number(value):0;try{this.commit(d)}catch(e){fail(e);this.setData({draft:this.data.draft})}},
  changeText(e){if(this.data.busy||this.data.blocked)return;const d=P.clone(this.data.draft);d[e.currentTarget.dataset.key]=e.detail.value;try{this.commit(d)}catch(e){fail(e)}},
  async addPhotos(){
@@ -74,22 +75,35 @@ Page({
    try{
     if(this.data.missing.length)throw Error('草稿中有 '+this.data.missing.length+' 张本地副本不可读，请修复或移除后再生成')
     if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
-    this.pages=P.plan(this.data.draft)
+    this.pages=P.plan(this.data.draft);this.checked=false
     const size=P.RATIOS[this.data.draft.ratio]
     this.setData({step:'preview',pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
     await this.draw(0)
    }catch(e){this.setData({step:'edit',busy:false});fail(e)}
  },
  async draw(index){
-  const page=this.pages[index];if(!page)return
+  let page=this.pages[index];if(!page)return
   this.setData({busy:true,status:'正在生成第 '+(index+1)+' 张',ready:false})
   try{
     await new Promise(resolve=>wx.nextTick(resolve))
     const canvas=await new Promise((resolve,reject)=>wx.createSelectorQuery().in(this).select('#poster').fields({node:true,size:true}).exec(res=>res&&res[0]&&res[0].node?resolve(res[0].node):reject(Error('画布未就绪'))))
     const [w,h]=P.RATIOS[this.data.draft.ratio];canvas.width=w;canvas.height=h
+    if(!this.checked){
+     const ctx=canvas.getContext('2d'),d=this.data.draft
+     try{R.preflight(ctx,this.pages,d.ratio)}
+     catch(e){
+       if(d.count)throw e
+       let accepted=false
+       for(let count=this.pages.length+1;count<=Math.min(P.MAX_PAGES,d.photos.length);count++){
+         try{const next=P.plan({...d,count});R.preflight(ctx,next,d.ratio);this.pages=next;page=next[index];this.setData({pageCount:next.length});accepted=true;break}catch(_){}
+       }
+       if(!accepted)throw e
+     }
+     this.checked=true
+    }
     const images={};for(const p of page.photos)images[p.id]=await downloadImage(canvas,p.path)
     const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images)
-    this.canvas=canvas;this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+P.THEMES[page.theme].label})
+    this.canvas=canvas;this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)})
   }catch(e){this.setData({ready:false,status:message(e)});throw e}
   finally{this.setData({busy:false})}
  },

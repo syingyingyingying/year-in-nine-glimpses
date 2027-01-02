@@ -47,3 +47,21 @@ test('missing image detected after relaunch; cannot render incomplete draft',asy
  const restored=page(w);assert.equal(restored.data.missing.length,1)
  await restored.begin();assert.equal(restored.data.step,'edit');assert.match(w.notifications.at(-1),/不可读/)
 })
+
+test('mobile entry packs three separately authored memories into one preview without losing photos',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ const ids=p.data.draft.photos.map(x=>x.id)
+ for(let i=0;i<ids.length;i++){
+  p.togglePhoto(evt(ids[i]))
+  p.inputMemoryTitle({detail:{value:'回忆'+i}})
+  p.inputMemoryText({detail:{value:'自己的原话'+i}})
+  p.saveMemory()
+ }
+ p.ninePages();assert.equal(p.data.draft.count,9)
+ p.changeCount({detail:{value:'1'}});assert.equal(p.data.draft.count,1)
+ await p.begin();assert.equal(p.data.ready,true);assert.equal(p.data.pageCount,1)
+ assert.equal(p.pages[0].sections.length,3)
+ assert.equal(w.drawn.length,3);assert.equal(new Set(w.drawn).size,3)
+ assert.equal(p.pages[0].summary.memories,3)
+ await p.saveImage();assert.equal(w.saved.length,1)
+})

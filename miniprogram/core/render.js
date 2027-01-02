@@ -64,7 +64,85 @@ function photoFrame(ctx,b,theme,t,isHero){
    ctx.globalAlpha=.8;ctx.fillStyle=t.panel;ctx.fillRect(p.x+(p.w-w)/2,p.y-9,w,7);ctx.globalAlpha=1
  }
 }
+// A story spread is a magazine-like stack of sections. Text is measured
+// before any image is drawn and each section owns its own safe photo area.
+function compactGeometry(ctx,page,ratio,images){
+ const [W,H]=RATIOS[ratio],t=THEMES[page.theme],x=42,w=W-84,gap=16
+ const headingSize=Array.from(page.title).length<=11?76:60
+ const headings=wrap(ctx,page.title,w-24,headingSize,t.font,'bold')
+ const stats=page.summary?[page.summary.photos+' 张照片',page.summary.memories+' 段回忆',page.summary.pages+' 张成品']:[]
+ const statsY=36+(headings.length?headings.length*(headingSize+9)+10:0)
+ const top=statsY+(stats.length?62:6)
+ const foot=wrap(ctx,page.refl,w-24,33,t.font)
+ const bottom=H-36-(foot.length?foot.length*42+18:0)
+ const parts=page.sections.map(part=>{
+   const style=THEMES[part.theme],title=wrap(ctx,part.title,w-56,48,style.font,'bold')
+   const quote=wrap(ctx,part.quote,w-56,34,'sans-serif')
+   const h=16+title.length*57+quote.length*43+(quote.length?8:0)+10
+   const photos=part.photos.map(p=>({...p,width:images[p.id].width||p.width,height:images[p.id].height||p.height}))
+   return {...part,photos,style,titleLines:title,quoteLines:quote,headHeight:h}
+ })
+ const usable=bottom-top-(parts.length-1)*gap-parts.reduce((sum,p)=>sum+p.headHeight+14,0)
+ if(usable<parts.length*145)throw Error('回忆文字较多，这种比例无法清楚排下；请增加成品张数或使用9:16，原话不会丢失')
+ let best=null
+ // Try equal, proportional and less dominant section allocations; use the same
+ // photo solver and compare both visual coverage and minimum displayed size.
+ for(const power of [0,.5,1,1.4]){
+   const weights=parts.map(p=>p.photos.length**power),sum=weights.reduce((a,b)=>a+b,0)
+   let y=top;const result=[];let failed=false
+   for(let i=0;i<parts.length;i++){
+     const p=parts[i],ph=usable*weights[i]/sum
+     if(ph<120){failed=true;break}
+     try{
+       const frame={x:x+10,y:y+p.headHeight,w:w-20,h:ph}
+       const grid=layout({...p,minSide:120},frame)
+       result.push({...p,x,y,w,h:p.headHeight+ph+14,grid})
+       y+=p.headHeight+ph+14+gap
+     }catch(e){failed=true;break}
+   }
+   if(failed)continue
+   const smallest=Math.min(...result.map(p=>p.grid.smallest))
+   const area=result.reduce((sum,p)=>sum+p.grid.boxes.reduce((a,b)=>a+b.photo.w*b.photo.h,0),0)
+   const coverage=area/(w*(bottom-top)),score=coverage+.38*Math.min(1,smallest/220)
+   if(!best||(smallest>=120&&best.smallest<120)||((smallest>=120)===(best.smallest>=120)&&score>best.score))best={parts:result,smallest,coverage,score}
+ }
+ if(!best||best.smallest<120)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
+ return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
+}
+function renderCompact(ctx,page,ratio,images){
+ const g=compactGeometry(ctx,page,ratio,images),{W,H,t}=g
+ paper(ctx,t,page.theme,W,H)
+ if(g.headings.length)text(ctx,g.headings,54,36,g.headingSize,t.font,t.ink,'bold')
+ if(g.stats.length){
+   const cell=(W-108)/3
+   g.stats.forEach((s,i)=>{ctx.fillStyle=t.panel;ctx.fillRect(54+i*cell,g.statsY,cell-9,48);text(ctx,[s],64+i*cell,g.statsY+5,32,'sans-serif',t.ink,'bold')})
+ }
+ for(const part of g.parts){
+   const s=part.style
+   ctx.fillStyle=s.paper;ctx.fillRect(part.x,part.y,part.w,part.h)
+   ctx.fillStyle=s.accent;ctx.fillRect(part.x,part.y+16,6,48)
+   ctx.strokeStyle=s.panel;ctx.lineWidth=2;ctx.strokeRect(part.x+1,part.y+1,part.w-2,part.h-2)
+   let y=text(ctx,part.titleLines,part.x+28,part.y+16,48,s.font,s.ink,'bold')
+   if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,34,'sans-serif',s.ink)
+   for(const b of part.grid.boxes){
+      photoFrame(ctx,b,part.theme,s,b.id===part.heroId)
+      ctx.drawImage(images[b.id],b.photo.x,b.photo.y,b.photo.w,b.photo.h)
+   }
+ }
+ if(g.foot.length)text(ctx,g.foot,54,g.bottom+14,33,t.font,t.ink)
+ return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:'story-spread',sectionCount:g.parts.length}
+}
+function preflight(ctx,pages,ratio){
+ // Use the real canvas font metrics without drawing to the visible preview.
+ const dry={measureText(s){ctx.font=this.font;return ctx.measureText(s)}}
+ for(const method of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash','fillText','drawImage'])dry[method]=()=>{}
+ for(let i=0;i<pages.length;i++){
+  try{const p=pages[i],images=Object.fromEntries(p.photos.map(x=>[x.id,x]));if(p.sections)compactGeometry(ctx,p,ratio,images);else render(dry,p,ratio,images)}
+  catch(e){throw Error('第 '+(i+1)+' 张：'+e.message)}
+ }
+}
 function render(ctx,page,ratio,images){
+ if(page.sections)return renderCompact(ctx,page,ratio,images)
  const [W,H]=RATIOS[ratio],t=THEMES[page.theme]
  paper(ctx,t,page.theme,W,H)
  let y=45
@@ -92,4 +170,4 @@ function render(ctx,page,ratio,images){
  if(foot.length)text(ctx,foot,54,roof+20,33,t.font,t.ink)
  return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition}
 }
-module.exports={render,wrap}
+module.exports={render,wrap,preflight}
