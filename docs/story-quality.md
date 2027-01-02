@@ -20,3 +20,9 @@ Each report uses four levels of information: report/page headline, section/phase
 - P32: multiple stories on a page, 60 public photos and 12 stories in nine images; actual coverage rather than fictional reports.
 - P33: optional photo-ID-bound captions, numbered batch entry with conflict and stale-order protection; independent side-by-side or stacked story sections; preflight accounts for caption bands.
 - Still to validate: more distinct page grammars (four-season quadrants, explicitly paired contrast, confirmed route diagram, milestone summary); higher 120/200-photo capacity without reducing readability or exhausting mobile storage/memory; real-device testing. Do not equate a 60-photo local preview with the full original high-density editorial standard.
+
+
+### 色彩：故事先于配色（P34）
+- 不按页机械轮换色卡。先确定故事材料，再用照片主色在适配方案中选择；中性色照片则用故事的预设。主图比附图更重要。
+- 用纸底承载信息，深色/浅色形成稳定的标题层，用有限的强对比色强调节点、画框和小符号。照片不接受自动改色。正文和图注颜色应通过对比度检查。
+- 借鉴高质量的复古品牌海报与撞色思路，但不照搬构图或素材；色彩传达的是设计氛围，不宣称推断用户的情绪。参考：[撞色配色案例](https://www.douyin.com/video/7720478069265370411)。

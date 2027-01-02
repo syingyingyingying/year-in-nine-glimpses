@@ -1,5 +1,6 @@
 // Platform-neutral Canvas 2D drawing. WX adapter supplies decoded local images.
 const {layout,THEMES,RATIOS}=require('./planner')
+const {palette,samplePhotos}=require('./palette')
 const FAMILIES={'serif':'"Songti SC","Noto Serif CJK SC","PingFang SC",serif','sans-serif':'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'}
 function font(ctx,family,size,weight='normal'){ctx.font=weight+' '+size+'px '+(FAMILIES[family]||family)}
 function wrap(ctx,text,maxWidth,size,family,weight='normal'){
@@ -25,7 +26,7 @@ function paper(ctx,t,theme,W,H){
    ctx.fillStyle=t.panel;ctx.fillRect(0,0,W,20);ctx.fillRect(0,H-20,W,20)
    ctx.strokeStyle=t.accent;ctx.lineWidth=2;ctx.strokeRect(20,20,W-40,H-40)
  }else if(theme==='travel'){
-   for(let x=0;x<W;x+=72){ctx.fillStyle=x%144===0?t.accent:'#437a82';ctx.fillRect(x,0,36,12);ctx.fillRect(x,H-12,36,12)}
+   for(let x=0;x<W;x+=72){ctx.fillStyle=x%144===0?t.accent:t.ink;ctx.fillRect(x,0,36,12);ctx.fillRect(x,H-12,36,12)}
    ctx.globalAlpha=.17;ctx.strokeStyle=t.ink;ctx.lineWidth=1.5;ctx.setLineDash([7,12])
    for(let y=150;y<H;y+=150){ctx.beginPath();ctx.moveTo(18,y);ctx.lineTo(W-18,y);ctx.stroke()}
    ctx.setLineDash([]);ctx.globalAlpha=1
@@ -33,7 +34,7 @@ function paper(ctx,t,theme,W,H){
    ctx.fillStyle=t.panel;ctx.fillRect(0,0,18,H);ctx.fillRect(W-18,0,18,H)
    ctx.setLineDash([9,10]);ctx.strokeStyle=t.accent;ctx.beginPath();ctx.moveTo(26,H-28);ctx.lineTo(W-26,H-28);ctx.stroke();ctx.setLineDash([])
  }else if(theme==='season'){
-   const colors=['#9fbf87','#edb979','#e6a69b','#9bbdc8']
+   const colors=[t.panel,t.ink,t.accent,t.paper]
    colors.forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(i*W/4,0,W/4,14)})
    ctx.globalAlpha=.18;ctx.fillStyle=t.accent
    for(let x=15;x<W;x+=52)for(let y=34;y<H;y+=56)ctx.fillRect(x,y,3,3)
@@ -66,8 +67,8 @@ function drawCaption(ctx,b,t){
  const p=b.photo,box=b.box,top=p.y+p.h+13,left=box.x+12,w=box.w-24
  // A paper label is placed directly beneath its source photo and wholly
  // contained within the allocated cell. No truncation / background over image.
- ctx.fillStyle='#fffdf6';ctx.fillRect(left,top-2,w,c.height-4)
- font(ctx,'sans-serif',c.size);ctx.textBaseline='top';ctx.fillStyle='#473a32'
+ ctx.fillStyle=t.paper;ctx.fillRect(left,top-2,w,c.height-4)
+ font(ctx,'sans-serif',c.size);ctx.textBaseline='top';ctx.fillStyle=t.ink
  c.lines.forEach((s,i)=>ctx.fillText(s,left+(w-ctx.measureText(s).width)/2,top+i*(c.size+9)))
 }
 function photoFrame(ctx,b,theme,t,isHero){
@@ -75,12 +76,12 @@ function photoFrame(ctx,b,theme,t,isHero){
  // Offset lifted paper shadow, strictly inside each reserved 12px margin.
  ctx.globalAlpha=.18;ctx.fillStyle='#312521';ctx.fillRect(p.x-edge+3,p.y-edge+3,p.w+2*edge,p.h+2*edge);ctx.globalAlpha=1
  const dark=theme==='milestone',film=theme==='season'
- ctx.fillStyle=film?'#38483f':dark?'#dce8db':'#fffdf6'
+ ctx.fillStyle=film?t.ink:dark?t.panel:'#fffdf6'
  ctx.fillRect(p.x-edge,p.y-edge,p.w+2*edge,p.h+2*edge)
- ctx.strokeStyle=isHero?t.accent:theme==='travel'?'#91a798':t.panel;ctx.lineWidth=isHero?3:1
+ ctx.strokeStyle=isHero?t.accent:theme==='travel'?t.ink:t.panel;ctx.lineWidth=isHero?3:1
  ctx.strokeRect(p.x-edge,p.y-edge,p.w+2*edge,p.h+2*edge)
  if(theme==='travel'||film){
-   ctx.fillStyle=theme==='travel'?t.paper:'#f5f3e3'
+   ctx.fillStyle=t.paper
    for(let x=p.x+7;x<p.x+p.w-5;x+=22){ctx.fillRect(x,p.y-7,7,3);ctx.fillRect(x,p.y+p.h+4,7,3)}
  }else if(theme==='food'){
    ctx.strokeStyle=t.accent;ctx.lineWidth=1;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(p.x,p.y-5);ctx.lineTo(p.x+p.w,p.y-5);ctx.stroke();ctx.setLineDash([])
@@ -154,20 +155,30 @@ function compactGeometry(ctx,page,ratio,images){
  if(!best||best.smallest<120)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
  return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
 }
-function renderCompact(ctx,page,ratio,images){
- const g=compactGeometry(ctx,page,ratio,images),{W,H,t}=g
- paper(ctx,t,page.theme,W,H)
- if(g.headings.length)text(ctx,g.headings,54,36,g.headingSize,t.font,t.ink,'bold')
+function renderCompact(ctx,page,ratio,images,scratch){
+ const g=compactGeometry(ctx,page,ratio,images),{W,H}=g
+ // The largest story owns the outer paper; independent section palettes
+ // remain visible. Keep the measured page font so geometry never shifts.
+ const lead=page.sections.reduce((a,b)=>b.photos.length>a.photos.length?b:a)
+ const t={...palette(lead.theme,samplePhotos(scratch,lead.photos,images,lead.heroId)),font:THEMES[page.theme].font}
+ paper(ctx,t,lead.theme,W,H)
+ if(g.headings.length){
+   ctx.fillStyle=t.headingBg;ctx.fillRect(42,24,W-84,g.headings.length*(g.headingSize+9)+15)
+   ctx.fillStyle=t.accent;ctx.fillRect(W-54,24,12,g.headings.length*(g.headingSize+9)+15)
+   text(ctx,g.headings,54,36,g.headingSize,t.font,t.headingInk,'bold')
+ }
  if(g.stats.length){
    const cell=(W-108)/3
    g.stats.forEach((s,i)=>{ctx.fillStyle=t.panel;ctx.fillRect(54+i*cell,g.statsY,cell-9,48);text(ctx,[s],64+i*cell,g.statsY+5,32,'sans-serif',t.ink,'bold')})
  }
  for(const part of g.parts){
-   const s=part.style
+   const s=palette(part.theme,samplePhotos(scratch,part.photos,images,part.heroId))
    ctx.fillStyle=s.paper;ctx.fillRect(part.x,part.y,part.w,part.h)
-   ctx.fillStyle=s.accent;ctx.fillRect(part.x,part.y+16,6,48)
+   const bandH=part.titleLines.length*57+10
+   ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,part.w-24,bandH)
+   ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
    ctx.strokeStyle=s.panel;ctx.lineWidth=2;ctx.strokeRect(part.x+1,part.y+1,part.w-2,part.h-2)
-   let y=text(ctx,part.titleLines,part.x+28,part.y+16,48,s.font,s.ink,'bold')
+   let y=text(ctx,part.titleLines,part.x+28,part.y+16,48,s.font,s.headingInk,'bold')
    if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,34,'sans-serif',s.ink)
    for(const b of part.grid.boxes){
       photoFrame(ctx,b,part.theme,s,b.id===part.heroId)
@@ -176,7 +187,7 @@ function renderCompact(ctx,page,ratio,images){
    }
  }
  if(g.foot.length)text(ctx,g.foot,54,g.bottom+14,33,t.font,t.ink)
- return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:g.composition,sectionCount:g.parts.length}
+ return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:g.composition,sectionCount:g.parts.length,palette:t.paletteName}
 }
 function preflight(ctx,pages,ratio){
  // Use the real canvas font metrics without drawing to the visible preview.
@@ -187,19 +198,21 @@ function preflight(ctx,pages,ratio){
   catch(e){throw Error('第 '+(i+1)+' 张：'+e.message)}
  }
 }
-function render(ctx,page,ratio,images){
- if(page.sections)return renderCompact(ctx,page,ratio,images)
- const [W,H]=RATIOS[ratio],t=THEMES[page.theme]
+function render(ctx,page,ratio,images,scratch){
+ if(page.sections)return renderCompact(ctx,page,ratio,images,scratch)
+ const [W,H]=RATIOS[ratio],t=palette(page.theme,samplePhotos(scratch,page.photos,images,page.heroId))
  paper(ctx,t,page.theme,W,H)
  let y=45
  const titleSize=Array.from(page.title).length<=11?84:65
  const headings=wrap(ctx,page.title,W-108,titleSize,t.font,'bold')
+ ctx.fillStyle=t.headingBg;ctx.fillRect(42,y-10,W-84,headings.length*(titleSize+9)+10)
+ ctx.fillStyle=t.accent;ctx.fillRect(W-54,y-10,12,headings.length*(titleSize+9)+10)
  if(['season','milestone'].includes(page.theme)){
-   font(ctx,t.font,titleSize,'bold');ctx.fillStyle=t.ink;ctx.textBaseline='top'
+   font(ctx,t.font,titleSize,'bold');ctx.fillStyle=t.headingInk;ctx.textBaseline='top'
    headings.forEach((line,i)=>ctx.fillText(line,(W-ctx.measureText(line).width)/2,y+i*(titleSize+9)))
    y+=headings.length*(titleSize+9)+10
- }else{y=text(ctx,headings,54,y,titleSize,t.font,t.ink,'bold')+10}
- if(page.chapter&&page.chapter!=='生活碎片'){y=text(ctx,wrap(ctx,page.chapter,W-108,33,t.font),54,y,33,t.font,t.accent)+8}
+ }else{y=text(ctx,headings,54,y,titleSize,t.font,t.headingInk,'bold')+10}
+ if(page.chapter&&page.chapter!=='生活碎片'){y=text(ctx,wrap(ctx,page.chapter,W-108,33,t.font),54,y,33,t.font,t.accentInk)+8}
  const quote=wrap(ctx,page.quote,W-134,36,'sans-serif')
  if(quote.length){ctx.fillStyle=t.accent;ctx.fillRect(54,y+4,5,quote.length*45-8);y=text(ctx,quote,74,y,36,'sans-serif',t.ink)+25}else y+=12
  const foot=wrap(ctx,page.refl,W-108,33,t.font),footerHeight=foot.length?(foot.length*42+34):0
@@ -215,6 +228,6 @@ function render(ctx,page,ratio,images){
    drawCaption(ctx,b,t)
  }
  if(foot.length)text(ctx,foot,54,roof+20,33,t.font,t.ink)
- return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition}
+ return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName}
 }
 module.exports={render,wrap,preflight}

@@ -106,8 +106,10 @@ Page({
      this.checked=true
     }
     const images={};for(const p of page.photos)images[p.id]=await downloadImage(canvas,p.path)
-    const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images)
-    this.canvas=canvas;this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)})
+    let scratch=null
+    try{if(typeof wx.createOffscreenCanvas==='function')scratch=wx.createOffscreenCanvas({type:'2d',width:24,height:24}).getContext('2d')}catch(_){}
+    const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images,scratch)
+    this.canvas=canvas;this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
   }catch(e){this.setData({ready:false,status:message(e)});throw e}
   finally{this.setData({busy:false})}
  },

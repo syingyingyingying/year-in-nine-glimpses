@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P33 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P34 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P34 | Story-led color and contrast
+
+六种故事材料下的 19 套适配配色，使用本地离屏画布提取小尺寸色相统计（主图加权）选择，而非给整册机械换色。清晰的深浅标题块与框边亮色点睛，正文/标题/图注颜色组合通过 4.5:1 对比度测试；原照片、文案、几何不变。25 项自动测试通过，60 张 CC0 照片九图在两种比例实渲18张；微信真机仍待验证。[小程序 P34](miniprogram/README.md)。
 
 ### P33 | Photo-level storytelling
 
