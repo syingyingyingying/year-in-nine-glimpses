@@ -1,6 +1,7 @@
 // Platform-neutral Canvas 2D drawing. WX adapter supplies decoded local images.
 const {layout,THEMES,RATIOS,monthLabel,highlightLabel}=require('./planner')
 const {palette,samplePhotos,contrast}=require('./palette')
+const ornaments=require('./ornaments')
 const FAMILIES={'serif':'"Songti SC","Noto Serif CJK SC","PingFang SC",serif','sans-serif':'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'}
 function font(ctx,family,size,weight='normal'){ctx.font=weight+' '+size+'px '+(FAMILIES[family]||family)}
 function wrap(ctx,text,maxWidth,size,family,weight='normal'){
@@ -24,6 +25,73 @@ function text(ctx,lines,x,y,size,family,color,weight='normal'){
  font(ctx,family,size,weight);ctx.textBaseline='top';ctx.fillStyle=color
  lines.forEach((s,i)=>ctx.fillText(s,x,y+i*(size+9)))
  return y+lines.length*(size+9)
+}
+// Distinct editorial title treatments. Ornament occupies only the measured
+// heading band (outer 12px edges and a bottom rule), not author text or photos.
+// No extra invented labels, stats, captions or tiny decorative English.
+function editorialHeader(ctx,b,t,kind){
+ const {x,y,w,h}=b
+ const rule=(x1,y1,x2,y2,color,width=2,dash=[])=>{
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash)
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])
+ }
+ const rect=(a,b,c,d,color)=>{ctx.fillStyle=color;ctx.fillRect(a,b,c,d)}
+ const border=(color,width=2)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.strokeRect(x+1,y+1,w-2,h-2)}
+ // Travel: outlined ticket, with two real perforation tracks.
+ if(kind==='travel'){
+   rect(x,y,w,h,t.paper);border(t.ink)
+   rule(x+5,y+6,x+5,y+h-6,t.accentInk,2,[4,7])
+   rule(x+w-5,y+6,x+w-5,y+h-6,t.accentInk,2,[4,7])
+   rect(x+1,y+h-5,Math.min(140,w/4),4,t.accent)
+   rect(x+w-Math.min(140,w/4)-1,y+1,Math.min(140,w/4),4,t.accent)
+   return t.ink
+ }
+ // The menu has no banner; its two rules feel like a printed dining card.
+ if(kind==='food'){
+   rect(x,y,w,h,t.paper)
+   rule(x+2,y+2,x+w-2,y+2,t.ink,2)
+   rule(x+2,y+h-4,x+w-2,y+h-4,t.ink,2)
+   rect(x+2,y+h-5,Math.min(100,w/6),5,t.accent)
+   rect(x+w-Math.min(100,w/6)-2,y+h-5,Math.min(100,w/6),5,t.accent)
+   return t.ink
+ }
+ // Open letter / photo-wall: offset paper edge, not a heavy colored title.
+ if(kind==='memory'){
+   rect(x+2,y+3,w-2,h-3,t.panel)
+   rect(x,y,w-6,h-6,t.paper)
+   rule(x+1,y+1,x+w-7,y+1,t.ink,1.5)
+   rule(x+1,y+h-7,x+w-7,y+h-7,t.accentInk,2.5)
+   return t.ink
+ }
+ // A color-card title stands on light paper with a continuous swatch stripe.
+ if(kind==='season'){
+   rect(x,y,w,h,t.paper)
+   const colors=[t.panel,t.accent,t.ink,t.panel]
+   colors.forEach((c,i)=>rect(x+i*w/4,y+h-6,w/4,6,c))
+   rect(x,y,4,h-6,t.accent);rect(x+w-4,y,4,h-6,t.ink)
+   return t.ink
+ }
+ // Save slot / next chapter: the only strongly inverted heading.
+ if(kind==='milestone'||kind==='contrast'){
+   rect(x,y,w,h,t.ink)
+   rect(x,y,7,h,t.accent);rect(x+w-5,y+h-18,5,18,t.accent)
+   rect(x+w-64,y+h-5,64,5,t.accent)
+   return t.paper
+ }
+ // A month's anchor has a slim colored spine and a light editorial title.
+ if(kind==='month'){
+   rect(x,y,w,h,t.paper);rect(x,y,5,h,t.accent)
+   rule(x+7,y+h-4,x+w-2,y+h-4,t.accentInk,2)
+   return t.ink
+ }
+ // Scrapbook: contrasting paper tab and two corner strokes; no
+ // information or photo pixels hidden under simulated tape.
+ rect(x+3,y+3,w-3,h-3,t.panel)
+ rect(x,y,w-5,h-5,t.paper)
+ rect(x,y,Math.min(w/5,100),4,t.accent)
+ rect(x+w-7,y+h-7,7,7,t.accent)
+ rule(x+2,y+h-6,x+w-9,y+h-6,t.ink,1.5)
+ return t.ink
 }
 // A small label in its own measured text band, never on top of a photo.
 function drawHighlight(ctx,lines,x,y,t){
@@ -400,9 +468,9 @@ function renderCompact(ctx,page,ratio,images,scratch){
  const t=page.grammar==='place-route'?{...palette('travel',samplePhotos(scratch,page.photos,images,page.heroId)),font:THEMES.travel.font}:page.grammar==='four-seasons'?{...THEMES.season,headingBg:'#315447',headingInk:'#f5f3e3',paletteName:'四季画册'}:{...palette(lead.theme,samplePhotos(scratch,lead.photos,images,lead.heroId)),font:THEMES[page.theme].font}
  paper(ctx,t,page.grammar==='four-seasons'?'season':page.grammar==='place-route'?'travel':lead.theme,W,H)
  if(g.headings.length){
-   ctx.fillStyle=t.headingBg;ctx.fillRect(42,24,W-84,g.headings.length*(g.headingSize+9)+15)
-   ctx.fillStyle=t.accent;ctx.fillRect(W-54,24,12,g.headings.length*(g.headingSize+9)+15)
-   text(ctx,g.headings,54,36,g.headingSize,t.font,t.headingInk,'bold')
+   const kind=page.grammar==='four-seasons'?'season':page.grammar==='place-route'?'travel':page.grammar==='month-timeline'?'month':page.grammar==='contrast-pair'?'contrast':lead.theme
+   const ink=editorialHeader(ctx,{x:42,y:24,w:W-84,h:g.headings.length*(g.headingSize+9)+15},t,kind)
+   text(ctx,g.headings,54,36,g.headingSize,t.font,ink,'bold')
  }
  if(g.stats.length){
    const cell=(W-108)/3
@@ -415,15 +483,8 @@ function renderCompact(ctx,page,ratio,images,scratch){
    const s=page.grammar==='four-seasons'?seasonStyle(part.index):page.grammar==='contrast-pair'?contrastStyle(part.index,part.theme):palette(part.theme,samplePhotos(scratch,part.photos,images,part.heroId))
    ctx.fillStyle=s.paper;ctx.fillRect(part.x,part.y,part.w,part.h)
    const bandH=part.titleLines.length*(part.titleSize+9)+10
-   if(page.grammar==='place-route'){
-     ctx.fillStyle=s.panel;ctx.fillRect(part.x+12,part.y+8,part.w-24,bandH)
-     ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
-     ctx.strokeStyle=s.ink;ctx.lineWidth=1.5;ctx.setLineDash([6,7])
-     ctx.beginPath();ctx.moveTo(part.x+12,part.y+8+bandH);ctx.lineTo(part.x+part.w-12,part.y+8+bandH);ctx.stroke();ctx.setLineDash([])
-   }else{
-     ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,(part.timelineTextW||part.w)-24,bandH)
-     ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
-   }
+   const kind=page.grammar==='four-seasons'?'season':page.grammar==='place-route'?'travel':page.grammar==='month-timeline'?'month':page.grammar==='contrast-pair'?'contrast':part.theme
+   const titleInk=editorialHeader(ctx,{x:part.x+12,y:part.y+8,w:(part.timelineTextW||part.w)-24,h:bandH},s,kind)
    ctx.strokeStyle=s.panel;ctx.lineWidth=2;ctx.strokeRect(part.x+1,part.y+1,part.w-2,part.h-2)
    if(page.grammar==='place-route'){
      // Ticket perforation and corner stripes stay inside the frame margin.
@@ -431,7 +492,7 @@ function renderCompact(ctx,page,ratio,images,scratch){
      ctx.beginPath();ctx.moveTo(part.x+5,part.y+6);ctx.lineTo(part.x+5,part.y+part.h-6);ctx.stroke()
      ctx.setLineDash([])
    }
-   let y=text(ctx,part.titleLines,part.x+28,part.y+16,part.titleSize,s.font,page.grammar==='place-route'?s.ink:s.headingInk,'bold')
+   let y=text(ctx,part.titleLines,part.x+28,part.y+16,part.titleSize,s.font,titleInk,'bold')
    if(part.highlightLines.length)y=drawHighlight(ctx,part.highlightLines,part.x+28,y+3,s)
    if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,part.quoteSize,'sans-serif',s.ink)
    for(const b of part.grid.boxes){
@@ -510,13 +571,12 @@ function render(ctx,page,ratio,images,scratch){
  let y=45
  const titleSize=Array.from(page.title).length<=11?84:65
  const headings=wrap(ctx,page.title,W-108,titleSize,t.font,'bold')
- ctx.fillStyle=t.headingBg;ctx.fillRect(42,y-10,W-84,headings.length*(titleSize+9)+10)
- ctx.fillStyle=t.accent;ctx.fillRect(W-54,y-10,12,headings.length*(titleSize+9)+10)
- if(['season','milestone'].includes(page.theme)){
-   font(ctx,t.font,titleSize,'bold');ctx.fillStyle=t.headingInk;ctx.textBaseline='top'
+ const titleInk=editorialHeader(ctx,{x:42,y:y-10,w:W-84,h:headings.length*(titleSize+9)+10},t,page.theme)
+ if(['season','milestone','food'].includes(page.theme)){
+   font(ctx,t.font,titleSize,'bold');ctx.fillStyle=titleInk;ctx.textBaseline='top'
    headings.forEach((line,i)=>ctx.fillText(line,(W-ctx.measureText(line).width)/2,y+i*(titleSize+9)))
    y+=headings.length*(titleSize+9)+10
- }else{y=text(ctx,headings,54,y,titleSize,t.font,t.headingInk,'bold')+10}
+ }else{y=text(ctx,headings,54,y,titleSize,t.font,titleInk,'bold')+10}
  if(page.chapter&&page.chapter!=='生活碎片'){y=text(ctx,wrap(ctx,page.chapter,W-108,33,t.font),54,y,33,t.font,t.accentInk)+8}
  y=drawHighlight(ctx,wrap(ctx,highlightLabel(page.highlight),W-130,26,'sans-serif','bold'),54,y,t)
  const quote=wrap(ctx,page.quote,W-134,36,'sans-serif')
@@ -535,8 +595,10 @@ function render(ctx,page,ratio,images,scratch){
    ctx.drawImage(images[b.id],p.x,p.y,p.w,p.h)
    drawCaption(ctx,b,t)
  }
+ const decorations=ornaments.placements(grid.boxes,{x:42,y,w:W-84,h:roof-y},page.theme)
+ for(const decoration of decorations)ornaments.draw(ctx,decoration,t)
  if(future.height)drawFuture(ctx,future,42,roof+10,W-84,t)
  if(foot.length)text(ctx,foot,54,roof+future.height+20,33,t.font,t.ink)
- return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName,alternativeAvailable:!!grid.alternativeAvailable,alternativeApplied:!!grid.alternativeApplied}
+ return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition,palette:t.paletteName,decorations,alternativeAvailable:!!grid.alternativeAvailable,alternativeApplied:!!grid.alternativeApplied}
 }
-module.exports={render,wrap,preflight,seasonStyle,contrastStyle}
+module.exports={render,wrap,preflight,seasonStyle,contrastStyle,editorialHeader}

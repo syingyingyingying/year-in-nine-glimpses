@@ -43,3 +43,49 @@ test('color sampling cannot alter original photos, text, or image geometry',()=>
  assert.deepEqual(neutral.records,blue.records)
  assert.notEqual(neutral.result.palette,blue.result.palette)
 })
+
+test('editorial heading treatments stay legible and distinct in all six story styles',()=>{
+ const signatures=new Set()
+ for(const theme of Object.keys(P.THEMES)){
+  const styles=C.sets[theme]
+  for(const c of styles){
+   const bins=Array(12).fill(0);bins[Math.round(c[5]/30)%12]=1
+   const t=C.palette(theme,bins),calls=[]
+   const ctx={}
+   for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=(...args)=>calls.push([m,...args])
+   const ink=R.editorialHeader(ctx,{x:20,y:20,w:600,h:100},t,theme)
+   assert.ok(C.contrast(ink,theme==='milestone'?t.ink:t.paper)>=4.5)
+   signatures.add(JSON.stringify(calls))
+  }
+ }
+ assert.ok(signatures.size>=6)
+})
+test('original motifs occupy only measured empty photo space and never obscure captions',()=>{
+ const O=require('../../miniprogram/core/ornaments')
+ const boxes=[
+ {photo:{x:50,y:130,w:450,h:400},box:{x:40,y:120,w:470,h:480},caption:{height:52}},
+ {photo:{x:600,y:700,w:350,h:400},box:{x:590,y:690,w:370,h:480},caption:{height:52}}]
+ const rect={x:40,y:120,w:960,h:1200},occupied=O.safePhotoArea(boxes)
+ for(const theme of Object.keys(P.THEMES)){
+  const r=O.placements(boxes,rect,theme)
+  assert.ok(r.length>0&&r.length<=2);assert.deepEqual(r,O.placements(boxes,rect,theme))
+  for(const a of r){
+   assert.ok(a.x>=rect.x&&a.y>=rect.y&&a.x+a.w<=rect.x+rect.w&&a.y+a.h<=rect.y+rect.h)
+   assert.equal(occupied.some(b=>O.overlaps(a,b)),false)
+   const ctx={};for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{}
+   assert.doesNotThrow(()=>O.draw(ctx,a,C.palette(theme,null)))
+  }
+  if(r.length===2)assert.equal(O.overlaps(r[0],r[1]),false)
+ }
+ assert.deepEqual(O.placements(Array(9).fill(boxes[0]),rect,'travel'),[])
+ assert.deepEqual(O.placements([{photo:{x:40,y:120,w:960,h:1200},box:rect}],rect,'food'),[])
+})
+test('rendered decorations do not change photo coordinates or texts and are skipped on crowded pages',()=>{
+ const O=require('../../miniprogram/core/ornaments')
+ const photos=[{id:'a',path:'a',hash:'a',width:1000,height:700,caption:'保留原图注'},{id:'b',path:'b',hash:'b',width:800,height:1000,caption:'保留另一个图注'}]
+ const p={theme:'travel',photos,title:'原故事标题',quote:'原话不变',refl:'原结尾',heroId:'a'}
+ const run=()=>{const calls=[],ctx={measureText(s){return {width:Array.from(s).length*parseInt(this.font.match(/(\d+)px/)[1])}},fillText(...a){calls.push(['text',...a])},drawImage(...a){calls.push(['photo',...a])}};for(const m of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash'])ctx[m]=()=>{};return {result:R.render(ctx,p,'9:16',Object.fromEntries(photos.map(x=>[x.id,x]))),calls}}
+ const before=run(),original=O.placements
+ try{O.placements=()=>[];const after=run();assert.deepEqual(before.calls,after.calls);assert.equal(before.result.coverage,after.result.coverage);assert.equal(before.result.minPhotoSide,after.result.minPhotoSide);assert.ok(before.result.decorations.length>0)}
+ finally{O.placements=original}
+})

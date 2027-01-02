@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P55 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P56 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ### 先看成品，再讲自己的故事 / Try before importing
 
@@ -268,6 +268,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P56 | Design the paper, not just the photo grid
+
+Six different editorial heading treatments and twelve original theme-specific vector ornaments now give single-story posters more distinct identities: friendship envelopes, travel tickets and compass, menu receipts, chapter badges, botanical shapes and scrapbook stars. Only measured free space is used; every photo and caption has a protected region. Crowded pages skip decoration, and no decorative words or false achievements are added. Timeline, season, route and contrast pages use their own lighter title treatments without changing their layout. [Six actual Canvas-rendered styles](docs/p56-editorial-styles.jpg). 119 tests passed; 12 before/after real single-story render pairs in both ratios had identical image geometry and 48 photo interiors pixel-identical; eight real structured-page renders also matched previous preflight geometry. Native device testing remains pending.
 
 ### P55 | Paste a whole timeline, confirm the photos once
 
