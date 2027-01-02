@@ -438,3 +438,38 @@ test('transfer undo storage failure retains current associations and allows retr
  p.undoPhotoTransfer();assert.equal(JSON.stringify(p.data.draft),before);assert.equal(p.data.undoTransferAvailable,true)
  w.setStorageSync=write;p.undoPhotoTransfer();assert.deepEqual(p.data.draft.memories[0].photoIds,ids.slice(0,3))
 })
+
+test('whole-book review jumps to page nine in one action, tracks real renders and exact source coverage',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos()
+ const paths=Array.from({length:6},(_,i)=>'/tmp/review-'+i);paths.forEach((x,i)=>w.files.set(x,'review fixture '+i))
+ w.chooseMedia=o=>o.success({tempFiles:paths.map(tempFilePath=>({tempFilePath}))});await p.addPhotos()
+ const ids=p.data.draft.photos.map(p=>p.id)
+ for(const id of ids.slice(0,3))p.togglePhoto(evt(id))
+ p.inputMemoryTitle({detail:{value:'好友相聚'}});p.inputMemoryText({detail:{value:'本人原话'}});p.saveMemory();p.ninePages()
+ await p.begin();assert.equal(p.data.pageCount,9);assert.equal(p.data.reviewPhotos,9);assert.equal(p.data.reviewUnlinked,6)
+ assert.equal(p.data.reviewCount,1);assert.equal(p.data.reviewPages[8].state,'planned');assert.ok(p.data.reviewPages.every(x=>x.count===1&&x.minSide>=90))
+ assert.equal(w.drawn.length,1);p.toggleOverview();assert.equal(p.data.overviewOpen,true)
+ await p.jumpPage({currentTarget:{dataset:{index:8}}});assert.equal(p.data.pageIndex,8);assert.equal(p.data.reviewCount,2);assert.equal(w.drawn.length,2)
+ assert.equal(p.data.reviewPages[8].state,'rendered');assert.equal(p.data.overviewOpen,false)
+ await p.jumpPage({currentTarget:{dataset:{index:8}}});assert.equal(w.drawn.length,2)
+ await p.jumpPage({currentTarget:{dataset:{index:99}}});assert.equal(p.data.pageIndex,8)
+ p.back();assert.equal(p.data.reviewPages.length,0);assert.equal(p.data.reviewCount,0);assert.equal(p.data.reviewPhotos,0)
+ p.changeCount({detail:{value:'3'}});await p.begin();assert.equal(p.data.reviewPages.length,3);assert.equal(p.data.reviewPhotos,9);assert.equal(p.data.reviewCount,1)
+})
+test('review lists independent story sections and counts compact unlinked photo coverage correctly',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const [a,b]=p.data.draft.photos
+ for(const [photo,title] of [[a,'1月｜跨年'],[b,'2月｜朋友']]){p.togglePhoto(evt(photo.id));p.inputMemoryTitle({detail:{value:title}});p.inputMemoryText({detail:{value:'原话'+title}});p.saveMemory()}
+ p.changeCount({detail:{value:'1'}});await p.begin();assert.equal(p.data.ready,true)
+ const review=p.data.reviewPages[0];assert.equal(review.count,3);assert.equal(review.unlinked,1);assert.match(review.sections,/1月.*2月.*生活碎片/)
+ assert.equal(p.data.reviewUnlinked,1);assert.equal(p.data.reviewPhotos,3);assert.equal(review.state,'rendered')
+})
+test('failed jump is flagged separately, cannot save stale canvas, and successful retry clears failure',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();p.changeCount({detail:{value:'3'}});await p.begin()
+ const path=p.data.draft.photos[2].path,old=w.files.get(path);w.files.delete(path)
+ await p.jumpPage({currentTarget:{dataset:{index:2}}});assert.equal(p.data.pageIndex,2)
+ assert.equal(p.data.ready,false);assert.equal(p.data.reviewPages[2].state,'failed');assert.match(p.data.reviewPages[2].detail,/无法解码/)
+ assert.equal(p.data.reviewWarnings,1);assert.equal(p.data.reviewCount,1)
+ await p.saveImage();assert.equal(w.saved.length,0)
+ w.files.set(path,old);await p.jumpPage({currentTarget:{dataset:{index:2}}});assert.equal(p.data.ready,true);assert.equal(p.data.reviewPages[2].state,'rendered')
+ assert.equal(p.data.reviewWarnings,0);assert.equal(p.data.reviewCount,2)
+})

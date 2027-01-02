@@ -60,3 +60,13 @@
 
 .transfer-panel{margin:16rpx 0;padding:16rpx;background:#f5e8d6;border:1rpx solid #dfc6a6;border-radius:14rpx}
 .transfer-dest{font-weight:650;background:#dfe9d4;color:#285741}
+
+.review-board{padding:20rpx;margin:14rpx 0 20rpx;background:#fffdf8;border:1rpx solid #e3dfd3;border-radius:20rpx}
+.review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10rpx}
+.review-summary>view{padding:12rpx;text-align:center;background:#f1f3eb;border-radius:10rpx}
+.review-big{font-size:36rpx;font-weight:700;color:#285741;display:block}
+.review-summary .hint{margin:4rpx 0}
+.review-card{padding:16rpx 10rpx;border-top:1rpx solid #e3dfd3}.review-current{background:#e9efdf;border-radius:10rpx}
+.review-num{font-size:34rpx;color:#a64d38;font-weight:700;min-width:42rpx}
+.review-thumbs{display:flex;align-items:center;gap:8rpx;margin-top:10rpx}.review-thumbs image{width:110rpx;height:88rpx;background:#e7e4dd;border-radius:6rpx}.review-thumbs text{font-size:23rpx;color:#657367}
+.review-state{font-size:22rpx;color:#285741}.review-warning{color:#a64d38;font-weight:650}

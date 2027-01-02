@@ -14,7 +14,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||''});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -221,43 +221,70 @@ Page({
    try{
     if(this.data.missing.length)throw Error('草稿中有 '+this.data.missing.length+' 张本地副本不可读，请修复或移除后再生成')
     if(this.data.memoryText.trim()||this.data.memoryTitle.trim()||this.data.editing){throw Error('还有一段正在编辑的回忆，请先保存或取消')}
-    this.pages=P.plan(this.data.draft);this.checked=false
+    this.pages=P.plan(this.data.draft);this.checked=false;this.canvas=null
     const size=P.RATIOS[this.data.draft.ratio]
-    this.setData({step:'preview',pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
+    this.setData({step:'preview',overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,pageCount:this.pages.length,pageIndex:0,canvasHeight:Math.round(664*size[1]/size[0]),busy:true,status:'正在生成第1张'})
     await this.draw(0)
    }catch(e){this.setData({step:'edit',busy:false});fail(e)}
  },
  async draw(index){
   let page=this.pages[index];if(!page)return
-  this.setData({busy:true,status:'正在生成第 '+(index+1)+' 张',ready:false})
+  this.setData({busy:true,pageIndex:index,status:'正在生成第 '+(index+1)+' 张',ready:false})
   try{
     await new Promise(resolve=>wx.nextTick(resolve))
     const canvas=await new Promise((resolve,reject)=>wx.createSelectorQuery().in(this).select('#poster').fields({node:true,size:true}).exec(res=>res&&res[0]&&res[0].node?resolve(res[0].node):reject(Error('画布未就绪'))))
     const [w,h]=P.RATIOS[this.data.draft.ratio];canvas.width=w;canvas.height=h
     if(!this.checked){
      const ctx=canvas.getContext('2d'),d=this.data.draft
-     try{R.preflight(ctx,this.pages,d.ratio)}
+     let geometry
+     try{geometry=R.preflight(ctx,this.pages,d.ratio)}
      catch(e){
        if(d.count)throw e
        let accepted=false
        for(let count=this.pages.length+1;count<=Math.min(P.MAX_PAGES,d.photos.length);count++){
-         try{const next=P.plan({...d,count});R.preflight(ctx,next,d.ratio);this.pages=next;page=next[index];this.setData({pageCount:next.length});accepted=true;break}catch(_){}
+         try{const next=P.plan({...d,count});geometry=R.preflight(ctx,next,d.ratio);this.pages=next;page=next[index];this.setData({pageCount:next.length});accepted=true;break}catch(_){}
        }
        if(!accepted)throw e
      }
-     this.checked=true
+     this.buildReview(geometry);this.checked=true
     }
     const images={};for(const p of page.photos)images[p.id]=await downloadImage(canvas,p.path)
     let scratch=null
     try{if(typeof wx.createOffscreenCanvas==='function')scratch=wx.createOffscreenCanvas({type:'2d',width:24,height:24}).getContext('2d')}catch(_){}
     const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images,scratch)
-    this.canvas=canvas;this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
-  }catch(e){this.setData({ready:false,status:message(e)});throw e}
+    this.canvas=canvas;this.updateReview(index,{state:'rendered',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150,detail:''});this.setData({pageIndex:index,ready:true,status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
+  }catch(e){this.updateReview(index,{state:'failed',detail:message(e)});this.setData({ready:false,status:message(e)});throw e}
   finally{this.setData({busy:false})}
+ },
+ buildReview(geometry){
+   const reviewPages=this.pages.map((p,i)=>{
+    const names=p.sections?p.sections.map(x=>x.title):[p.chapter||p.title]
+    const unlinked=p.sections?p.sections.filter(x=>x.group==='unlinked').reduce((n,x)=>n+x.photos.length,0):p.group==='unlinked'?p.photos.length:0
+    return {index:i,number:i+1,title:p.title||names.join(' / '),sections:p.sections?names.join(' · '):'',count:p.photos.length,unlinked,
+     photos:p.photos.slice(0,3).map(x=>({id:x.id,path:x.path})),extraPhotos:Math.max(0,p.photos.length-3),
+     state:'planned',minSide:Math.round(geometry[i].minPhotoSide),small:geometry[i].minPhotoSide<150,detail:''}
+   })
+   this.setData({reviewPages,reviewCount:0,reviewWarnings:reviewPages.filter(p=>p.small).length,
+    reviewPhotos:reviewPages.reduce((n,p)=>n+p.count,0),reviewUnlinked:reviewPages.reduce((n,p)=>n+p.unlinked,0)})
+ },
+ updateReview(index,patch){
+   if(!this.data.reviewPages[index])return
+   const reviewPages=this.data.reviewPages.map((p,i)=>i===index?{...p,...patch}:p)
+   this.setData({reviewPages,reviewCount:reviewPages.filter(p=>p.state==='rendered').length,reviewWarnings:reviewPages.filter(p=>p.small||p.state==='failed').length})
+ },
+ toggleOverview(){
+   if(!this.data.busy&&this.data.step==='preview')this.setData({overviewOpen:!this.data.overviewOpen})
+ },
+ async jumpPage(e){
+   const index=Number(e.currentTarget.dataset.index)
+   if(this.data.busy||this.data.step!=='preview'||!Number.isInteger(index)||index<0||index>=this.pages.length)return
+   this.setData({overviewOpen:false})
+   if(index===this.data.pageIndex&&this.data.ready)return
+   try{await this.draw(index)}catch(e){fail(e)}
  },
  async previous(){if(!this.data.busy&&this.data.pageIndex>0){try{await this.draw(this.data.pageIndex-1)}catch(e){fail(e)}}},
  async next(){if(!this.data.busy&&this.data.pageIndex+1<this.pages.length){try{await this.draw(this.data.pageIndex+1)}catch(e){fail(e)}}},
- back(){if(!this.data.busy){this.canvas=null;this.setData({step:'edit',status:'可修改草稿后重新生成',ready:false})}},
+ back(){if(!this.data.busy){this.canvas=null;this.setData({step:'edit',overviewOpen:false,reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,status:'可修改草稿后重新生成',ready:false})}},
  async saveImage(){
   if(this.data.busy||!this.data.ready||!this.canvas)return
   this.setData({busy:true})

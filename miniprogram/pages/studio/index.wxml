@@ -119,6 +119,22 @@
    <text class="hint">{{status}}</text>
    <text class="hint">全册 {{draft.photos.length}} 张照片 · {{draft.memories.length}} 段本人回忆 · {{pageCount}} 张成品</text>
   </view>
+  <button class="soft" disabled="{{busy||!reviewPages.length}}" bindtap="toggleOverview">{{overviewOpen?'收起全册审阅':'全册审阅 · 已渲染 '+reviewCount+'/'+pageCount+' 张'}}</button>
+  <view wx:if="{{overviewOpen}}" class="review-board">
+   <view class="section">这本回忆礼物里有什么？</view>
+   <view class="review-summary">
+    <view><text class="review-big">{{reviewPhotos}}/{{draft.photos.length}}</text><text class="hint">照片已规划</text></view>
+    <view><text class="review-big">{{reviewCount}}/{{pageCount}}</text><text class="hint">实际已渲染</text></view>
+    <view><text class="review-big">{{reviewWarnings}}</text><text class="hint">需留意页面</text></view>
+   </view>
+   <text class="hint">每张照片只规划一次。{{reviewUnlinked?reviewUnlinked+' 张未关联照片仍保留为生活碎片。':'全部照片均有本人回忆关联。'}} 下方是该页的部分原图与故事目录，不是最终缩略图。点任意一张直接查看真正成品。</text>
+   <view wx:for="{{reviewPages}}" wx:key="number" class="review-card {{pageIndex===item.index?'review-current':''}}" bindtap="jumpPage" data-index="{{item.index}}">
+    <view class="row"><text class="review-num">{{item.number}}</text><view class="flex"><view class="memtitle">{{item.title}}</view><text wx:if="{{item.sections}}" class="hint">{{item.sections}}</text></view><text class="link">查看 →</text></view>
+    <view class="review-thumbs"><image wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" mode="aspectFit" src="{{photo.path}}"/><text wx:if="{{item.extraPhotos}}">＋{{item.extraPhotos}} 张</text></view>
+    <view class="row"><text class="hint flex">{{item.count}} 张照片{{item.unlinked?' · '+item.unlinked+' 张生活碎片':''}}</text><text class="review-state {{item.state==='failed'||item.small?'review-warning':''}}">{{item.state==='failed'?'渲染失败':item.state==='rendered'?'已渲染':'待查看'}}{{item.small?' · 小图偏小':''}}</text></view>
+    <text wx:if="{{item.detail}}" class="hint review-warning">{{item.detail}}</text>
+   </view>
+  </view>
   <view class="canvasframe"><canvas type="2d" id="poster" style="width:664rpx;height:{{canvasHeight}}rpx"/></view>
   <view class="row controls"><button class="soft flex" disabled="{{busy||pageIndex===0}}" bindtap="previous">上一张</button><button class="soft flex" disabled="{{busy||pageIndex+1===pageCount}}" bindtap="next">下一张</button></view>
   <button class="primary" disabled="{{busy||!ready}}" bindtap="saveImage">保存当前海报到相册</button>

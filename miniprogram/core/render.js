@@ -481,10 +481,15 @@ function preflight(ctx,pages,ratio){
  // Use the real canvas font metrics without drawing to the visible preview.
  const dry={measureText(s){ctx.font=this.font;return ctx.measureText(s)}}
  for(const method of ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','setLineDash','fillText','drawImage'])dry[method]=()=>{}
+ const results=[]
  for(let i=0;i<pages.length;i++){
-  try{const p=pages[i],images=Object.fromEntries(p.photos.map(x=>[x.id,x]));if(p.sections)compactGeometry(ctx,p,ratio,images);else render(dry,p,ratio,images)}
-  catch(e){throw Error('第 '+(i+1)+' 张：'+e.message)}
+  try{
+   const p=pages[i],images=Object.fromEntries(p.photos.map(x=>[x.id,x]))
+   if(p.sections){const g=compactGeometry(ctx,p,ratio,images);results.push({coverage:g.coverage,minPhotoSide:g.smallest,composition:g.composition})}
+   else{const h=render(dry,p,ratio,images);results.push({coverage:h.coverage,minPhotoSide:h.minPhotoSide,composition:h.composition})}
+  }catch(e){throw Error('第 '+(i+1)+' 张：'+e.message)}
  }
+ return results
 }
 function render(ctx,page,ratio,images,scratch){
  if(page.sections)return renderCompact(ctx,page,ratio,images,scratch)
