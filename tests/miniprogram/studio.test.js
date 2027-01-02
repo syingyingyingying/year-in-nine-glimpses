@@ -992,3 +992,33 @@ test('palette change cancellation, preflight and write failures cannot invalidat
  finally{R.preflight=pre}
  await p.changePagePalette(event);assert.equal(p.data.pagePaletteChoice,name);assert.equal(w.saved.length,1);assert.equal(p.data.reviewPages[0].exportState,'pending')
 })
+
+test('manual hero is a page-local real composition decision and keeps original stars',async()=>{
+ const w=sampleMock();let p=page(w);await p.startSample();await p.jumpPage({currentTarget:{dataset:{index:1}}})
+ const index=1,original=p.pages[index],other=JSON.stringify(p.pages.filter((_,i)=>i!==index)),photos=JSON.stringify(p.data.draft.photos),memories=JSON.stringify(p.data.draft.memories)
+ const id=p.data.pageHeroes[2].id
+ await p.changePageHero({currentTarget:{dataset:{id}}})
+ assert.equal(p.data.heroChoice,id,JSON.stringify(w.notifications));assert.equal(p.pages[index].heroId,id);assert.equal(p.data.heroWarning,false)
+ assert.equal(JSON.stringify(p.data.draft.photos),photos);assert.equal(JSON.stringify(p.data.draft.memories),memories);assert.equal(JSON.stringify(p.pages.filter((_,i)=>i!==index)),other);assert.equal(w.saved.length,0)
+ assert.equal(P.plan(p.data.draft)[index].heroId,id)
+ await p.changePageHero({currentTarget:{dataset:{id:'auto'}}})
+ assert.deepEqual(p.pages[index],original);assert.equal(p.data.draft.pageHeroChoices.length,0)
+})
+test('hero choice is bound to the exact poster and never overrides a mixed group focus wall',()=>{
+ const d=P.initial();d.photos=[{id:'a',path:'a',hash:'a',width:640,height:480,priority:true},{id:'b',path:'b',hash:'b',width:640,height:480}]
+ const source=P.plan(d)[0],next=P.setPageHero(d,source,'b')
+ assert.equal(next.page.heroId,'b');assert.equal(P.plan(next.draft)[0].heroId,'b');assert.equal(next.draft.photos[0].priority,true)
+ for(const mutated of [{...next.draft,ratio:'3:4'},{...next.draft,photos:next.draft.photos.map((x,i)=>i===1?{...x,hash:'new'}:x)},{...next.draft,photos:next.draft.photos.map((x,i)=>i===0?{...x,groupFocus:true}:x)}])assert.equal(P.plan(mutated)[0].heroId,'a')
+ assert.deepEqual(P.pageHeroes({...source,sections:[{}]}),[])
+ assert.ok(P.splitProblemPage([next.page],0).every(p=>!p.heroChoice&&!p.heroBase))
+ assert.throws(()=>P.setPageHero(d,source,'foreign'),/不支持/)
+})
+test('hero geometry quality check and local storage failure preserve existing output',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();await p.begin();await p.buildProof()
+ const R=require('../../miniprogram/core/render'),preflight=R.preflight,original=JSON.stringify(p.data.draft),review=JSON.stringify(p.data.reviewPages),old=p.pages[0],id=p.data.pageHeroes[1].id,event={currentTarget:{dataset:{id}}}
+ try{R.preflight=(...args)=>{const r=preflight(...args);r[1].heroRelative=.6;return r};await p.changePageHero(event);assert.match(w.notifications.at(-1),/不适合做大主图/);assert.equal(JSON.stringify(p.data.draft),original);assert.equal(JSON.stringify(p.data.reviewPages),review)}
+ finally{R.preflight=preflight}
+ const save=w.setStorageSync
+ try{w.setStorageSync=()=>{throw Error('quota')};await p.changePageHero(event);assert.equal(p.pages[0],old);assert.equal(JSON.stringify(p.data.reviewPages),review)}
+ finally{w.setStorageSync=save}
+})

@@ -15,7 +15,7 @@ function fail(e){wx.showModal({title:'暂未完成',content:message(e),showCance
 function downloadImage(canvas,path){return new Promise((resolve,reject)=>{const im=canvas.createImage();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('有照片无法解码，请返回检查素材'));im.src=path})}
 async function privacy(){if(typeof wx.requirePrivacyAuthorize==='function')await L.wxCall(wx.requirePrivacyAuthorize.bind(wx))}
 Page({
- data:{pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,batchStoryOpen:false,batchStoryInput:'',batchStoryStale:false,batchStoryPreview:[],batchStoryCount:0,batchStoryPhotos:0,alternateAvailable:false,alternateApplied:false,alternateChosen:false,highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],pageCopyOpen:false,pageCopyFields:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
+ data:{pageHeroes:[],heroChoice:'',heroId:'',heroWarning:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,batchStoryOpen:false,batchStoryInput:'',batchStoryStale:false,batchStoryPreview:[],batchStoryCount:0,batchStoryPhotos:0,alternateAvailable:false,alternateApplied:false,alternateChosen:false,highlightSummary:[],highlightChoices:P.HIGHLIGHTS.map(h=>h.label),highlightIndex:0,highlightPrompt:P.HIGHLIGHTS[0].prompt,memoryHighlight:'',autoDensityNote:'',maxPhotos:P.MAX_PHOTOS,maxPages:P.MAX_PAGES,perPage:P.PER_PAGE,minPages:0,invalidCount:false,storageMiB:0,styleLabels:P.STORY_STYLES.map(s=>s.label),storyViews:[],exporting:false,exportSaved:0,exportFailed:0,exportMessage:'',exportCurrentSaved:false,overviewOpen:false,proofing:false,proofMessage:'',proofCount:0,pageCaptionsOpen:false,pageCaptionEdits:[],pageCopyOpen:false,pageCopyFields:[],reviewPages:[],reviewCount:0,reviewWarnings:0,reviewPhotos:0,reviewUnlinked:0,transferMode:false,transferIds:[],transferOptions:[],transferLabels:[],undoTransferAvailable:false,activeSelected:0,memoryPositions:[],selectedPositions:[],orderedSelected:[],undoOrder:false,futureOpen:false,futureFields:P.FUTURE_FIELDS,captionMode:false,batchCaptionText:'',batchPhotoIds:[],draft:P.initial(),scopes:P.SCOPES,ratios:Object.keys(P.RATIOS),selected:[],tiles:[],photoFilter:'all',photoFilters:[],visibleTiles:[],hiddenSelected:0,visibleSelected:0,selectableCount:0,editing:'',memoryTitle:'',memoryText:'',busy:false,step:'edit',pageIndex:0,pageCount:0,canvasHeight:604,status:'',missing:[]},
  onLoad(){
   try{const d=L.read(wx),pending=d.pending||{};this.setData({batchStoryOpen:!!d.batchStory,editing:pending.editing||'',memoryTitle:pending.title||'',memoryText:pending.text||'',...this.highlightView(pending.highlight||'')});this.refresh(d,(pending.selected||[]).filter(id=>d.photos.some(p=>p.id===id)))}catch(e){fail(e);this.setData({status:'旧草稿无法读取；未覆盖原草稿，请先检查。',blocked:true})}
  },
@@ -294,7 +294,7 @@ Page({
  },
  async draw(index){
   let page=this.pages[index];if(!page)return
-  this.setData({busy:true,pageIndex:index,exportCurrentSaved:this.data.reviewPages[index]?.exportState==='saved',status:'正在生成第 '+(index+1)+' 张',ready:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,alternateAvailable:false,alternateApplied:false,alternateChosen:false})
+  this.setData({busy:true,pageIndex:index,exportCurrentSaved:this.data.reviewPages[index]?.exportState==='saved',status:'正在生成第 '+(index+1)+' 张',ready:false,pageHeroes:[],heroChoice:'',heroId:'',heroWarning:false,pagePalettes:[],pagePaletteChoice:'',copyCustomized:false,alternateAvailable:false,alternateApplied:false,alternateChosen:false})
   try{
     await new Promise(resolve=>wx.nextTick(resolve))
     const canvas=await new Promise((resolve,reject)=>wx.createSelectorQuery().in(this).select('#poster').fields({node:true,size:true}).exec(res=>res&&res[0]&&res[0].node?resolve(res[0].node):reject(Error('画布未就绪'))))
@@ -327,7 +327,7 @@ Page({
     let scratch=null
     try{if(typeof wx.createOffscreenCanvas==='function')scratch=wx.createOffscreenCanvas({type:'2d',width:24,height:24}).getContext('2d')}catch(_){}
     const health=R.render(canvas.getContext('2d'),page,this.data.draft.ratio,images,scratch)
-    this.canvas=canvas;this.updateReview(index,{state:'rendered',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150,detail:''});this.setData({pageIndex:index,ready:true,pagePalettes:P.pagePalettes(page),pagePaletteChoice:page.paletteChoice||'',copyCustomized:!!page.copyBase,alternateAvailable:!!health.alternativeAvailable,alternateApplied:!!health.alternativeApplied,alternateChosen:page.layoutChoice==='alternate',status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
+    this.canvas=canvas;this.updateReview(index,{state:'rendered',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150,detail:''});this.setData({pageIndex:index,ready:true,pageHeroes:P.pageHeroes(page),heroChoice:page.heroChoice||'',heroId:page.heroId,heroWarning:!!page.heroChoice&&health.heroRelative<.985,pagePalettes:P.pagePalettes(page),pagePaletteChoice:page.paletteChoice||'',copyCustomized:!!page.copyBase,alternateAvailable:!page.heroChoice&&!!health.alternativeAvailable,alternateApplied:!page.heroChoice&&!!health.alternativeApplied,alternateChosen:!page.heroChoice&&page.layoutChoice==='alternate',status:health.minPhotoSide<150?'小图偏小，可增加张数':'第 '+(index+1)+' / '+this.pages.length+' 张 · '+page.photos.length+' 张照片 · '+(page.sections?page.sections.length+' 个独立区块':P.THEMES[page.theme].label)+' · '+health.palette})
   }catch(e){this.updateReview(index,{state:'failed',detail:message(e)});this.setData({ready:false,status:message(e)});throw e}
   finally{this.setData({busy:false})}
  },
@@ -392,7 +392,7 @@ Page({
  async switchPageLayout(){
    if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
    const index=this.data.pageIndex,old=this.pages[index]
-   if(!old||old.sections||(!this.data.alternateAvailable&&!this.data.alternateChosen))return
+   if(!old||old.sections||old.heroChoice||(!this.data.alternateAvailable&&!this.data.alternateChosen))return
    const alternate=!this.data.alternateChosen
    this.setData({busy:true})
    try{
@@ -410,6 +410,27 @@ Page({
      await this.draw(index)
    }catch(e){fail(e)}
    finally{this.setData({busy:false})}
+ },
+ // Pick a visible photo to be the real principal image on this poster.
+ async changePageHero(e){
+   if(this.data.busy||this.data.exporting||this.data.proofing||this.data.pageCaptionsOpen||this.data.pageCopyOpen||!this.data.ready||!this.canvas||this.data.step!=='preview')return
+   const index=this.data.pageIndex,old=this.pages[index],id=e.currentTarget.dataset.id==='auto'?'':e.currentTarget.dataset.id
+   if(!old||!P.pageHeroes(old).length||id===(old.heroChoice||''))return
+   this.setData({busy:true})
+   try{
+     const next=P.setPageHero(this.data.draft,old,id),ctx=this.canvas.getContext('2d')
+     const [prior,health]=R.preflight(ctx,[old,next.page],next.draft.ratio)
+     if(id&&(health.heroRelative<.985||health.coverage<prior.coverage*.82||health.minPhotoSide<Math.max(90,Math.min(150,prior.minPhotoSide),prior.minPhotoSide*.75)))throw Error('这张照片的比例暂不适合做大主图；为保留其他照片的可读性，已保留当前成品。可减少本页照片或选择其他主图。')
+     const already=this.data.reviewPages[index].exportState==='saved'
+     if(already){const r=await modal('旧版已保存到相册。修改主图后需另存新版，旧版不会删除。继续？');if(!r.confirm)return}
+     if(JSON.stringify(L.read(wx))!==JSON.stringify(this.data.draft))throw Error('草稿已在别处更新，请重新打开后修改')
+     L.write(wx,next.draft)
+     this.pages=this.pages.map((p,i)=>i===index?next.page:p)
+     this.refresh(next.draft)
+     this.setData({ready:false,proofMessage:'本页主图已更新，原图、顺序及原话保留。',exportMessage:already?'本页旧版仍在相册，请另存新版。':''})
+     this.updateReview(index,{state:'planned',proof:'',proofError:'',exportState:'pending',exportDetail:'',detail:'',minSide:Math.round(health.minPhotoSide),small:health.minPhotoSide<150})
+     await this.draw(index)
+   }catch(e){fail(e)}finally{this.setData({busy:false})}
  },
  // Change only the current page's paper/ink/accent roles; no pixel filters.
  async changePagePalette(e){

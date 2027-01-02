@@ -107,3 +107,10 @@
 .palette-current{border-color:#285741;background:#e1ebd7;font-weight:650}
 .palette-swatches{display:flex;justify-content:center;gap:3rpx;margin-bottom:5rpx}
 .palette-swatch{width:26rpx;height:26rpx;border:1rpx solid rgba(0,0,0,.12);border-radius:50%}
+
+.page-hero-panel{margin:14rpx 0;padding:14rpx;background:#fffdf8;border:1rpx solid #e3dfd3;border-radius:16rpx}
+.hero-scroll{white-space:nowrap;width:100%;margin:10rpx 0}
+.hero-choices{display:inline-flex;gap:8rpx}
+.hero-option{width:132rpx;flex:none;margin:0;padding:6rpx;line-height:1.4;font-size:21rpx;background:#efece2;border:2rpx solid transparent;border-radius:10rpx}
+.hero-option image{width:116rpx;height:100rpx;display:block;border-radius:4rpx}
+.hero-current{border-color:#285741;color:#285741;background:#e1ebd7;font-weight:650}

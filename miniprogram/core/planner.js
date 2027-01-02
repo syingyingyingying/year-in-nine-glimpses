@@ -59,6 +59,7 @@ function validate(d){
  if(d.batchStory!==undefined&&(!d.batchStory||typeof d.batchStory.input!=='string'||!d.batchStory.input.trim()||Array.from(d.batchStory.input).length>8000||typeof d.batchStory.basis!=='string'||d.batchStory.basis.length>50000))throw Error('批量故事草稿无效')
  if(d.demo!==undefined&&typeof d.demo!=='boolean')throw Error('示例草稿标记无效')
  if(d.pageCopyChoices!==undefined&&(!Array.isArray(d.pageCopyChoices)||d.pageCopyChoices.length>48||new Set(d.pageCopyChoices.map(v=>v?.key)).size!==d.pageCopyChoices.length||d.pageCopyChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||typeof v.basis!=='string'||v.basis.length>12000||!v.edits||typeof v.edits!=='object'||Array.isArray(v.edits)||Object.keys(v.edits).length>7||Object.entries(v.edits).some(([k,x])=>!/^title$|^chapter$|^quote$|^refl$|^section:[0-3]$/.test(k)||typeof x!=='string'||Array.from(x).length>120||/[\r\n]/.test(x)))))throw Error('成品文案偏好无效')
+ if(d.pageHeroChoices!==undefined&&(!Array.isArray(d.pageHeroChoices)||d.pageHeroChoices.length>48||new Set(d.pageHeroChoices.map(v=>v?.key)).size!==d.pageHeroChoices.length||d.pageHeroChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||typeof v.id!=='string'||!v.id||v.id.length>128)))throw Error('本页主图偏好无效')
  if(d.pagePaletteChoices!==undefined&&(!Array.isArray(d.pagePaletteChoices)||d.pagePaletteChoices.length>48||new Set(d.pagePaletteChoices.map(v=>v?.key)).size!==d.pagePaletteChoices.length||d.pagePaletteChoices.some(v=>!v||typeof v.key!=='string'||v.key.length>3000||!Object.values(colorways).some(cs=>cs.some(c=>c[0]===v.name)))))throw Error('本页配色偏好无效')
  if(d.layoutChoices!==undefined&&(!Array.isArray(d.layoutChoices)||d.layoutChoices.length>48||new Set(d.layoutChoices).size!==d.layoutChoices.length||d.layoutChoices.some(k=>typeof k!=='string'||k.length>3000)))throw Error('构图偏好无效')
  if(d.dense!==undefined&&typeof d.dense!=='boolean')throw Error('密集模式设置无效')
@@ -282,6 +283,19 @@ function setPageLayout(d,page,alternate){
  const next={...d,layoutChoices:(alternate?choices.concat(key):choices).slice(-48)}
  return validate(next)
 }
+// Selecting a hero from the poster never rewrites source stars or reorders photos.
+function pageHeroes(page){
+ if(!page||page.sections||page.photos.length<2||page.photos.length>8||(page.photos.some(p=>p.groupFocus)&&page.photos.some(p=>!p.groupFocus)))return []
+ return page.photos.map((p,i)=>({id:p.id,path:p.path,caption:p.caption||'',number:i+1}))
+}
+function setPageHero(d,page,id){
+ if(!pageHeroes(page).length||(id&&!pageHeroes(page).some(p=>p.id===id)))throw Error('本页不支持该主图')
+ const key=layoutKey(page,d.ratio),choices=(d.pageHeroChoices||[]).filter(v=>v.key!==key)
+ const next={...page,heroId:page.heroBase||page.heroId}
+ delete next.heroChoice;delete next.heroBase
+ if(id){choices.push({key,id});next.heroBase=next.heroId;next.heroId=id;next.heroChoice=id}
+ return {draft:validate({...d,pageHeroChoices:choices.slice(-48)}),page:next}
+}
 // Color preferences are deliberately scoped to one ordinary poster.
 function pagePalettes(page){
  if(!page||page.sections)return []
@@ -353,6 +367,8 @@ function editPageCopy(d,page,fields){
 function verifyPages(pages,d){
  for(const p of pages)if((d.layoutChoices||[]).includes(layoutKey(p,d.ratio))&&!p.sections)p.layoutChoice='alternate'
  for(const p of pages){
+   const hero=(d.pageHeroChoices||[]).find(x=>x.key===layoutKey(p,d.ratio))
+   if(hero&&pageHeroes(p).some(x=>x.id===hero.id)){p.heroBase=p.heroId;p.heroId=hero.id;p.heroChoice=hero.id}
    const v=(d.pagePaletteChoices||[]).find(x=>x.key===layoutKey(p,d.ratio))
    if(v&&pagePalettes(p).some(c=>c.name===v.name))p.paletteChoice=v.name
  }
@@ -406,7 +422,7 @@ function splitProblemPage(pages,index){
  const hero=photos=>(photos.find(p=>p.priority)||photos[0]).id
  let left={...old,photos:leftPhotos,heroId:hero(leftPhotos),refl:''}
  let right={...old,photos:rightPhotos,heroId:hero(rightPhotos),quote:'',title:(old.chapter||old.title||'回忆')+' · 续'}
- delete left.paletteChoice;delete right.paletteChoice;delete left.layoutChoice;delete right.layoutChoice;delete left.future;delete right.summary;delete right.chapter;delete right.highlight
+ delete left.heroChoice;delete right.heroChoice;delete left.heroBase;delete right.heroBase;delete left.paletteChoice;delete right.paletteChoice;delete left.layoutChoice;delete right.layoutChoice;delete left.future;delete right.summary;delete right.chapter;delete right.highlight
  if(old.sections){
    const a=[],b=[];let at=0,boundary=true
    for(const part of old.sections){
@@ -564,7 +580,7 @@ function denseLayout(page,rect){
 }
 function layout(page,rect){
  if(page.photos.length>PER_PAGE)return denseLayout(page,rect)
- const photos=page.photos,heroId=page.heroId,explicit=photos.some(p=>p.id===heroId&&p.priority)
+ const photos=page.photos,heroId=page.heroId,explicit=!!page.heroChoice||photos.some(p=>p.id===heroId&&p.priority)
  const candidates=rowLayouts(photos,rect,heroId).map(boxes=>({boxes,composition:'rows'}))
  // Compare independently fitted left/right blocks. No crop, no reordering or
  // rotation of faces, and no forced style when material proportions disagree.
@@ -586,6 +602,22 @@ function layout(page,rect){
      }
    }
  }
+ // A manually selected photo can occupy its own band, even in the middle.
+ // Split only at its original sequence boundaries, so the story stays ordered.
+ if(page.heroChoice&&photos.length>1){
+   const k=photos.findIndex(p=>p.id===heroId),before=photos.slice(0,k),after=photos.slice(k+1),gap=22
+   for(const axis of ['horizontal','vertical'])for(const fraction of [.34,.42,.50,.58,.66,.74])for(const split of before.length&&after.length?[.30,.40,.50,.60,.70]:[before.length?1:0]){
+     const size=axis==='horizontal'?rect.h:rect.w
+     const blocks=1+Number(!!before.length)+Number(!!after.length),available=size-(blocks-1)*gap,heroSize=available*fraction
+     const side=available-heroSize,a=before.length?side*split:0,b=after.length?side*(1-split):0
+     let offset=0
+     const block=s=>{const r=axis==='horizontal'?{...rect,y:rect.y+offset,h:s}:{...rect,x:rect.x+offset,w:s};offset+=s+gap;return r}
+     const fronts=before.length?shortlist(before,block(a),heroId):[{boxes:[]}]
+     const middle=shortlist([photos[k]],block(heroSize),heroId)
+     const backs=after.length?shortlist(after,block(b),heroId):[{boxes:[]}]
+     for(const f of fronts)for(const m of middle)for(const e of backs)candidates.push({boxes:f.boxes.concat(m.boxes,e.boxes),composition:'hero-band'})
+   }
+ }
  let baseline=null,best=null,heroBest=null
  const evaluated=[]
  for(const candidate of candidates.concat(adaptiveColumns(photos,rect,heroId,explicit))){
@@ -597,6 +629,15 @@ function layout(page,rect){
    const value={...candidate,...m,score,safe}
    evaluated.push(value)
    if(!candidate.adaptive&&(!baseline||(safe&&!baseline.safe)||(safe===baseline.safe&&score>baseline.score)))baseline=value
+ }
+ if(page.heroChoice){
+   // Keep a real principal image where possible, not merely a special frame.
+   const reference=layout({...page,heroChoice:undefined,heroId:page.heroBase||heroId},rect)
+   const qualifying=evaluated.filter(v=>v.safe&&v.heroRelative>=.985&&v.coverage>=reference.coverage*.82&&v.smallest>=Math.max(page.minSide||90,Math.min(150,reference.smallest),reference.smallest*.75))
+   if(qualifying.length){
+     const bestReadable=qualifying.sort((a,b)=>b.score-a.score)[0]
+     return {...bestReadable,alternativeAvailable:false,alternativeApplied:false}
+   }
  }
  if(!baseline)throw Error('这页无法安全排版，请增加张数')
  best=baseline
@@ -662,4 +703,4 @@ function layout(page,rect){
  }
  return best
 }
-module.exports={pagePalettes,setPagePalette,copyFields,editPageCopy,setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}
+module.exports={pageHeroes,setPageHero,pagePalettes,setPagePalette,copyFields,editPageCopy,setPageLayout,layoutKey,HIGHLIGHTS,highlightLabel,highlightSummary,STORY_STYLES,storyTheme,setStoryStyle,transferPhotos,associationSnapshot,undoTransfer,setGroupFocus,monthLabel,placeLabel,moveId,moveMemory,setMemoryOrder,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES,PER_PAGE,DENSE_PER_PAGE,pageCapacity,splitProblemPage}

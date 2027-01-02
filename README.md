@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P58 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P59 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 ### 先看成品，再讲自己的故事 / Try before importing
 
@@ -268,6 +268,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P59 | Make the photo that matters the actual hero
+
+Choose a visible photo on the finished single-story poster and let YING search ordered hero-band, row and column arrangements. For a new manual selection, the chosen photo must be within 98.5% of the largest image area, at least 82% of the prior total image coverage must remain, and the smallest other photo must pass measured readability protection. No crop, reordering, source-star edits, or silent deletion. If the selected proportions cannot meet the guard, the original poster stays intact. Dense/structured pages and mixed group-focus walls retain their own layout priorities. A manual hero is page-local and reversible; restore automatic layout and photo order exactly. 131 automated tests passed; ten attempts on eight CC0 sample photos across both ratios yielded seven accepted selections and three protected rejections, with identical unaffected/restored PNGs and zero album writes. [Three actual 9:16 before/after comparisons](docs/p59-hero-choice.jpg). Native-device testing remains pending.
 
 ### P58 | Make a finished poster feel like yours
 

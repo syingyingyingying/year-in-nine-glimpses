@@ -559,7 +559,7 @@ function preflight(ctx,pages,ratio){
   try{
    const p=pages[i],images=Object.fromEntries(p.photos.map(x=>[x.id,x]))
    if(p.sections){const g=compactGeometry(ctx,p,ratio,images);results.push({coverage:g.coverage,minPhotoSide:g.smallest,composition:g.composition})}
-   else{const h=render(dry,p,ratio,images);results.push({coverage:h.coverage,minPhotoSide:h.minPhotoSide,composition:h.composition,alternativeAvailable:!!h.alternativeAvailable,alternativeApplied:!!h.alternativeApplied})}
+   else{const h=render(dry,p,ratio,images);results.push({coverage:h.coverage,minPhotoSide:h.minPhotoSide,composition:h.composition,heroRelative:h.heroRelative,alternativeAvailable:!!h.alternativeAvailable,alternativeApplied:!!h.alternativeApplied})}
   }catch(e){const failure=Error('第 '+(i+1)+' 张：'+e.message);failure.pageIndex=i;throw failure}
  }
  return results

@@ -199,6 +199,15 @@
    <button class="soft" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" bindtap="switchPageLayout">{{alternateChosen?'恢复推荐构图':'试试另一种构图'}}</button>
    <text class="hint">{{alternateApplied?'另一种构图 · 已保存在草稿，可恢复推荐。':alternateChosen?'素材已变，暂时采用安全推荐构图，可清除旧偏好。':'同一组照片与原话，尝试不同阅读动线；不裁图、不重排故事。'}}</text>
   </view>
+  <view wx:if="{{pageHeroes.length}}" class="page-hero-panel">
+   <view class="label">把哪张回忆放大？</view>
+   <text class="hint">点一张照片设为本页主图；完整保留原图和顺序。</text>
+   <scroll-view scroll-x class="hero-scroll"><view class="hero-choices">
+    <button wx:for="{{pageHeroes}}" wx:key="id" class="hero-option {{heroId===item.id?'hero-current':''}}" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}" data-id="{{item.id}}" bindtap="changePageHero"><image mode="aspectFit" src="{{item.path}}"/><text>{{heroId===item.id?'★ 主图':'第 '+item.number+' 张'}}</text></button>
+   </view></scroll-view>
+   <button wx:if="{{heroChoice}}" class="soft" data-id="auto" bindtap="changePageHero" disabled="{{busy||exporting||proofing||pageCaptionsOpen||pageCopyOpen||!ready}}">恢复自动主图</button>
+   <text wx:if="{{heroWarning}}" class="hint review-warning">素材或文案变动后，本页无法兼顾大主图与其他照片；已保留可读构图，可重新选择。</text>
+  </view>
   <view wx:if="{{pagePalettes.length}}" class="page-color-panel">
    <text class="label">本页配色 · 保留原图色彩</text>
    <view class="page-color-choices">
