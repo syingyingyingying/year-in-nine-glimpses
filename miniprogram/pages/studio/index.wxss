@@ -36,3 +36,7 @@
 .status,.alert{background:#f3e7d3;color:#79513d;border-radius:12rpx;padding:15rpx;line-height:1.5}
 .previewtop{padding:8rpx 0 16rpx}.canvasframe{width:664rpx;margin:0 auto 24rpx;border-radius:12rpx;overflow:hidden;box-shadow:0 8rpx 22rpx #bcb5a9}
 .controls{margin:12rpx 0 20rpx}.foot{text-align:center;color:#7e897a;font-size:21rpx;margin-top:25rpx}
+
+.caption-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.caption-grid .thumb{height:220rpx}.caption-input{box-sizing:border-box;width:100%;font-size:24rpx;padding:12rpx;min-height:70rpx;background:#fffdf8;border-top:1rpx solid #e2ded3}
+
+.caption-index{font-size:21rpx;font-weight:700;color:#9e543c;flex-shrink:0}

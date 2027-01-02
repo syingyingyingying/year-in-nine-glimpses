@@ -22,13 +22,20 @@
    <button class="accent" disabled="{{busy||blocked}}" bindtap="addPhotos">＋ 从相册加入照片</button>
    <text class="hint">可重复分批选择；同文件摘要的照片自动跳过。点缩略图选择，星标为优先主图。</text>
    <view wx:if="{{missing.length}}" class="alert">有 {{missing.length}} 张本地副本不可用，需修复或移除才能继续。</view>
-   <view class="grid">
+   <button class="soft" disabled="{{busy||blocked}}" bindtap="toggleCaptions">{{captionMode?'完成图注编辑':'批量写图注（可选）'}}</button>
+   <block wx:if="{{captionMode}}">
+    <text class="hint">每张照片最多24字。也可把已有说明按下方照片编号粘贴，一次填写；不会覆盖不同的已写图注。</text>
+    <textarea class="input smalltextarea" maxlength="-1" value="{{batchCaptionText}}" bindinput="inputCaptionBatch" placeholder="1. 海边看日落&#10;2. 奶茶投喂"/>
+    <button class="accent" disabled="{{busy||blocked}}" bindtap="applyCaptionBatch">按编号填入图注</button>
+   </block>
+   <view class="grid {{captionMode?'caption-grid':''}}">
     <view class="tile {{item.selected?'chosen':''}}" wx:for="{{tiles}}" wx:key="id">
      <image class="thumb" mode="aspectFit" src="{{item.path}}" data-id="{{item.id}}" bindtap="togglePhoto"/>
-     <view class="tilebar"><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
+     <view class="tilebar"><text wx:if="{{captionMode}}" class="caption-index">{{index+1}}</text><text wx:if="{{item.selected}}" class="badge">✓</text><text wx:elif="{{item.assigned}}" class="badge">已关联</text><text wx:else class="badge">未关联</text>
       <text class="tiny" data-id="{{item.id}}" bindtap="setHero">{{item.priority?'★':'☆'}}</text>
       <text class="tiny" data-id="{{item.id}}" bindtap="remove">×</text>
      </view>
+     <input wx:if="{{captionMode}}" class="caption-input" maxlength="24" data-id="{{item.id}}" value="{{item.caption||''}}" bindblur="changeCaption" placeholder="写这张图的小故事"/>
     </view>
    </view>
   </view>

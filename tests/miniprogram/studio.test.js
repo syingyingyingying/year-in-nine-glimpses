@@ -65,3 +65,31 @@ test('mobile entry packs three separately authored memories into one preview wit
  assert.equal(p.pages[0].summary.memories,3)
  await p.saveImage();assert.equal(w.saved.length,1)
 })
+
+test('optional caption grid editing saves and restores same photo text; removal does not move labels',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos();const [a,b]=p.data.draft.photos
+ p.toggleCaptions();assert.equal(p.data.captionMode,true)
+ p.changeCaption({currentTarget:{dataset:{id:a.id}},detail:{value:'第一张照片'}})
+ p.changeCaption({currentTarget:{dataset:{id:b.id}},detail:{value:'另一张照片'}})
+ p=page(w);assert.equal(p.data.draft.photos[0].caption,'第一张照片')
+ assert.equal(p.data.draft.photos[1].caption,'另一张照片')
+ await p.remove(evt(a.id));assert.equal(p.data.draft.photos[0].id,b.id)
+ assert.equal(p.data.draft.photos[0].caption,'另一张照片')
+ await p.begin();assert.equal(p.data.ready,true)
+})
+
+test('batch numbered captions can be pasted, applied and reloaded from the real draft entry',async()=>{
+ const w=mock();let p=page(w);await p.addPhotos()
+ p.toggleCaptions();p.inputCaptionBatch({detail:{value:'3. 第三张图\n1. 第一张图'}});p.applyCaptionBatch()
+ assert.equal(p.data.batchCaptionText,'');p=page(w)
+ assert.equal(p.data.draft.photos[2].caption,'第三张图')
+ assert.equal(p.data.draft.photos[0].caption,'第一张图')
+ assert.equal(p.data.draft.photos[1].caption,undefined)
+})
+
+test('batch caption paste cannot silently shift after a photo was removed',async()=>{
+ const w=mock(),p=page(w);await p.addPhotos();const a=p.data.draft.photos[0]
+ p.inputCaptionBatch({detail:{value:'2. 第二张照片'}})
+ await p.remove(evt(a.id));p.applyCaptionBatch()
+ assert.ok(p.data.draft.photos.every(p=>p.caption===undefined));assert.match(w.notifications.at(-1),/照片列表已变动/)
+})

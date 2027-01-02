@@ -23,7 +23,7 @@ function validate(d){
  if(!d||d.v!==1||!SCOPES[d.scope]||!RATIOS[d.ratio]||!Number.isInteger(d.count)||d.count<0||d.count>MAX_PAGES)throw Error('草稿格式不受支持')
  if(!Array.isArray(d.photos)||!Array.isArray(d.memories)||d.photos.length>MAX_PHOTOS)throw Error('照片数量超出本版范围')
  const ids=new Set(),digest=new Set(),assigned=new Set(),memIds=new Set()
- for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');ids.add(p.id);digest.add(p.hash)}
+ for(const p of d.photos){if(!p.id||ids.has(p.id)||!p.path||!Number.isFinite(p.width)||!Number.isFinite(p.height)||!(p.width>0&&p.height>0)||!p.hash||digest.has(p.hash))throw Error('照片信息或重复素材异常');if(p.caption!==undefined&&(typeof p.caption!=='string'||Array.from(p.caption).length>24||/[\r\n]/.test(p.caption)))throw Error('图注需为24字以内的单行文字');ids.add(p.id);digest.add(p.hash)}
  for(const m of d.memories){if(!m.id||memIds.has(m.id)||!clean(m.text)||!Array.isArray(m.photoIds)||!m.photoIds.length)throw Error('请为每段回忆选择照片并填写原话');memIds.add(m.id)
    for(const id of m.photoIds){if(!ids.has(id)||assigned.has(id))throw Error('同一照片只能关联一段回忆');assigned.add(id)}
  }
@@ -31,6 +31,28 @@ function validate(d){
  return d
 }
 function clone(d){return JSON.parse(JSON.stringify(d))}
+function setCaption(d,id,caption){
+ const n=clone(d),p=n.photos.find(x=>x.id===id);if(!p)throw Error('照片已不存在')
+ if(typeof caption!=='string')throw Error('图注格式错误')
+ p.caption=caption.trim();return validate(n)
+}
+// Explicit numbered batch input is safer than silently matching line positions.
+function setCaptionsFromText(d,input){
+ const n=clone(d),seen=new Set()
+ const lines=String(input||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+ if(!lines.length)throw Error('请先粘贴编号与图注')
+ for(const line of lines){
+   const m=line.match(/^(\d{1,3})[.、:：\s]+(.+)$/)
+   if(!m)throw Error('每行须以当前照片编号开头，例如 1. 海边')
+   const index=Number(m[1])-1,c=m[2].trim()
+   if(!n.photos[index]||seen.has(index))throw Error('编号不存在或重复：'+m[1])
+   if(Array.from(c).length>24)throw Error('第 '+m[1]+' 张图注超过24字')
+   const photo=n.photos[index]
+   if(photo.caption&&photo.caption!==c)throw Error('第 '+m[1]+' 张已有不同图注，请单张修改；本次未写入')
+   seen.add(index);photo.caption=c
+ }
+ return {draft:validate(n),count:seen.size}
+}
 function removePhoto(d,id){
  const n=clone(d);if(n.memories.some(m=>m.photoIds.length===1&&m.photoIds[0]===id))throw Error('这张是某段回忆的唯一照片。请先修改该回忆的关联，避免丢失原话。');n.photos=n.photos.filter(p=>p.id!==id)
  if(n.pending)n.pending.selected=n.pending.selected.filter(k=>k!==id)
@@ -138,7 +160,7 @@ function rowPatterns(n){if(!n)return [[]];const out=[];for(let k=1;k<=Math.min(3
 function rowLayouts(photos,rect,heroId){
  const gap=22,frame=12,out=[]
  for(const pattern of rowPatterns(photos.length)){
-   let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:(rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2}})
+   let start=0;const rows=pattern.map(n=>{const list=photos.slice(start,start+n);start+=n;const ratio=list.reduce((s,p)=>s+Math.max(.18,Math.min(5,p.width/p.height)),0);return {list,height:(rect.w-(n-1)*gap-n*frame*2)/ratio+frame*2+(list.some(p=>p.captionMeasure)?52:0)}})
    const available=rect.h-(rows.length-1)*gap,total=rows.reduce((s,r)=>s+r.height,0)
    if(available<=0||total<=0)continue
    let y=rect.y;const boxes=[]
@@ -149,7 +171,12 @@ function rowLayouts(photos,rect,heroId){
      for(let i=0;i<row.list.length;i++){
        const p=row.list[i],w=(rect.w-(row.list.length-1)*gap)*weights[i]/sum
        if(w<=frame*2||rh<=frame*2)break
-       boxes.push({id:p.id,box:{x,y,w,h:rh},photo:fit(p,{x:x+frame,y:y+frame,w:w-2*frame,h:rh-2*frame})});x+=w+gap
+       const caption=p.captionMeasure?p.captionMeasure(w-2*frame):null
+       if(p.captionMeasure&&!caption)break
+       const band=caption?caption.height:0
+       if(rh<=frame*2+band)break
+       const photo=fit(p,{x:x+frame,y:y+frame,w:w-2*frame,h:rh-2*frame-band})
+       boxes.push({id:p.id,box:{x,y,w,h:rh},photo,caption});x+=w+gap
      }
      y+=rh+gap
    }
@@ -201,4 +228,4 @@ function layout(page,rect){
  if(!best)throw Error('这页无法安全排版，请增加张数')
  return best
 }
-module.exports={initial,validate,clone,upsertMemory,removePhoto,theme,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={initial,validate,clone,upsertMemory,setCaption,setCaptionsFromText,removePhoto,theme,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

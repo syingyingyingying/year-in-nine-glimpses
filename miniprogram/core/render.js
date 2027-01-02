@@ -45,6 +45,31 @@ function paper(ctx,t,theme,W,H){
    ctx.fillStyle=t.accent;ctx.fillRect(0,0,W,12)
  }
 }
+// Photo-ID-bound captions use their own measured band, never pixel overlays.
+function photoWithCaption(ctx,p,images){
+ const photo={...p,width:images[p.id].width||p.width,height:images[p.id].height||p.height}
+ if(!p.caption)return photo
+ const cache=new Map(),size=30
+ photo.captionMeasure=width=>{
+   const key=Math.floor(width)
+   if(cache.has(key))return cache.get(key)
+   const lines=wrap(ctx,p.caption,key,size,'sans-serif')
+   font(ctx,'sans-serif',size)
+   const result=lines.length<=4&&lines.every(line=>ctx.measureText(line).width<=key)
+     ?{lines,size,height:lines.length*(size+9)+10}:null
+   cache.set(key,result);return result
+ }
+ return photo
+}
+function drawCaption(ctx,b,t){
+ const c=b.caption;if(!c)return
+ const p=b.photo,box=b.box,top=p.y+p.h+13,left=box.x+12,w=box.w-24
+ // A paper label is placed directly beneath its source photo and wholly
+ // contained within the allocated cell. No truncation / background over image.
+ ctx.fillStyle='#fffdf6';ctx.fillRect(left,top-2,w,c.height-4)
+ font(ctx,'sans-serif',c.size);ctx.textBaseline='top';ctx.fillStyle='#473a32'
+ c.lines.forEach((s,i)=>ctx.fillText(s,left+(w-ctx.measureText(s).width)/2,top+i*(c.size+9)))
+}
 function photoFrame(ctx,b,theme,t,isHero){
  const p=b.photo,edge=9
  // Offset lifted paper shadow, strictly inside each reserved 12px margin.
@@ -75,19 +100,28 @@ function compactGeometry(ctx,page,ratio,images){
  const top=statsY+(stats.length?62:6)
  const foot=wrap(ctx,page.refl,w-24,33,t.font)
  const bottom=H-36-(foot.length?foot.length*42+18:0)
- const parts=page.sections.map(part=>{
-   const style=THEMES[part.theme],title=wrap(ctx,part.title,w-56,48,style.font,'bold')
-   const quote=wrap(ctx,part.quote,w-56,34,'sans-serif')
+ const sourceParts=page.sections.map(part=>({...part,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
+ function measurePart(part,width){
+   const style=THEMES[part.theme],title=wrap(ctx,part.title,width-56,48,style.font,'bold')
+   const quote=wrap(ctx,part.quote,width-56,34,'sans-serif')
    const h=16+title.length*57+quote.length*43+(quote.length?8:0)+10
-   const photos=part.photos.map(p=>({...p,width:images[p.id].width||p.width,height:images[p.id].height||p.height}))
-   return {...part,photos,style,titleLines:title,quoteLines:quote,headHeight:h}
- })
+   return {...part,style,titleLines:title,quoteLines:quote,headHeight:h}
+ }
+ const parts=sourceParts.map(p=>measurePart(p,w))
  const usable=bottom-top-(parts.length-1)*gap-parts.reduce((sum,p)=>sum+p.headHeight+14,0)
- if(usable<parts.length*145)throw Error('回忆文字较多，这种比例无法清楚排下；请增加成品张数或使用9:16，原话不会丢失')
  let best=null
- // Try equal, proportional and less dominant section allocations; use the same
- // photo solver and compare both visual coverage and minimum displayed size.
- for(const power of [0,.5,1,1.4]){
+ function consider(result,composition){
+   const smallest=Math.min(...result.map(p=>p.grid.smallest))
+   const area=result.reduce((sum,p)=>sum+p.grid.boxes.reduce((a,b)=>a+b.photo.w*b.photo.h,0),0)
+   const coverage=area/(w*(bottom-top))
+   const panelArea=result.reduce((sum,p)=>sum+p.w*p.h,0),photoCount=result.reduce((sum,p)=>sum+p.photos.length,0)
+   const imbalance=result.reduce((sum,p)=>sum+Math.abs(p.w*p.h/panelArea-p.photos.length/photoCount),0)
+   const score=coverage+.38*Math.min(1,smallest/220)-.12*imbalance
+   if(!best||(smallest>=120&&best.smallest<120)||((smallest>=120)===(best.smallest>=120)&&score>best.score))best={parts:result,smallest,coverage,score,composition}
+ }
+ // Compare vertical sections and two-column story spreads. Each receives its
+ // own measured text and photos; not just a colored outline around a grid.
+ if(usable>=parts.length*145)for(const power of [0,.25,.5,.75,1,1.25,1.4,1.65,1.9,2.25]){
    const weights=parts.map(p=>p.photos.length**power),sum=weights.reduce((a,b)=>a+b,0)
    let y=top;const result=[];let failed=false
    for(let i=0;i<parts.length;i++){
@@ -100,12 +134,23 @@ function compactGeometry(ctx,page,ratio,images){
        y+=p.headHeight+ph+14+gap
      }catch(e){failed=true;break}
    }
-   if(failed)continue
-   const smallest=Math.min(...result.map(p=>p.grid.smallest))
-   const area=result.reduce((sum,p)=>sum+p.grid.boxes.reduce((a,b)=>a+b.photo.w*b.photo.h,0),0)
-   const coverage=area/(w*(bottom-top)),score=coverage+.38*Math.min(1,smallest/220)
-   if(!best||(smallest>=120&&best.smallest<120)||((smallest>=120)===(best.smallest>=120)&&score>best.score))best={parts:result,smallest,coverage,score}
+   if(!failed)consider(result,'story-bands')
  }
+ if(sourceParts.length===2)for(const f of [.34,.40,.46,.50,.54,.60,.66]){
+   const widths=[(w-gap)*f,(w-gap)*(1-f)],result=[]
+   let left=x,failed=false
+   for(let i=0;i<2;i++){
+     const pw=widths[i],p=measurePart(sourceParts[i],pw),height=bottom-top
+     const ph=height-p.headHeight-14
+     if(ph<145){failed=true;break}
+     try{
+       const grid=layout({...p,minSide:120},{x:left+10,y:top+p.headHeight,w:pw-20,h:ph})
+       result.push({...p,x:left,y:top,w:pw,h:height,grid});left+=pw+gap
+     }catch(e){failed=true;break}
+   }
+   if(!failed)consider(result,'story-columns')
+ }
+ if(usable<parts.length*145&&!best)throw Error('回忆文字较多，这种比例无法清楚排下；请增加成品张数或使用9:16，原话不会丢失')
  if(!best||best.smallest<120)throw Error('这一页的照片太密或太狭长，请增加成品张数，不会裁剪或删除图片')
  return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom}
 }
@@ -127,10 +172,11 @@ function renderCompact(ctx,page,ratio,images){
    for(const b of part.grid.boxes){
       photoFrame(ctx,b,part.theme,s,b.id===part.heroId)
       ctx.drawImage(images[b.id],b.photo.x,b.photo.y,b.photo.w,b.photo.h)
+      drawCaption(ctx,b,s)
    }
  }
  if(g.foot.length)text(ctx,g.foot,54,g.bottom+14,33,t.font,t.ink)
- return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:'story-spread',sectionCount:g.parts.length}
+ return {coverage:g.coverage,minPhotoSide:g.smallest,heroRelative:Math.min(...g.parts.map(p=>p.grid.heroRelative)),composition:g.composition,sectionCount:g.parts.length}
 }
 function preflight(ctx,pages,ratio){
  // Use the real canvas font metrics without drawing to the visible preview.
@@ -159,13 +205,14 @@ function render(ctx,page,ratio,images){
  const foot=wrap(ctx,page.refl,W-108,33,t.font),footerHeight=foot.length?(foot.length*42+34):0
  const roof=H-60-footerHeight
  if(roof-y<360)throw Error('这一页文字太多，请精简标题或回忆，原话不会丢失')
- const photos=page.photos.map(p=>({...p,width:images[p.id].width||p.width,height:images[p.id].height||p.height}))
+ const photos=page.photos.map(p=>photoWithCaption(ctx,p,images))
  const grid=layout({...page,photos},{x:42,y,w:W-84,h:roof-y})
  if(grid.smallest<90)throw Error('照片太密或比例悬殊，请增加成品张数')
  for(const b of grid.boxes){
    const {photo:p}=b
    photoFrame(ctx,b,page.theme,t,b.id===page.heroId)
    ctx.drawImage(images[b.id],p.x,p.y,p.w,p.h)
+   drawCaption(ctx,b,t)
  }
  if(foot.length)text(ctx,foot,54,roof+20,33,t.font,t.ink)
  return {coverage:grid.coverage,minPhotoSide:grid.smallest,heroRelative:grid.heroRelative,composition:grid.composition}

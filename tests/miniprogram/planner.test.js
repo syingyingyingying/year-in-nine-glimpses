@@ -136,3 +136,60 @@ test('too many distinct stories or text cannot be silently condensed',()=>{
  assert.throws(()=>R.preflight(ctx,pages,'3:4'),/增加成品张数/)
  assert.equal(long.memories[0].text,'过长的原话'.repeat(100))
 })
+
+test('photo captions follow stable photo IDs through draft changes and compact planning',()=>{
+ let d=monthFixture()
+ d=P.setCaption(d,'0','第一张的原话')
+ d=P.setCaption(d,'59','最后一张的原话')
+ const old=P.clone(d)
+ assert.throws(()=>P.setCaption(d,'0','字'.repeat(25)),/24字/)
+ assert.throws(()=>P.setCaption(d,'0','两行\n不允许'),/单行/)
+ assert.throws(()=>P.setCaption(d,'not-existing','文字'),/不存在/)
+ const pages=P.plan({...d,count:9}),all=pages.flatMap(p=>p.photos)
+ assert.equal(all.find(p=>p.id==='0').caption,'第一张的原话')
+ assert.equal(all.find(p=>p.id==='59').caption,'最后一张的原话')
+ assert.deepEqual(d,old)
+ assert.equal(P.setCaption(d,'0','').photos[0].caption,'')
+})
+
+test('60 optional distinct captions plus 12 story quotes survive both nine-page aspect ratios, with no overlap',()=>{
+ let d=monthFixture()
+ for(let i=0;i<60;i++)d=P.setCaption(d,String(i),'照片'+(i+1)+'的小故事')
+ const pages=P.plan({...d,count:9})
+ for(const [ratio,[W,H]] of Object.entries(P.RATIOS)){
+  let allText=[]
+  R.preflight(recordingCtx(W,H).ctx,pages,ratio)
+  for(const p of pages){
+   const {ctx,calls}=recordingCtx(W,H)
+   R.render(ctx,p,ratio,Object.fromEntries(p.photos.map(x=>[x.id,x])))
+   // Every rendered label is wholly in bounds and never over a photo.
+   for(let i=0;i<calls.length;i++)for(let j=0;j<i;j++){
+    const a=calls[i],b=calls[j]
+    assert.ok(a.x>=b.x+b.w-1e-5||b.x>=a.x+a.w-1e-5||a.y>=b.y+b.h-1e-5||b.y>=a.y+a.h-1e-5,'text or photo overlap')
+   }
+   allText.push(...calls.filter(x=>x.type==='text').map(x=>x.s))
+   // Captions are drawn immediately following their own image, before next image.
+   for(const photo of p.photos){
+    const at=calls.findIndex(x=>x.type==='image'&&x.id===photo.id)
+    let label='';for(let j=at+1;j<calls.length&&calls[j].type==='text'&&label.length<photo.caption.length;j++)label+=calls[j].s
+    assert.equal(label,photo.caption)
+   }
+  }
+  for(const m of d.memories)assert.ok(allText.join('').includes(m.text))
+ }
+})
+
+test('numbered batch caption paste only updates matching IDs; conflict and typo are atomic',()=>{
+ let d=fixture(5)
+ const result=P.setCaptionsFromText(d,'003. 第三张\n1：第一张')
+ assert.equal(result.count,2)
+ assert.equal(result.draft.photos[0].caption,'第一张')
+ assert.equal(result.draft.photos[2].caption,'第三张')
+ assert.equal(result.draft.photos[1].caption,undefined)
+ d=result.draft
+ assert.throws(()=>P.setCaptionsFromText(d,'2. 新图注\n3. 不同内容'),/已有不同图注/)
+ assert.equal(d.photos[1].caption,undefined)
+ assert.throws(()=>P.setCaptionsFromText(d,'2. 一条\n2. 重复'),/重复/)
+ assert.throws(()=>P.setCaptionsFromText(d,'6. 越界'),/不存在/)
+ assert.throws(()=>P.setCaptionsFromText(d,'没有编号'),/编号/)
+})
