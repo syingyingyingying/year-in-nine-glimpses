@@ -6,7 +6,7 @@
 
 Turn your photos into nine glimpses of a life worth remembering.
 
-> **P37 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
+> **P38 development preview (2027-01-02)** | Local desktop and CLI + experimental WeChat Mini Program | Python + Pillow | No API key required. Optional offline SigLIP classification with batch photo review; no API key.
 
 <img src="docs/public-demo.jpg" alt="Actual nine generated YING posters using 87 CC0 public sample photos" width="700" />
 
@@ -260,6 +260,10 @@ Each available text role is independently editable. The engine fits text inside 
 
 自由成册优先用用户已关联的回忆内容决定视觉主题，并以关联照片作为主图。没有关联时，优先已有照片说明，再参考可信视觉标签；未关联的原话不替照片决定主题。同一主题跨页可保持连续视觉语言，而不是为了不同而强行轮换。主题来源和主图编号写入本地成册核验记录，不上传任何照片。
 
+
+### P38 | Author-confirmed monthly timeline
+
+明确按顺序保存「1月｜…」「3月｜…」等本人确认的月份标题后，可把 2–4 个完整月份合为带真实阅读方向的时间轴/日历式故事页，最多八张照片；不猜年份、日期、空缺月份，不自动重排。图文独立、原比例、图注保留，密集时仍提示增加张数。38 项测试和 6 张公开样片两比例实渲通过，微信真机仍待验收。[小程序详情](miniprogram/README.md)。
 
 ### P37 | Aspect-aware photo composition
 

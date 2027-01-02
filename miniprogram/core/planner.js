@@ -94,11 +94,19 @@ function splitGroups(d){
  return groups
 }
 // Explicit author-provided section labels, not inferred seasons, dates, or feelings.
+// A month label is author-supplied. Do not infer timestamps from a caption,
+// file metadata, photo colors, or mentions of a month within prose.
+function monthLabel(title){
+ const m=String(title||'').trim().match(/^(?:(\d{4})年)?(0?[1-9]|1[0-2])月(?=[｜|：:·\s]|$)/)
+ return m?{year:m[1]||'',month:Number(m[2]),label:Number(m[2])+'月'}:null
+}
 function grammar(parts){
  if(parts.some(p=>p.continued))return ''
  const seasons=['春','夏','秋','冬']
  const prefix=(title)=>String(title).match(/^([春夏秋冬])(?:天|季)?(?=[｜|：:·\s]|$)/)?.[1]
  if(parts.length===4&&parts.every((p,i)=>prefix(p.title)===seasons[i]))return 'four-seasons'
+ const months=parts.map(p=>monthLabel(p.title))
+ if(parts.length>=2&&parts.length<=4&&months.every(Boolean)&&months.every((v,i)=>!i||(v.year===months[0].year&&v.month>months[i-1].month)))return 'month-timeline'
  if(parts.length===2&&/^A面(?=[｜|：:·\s]|$)/i.test(parts[0].title)&&/^B面(?=[｜|：:·\s]|$)/i.test(parts[1].title))return 'contrast-pair'
  return ''
 }
@@ -108,7 +116,14 @@ function semanticSavings(groups){
   const four=groups.slice(i,i+4),two=groups.slice(i,i+2)
   if(grammar(four)==='four-seasons'&&four.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){saving+=3;i+=4}
   else if(grammar(two)==='contrast-pair'&&two.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){saving++;i+=2}
-  else i++
+  else{
+   let count=0
+   for(let k=Math.min(4,groups.length-i);k>=2;k--){
+    const run=groups.slice(i,i+k)
+    if(grammar(run)==='month-timeline'&&run.reduce((n,g)=>n+g.photos.length,0)<=PER_PAGE){count=k;break}
+   }
+   if(count){saving+=count-1;i+=count}else i++
+  }
  }
  return saving
 }
@@ -135,11 +150,11 @@ function compactPlan(groups,count,scope,title,reflection){
      const parts=sections(start,end)
      const split=end<n&&flat[end-1].g.key===flat[end].g.key
      const special=!split?grammar(parts):''
-     if(parts.length>limit&&special!=='four-seasons')continue
+     if(parts.length>limit&&!['four-seasons','month-timeline'].includes(special))continue
      // Splitting a story is a last resort. Balance use of each page while
      // preferring compact, readable groups and avoiding gratuitous continuations.
      const letters=parts.reduce((sum,p)=>sum+Array.from(p.title+p.quote).length,0)
-     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05-(special==='four-seasons'?16:special==='contrast-pair'?6:0)
+     const cost=prior.cost+(split?12:0)+.65*(end-start-n/count)**2+3*Math.max(0,parts.length-2)+Math.max(0,letters-140)*.05-(special==='four-seasons'?16:special==='contrast-pair'?6:special==='month-timeline'?3*(parts.length-1):0)
      if(!dp[k][end]||cost<dp[k][end].cost)dp[k][end]={cost,prev:start}
    }
  }
@@ -340,4 +355,4 @@ function layout(page,rect){
  if(best.heroRelative<.985&&heroBest&&heroBest.coverage>=best.coverage-.02&&heroBest.smallest>=best.smallest*.95)return heroBest
  return best
 }
-module.exports={initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}
+module.exports={monthLabel,initial,validate,clone,upsertMemory,setFuture,setFutureShare,FUTURE_FIELDS,setCaption,setCaptionsFromText,removePhoto,theme,grammar,plan,layout,fit,SCOPES,RATIOS,THEMES,MAX_PHOTOS,MAX_PAGES}

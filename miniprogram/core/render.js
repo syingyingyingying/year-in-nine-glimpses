@@ -1,5 +1,5 @@
 // Platform-neutral Canvas 2D drawing. WX adapter supplies decoded local images.
-const {layout,THEMES,RATIOS}=require('./planner')
+const {layout,THEMES,RATIOS,monthLabel}=require('./planner')
 const {palette,samplePhotos,contrast}=require('./palette')
 const FAMILIES={'serif':'"Songti SC","Noto Serif CJK SC","PingFang SC",serif','sans-serif':'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'}
 function font(ctx,family,size,weight='normal'){ctx.font=weight+' '+size+'px '+(FAMILIES[family]||family)}
@@ -139,11 +139,12 @@ function compactGeometry(ctx,page,ratio,images){
  const future=futureGeometry(ctx,page.future,w)
  const bottom=H-36-(foot.length?foot.length*42+18:0)-future.height
  const sourceParts=page.sections.map((part,index)=>({...part,index,photos:part.photos.map(p=>photoWithCaption(ctx,p,images))}))
- function measurePart(part,width){
-   const style=THEMES[part.theme],title=wrap(ctx,part.title,width-56,48,style.font,'bold')
-   const quote=wrap(ctx,part.quote,width-56,34,'sans-serif')
-   const h=16+title.length*57+quote.length*43+(quote.length?8:0)+10
-   return {...part,style,titleLines:title,quoteLines:quote,headHeight:h}
+ function measurePart(part,width,rail=false){
+   const style=THEMES[part.theme],titleSize=rail?38:48,quoteSize=rail?30:34
+   const title=wrap(ctx,part.title,width-56,titleSize,style.font,'bold')
+   const quote=wrap(ctx,part.quote,width-56,quoteSize,'sans-serif')
+   const h=16+title.length*(titleSize+9)+quote.length*(quoteSize+9)+(quote.length?8:0)+10
+   return {...part,style,titleLines:title,quoteLines:quote,headHeight:h,titleSize,quoteSize}
  }
  const parts=sourceParts.map(p=>measurePart(p,w))
  const usable=bottom-top-(parts.length-1)*gap-parts.reduce((sum,p)=>sum+p.headHeight+14,0)
@@ -219,6 +220,74 @@ function compactGeometry(ctx,page,ratio,images){
    }
    if(!best||best.smallest<120)throw Error('A/B 对照在当前比例过密，请增加成品张数或缩短文字；素材不会丢失')
    return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
+ }
+ // Confirmed month labels form a chronological notebook rail. The date
+ // markers are discrete events rather than an invented proportional scale.
+ // Leave the full caption and photo bounds untouched; if the rail is too
+ // expensive for dense material, the normal story spread remains available.
+ if(page.grammar==='month-timeline'){
+   const rail=90,tx=x+rail,tw=w-rail
+   const tparts=sourceParts.map(p=>measurePart(p,tw,true))
+   const tspace=bottom-top-(tparts.length-1)*gap-tparts.reduce((sum,p)=>sum+p.headHeight+14,0)
+   if(tspace>=tparts.length*120)for(const power of [0,.5,1,1.5,2]){
+     const weights=tparts.map(p=>p.photos.length**power),sum=weights.reduce((a,b)=>a+b,0)
+     let y=top;const result=[];let failed=false
+     for(let i=0;i<tparts.length;i++){
+       const p=tparts[i],ph=tspace*weights[i]/sum
+       if(ph<120){failed=true;break}
+       try{
+         const grid=layout({...p,minSide:120},{x:tx+10,y:y+p.headHeight,w:tw-20,h:ph})
+         result.push({...p,x:tx,y,w:tw,h:p.headHeight+ph+14,grid})
+         y+=p.headHeight+ph+14+gap
+       }catch(_){failed=true;break}
+     }
+     if(!failed)consider(result,'month-rail')
+   }
+   // For a dense timeline, a narrow text column next to the photos uses
+   // the same row height twice, rather than stacking all titles above them.
+   // Compare the independently measured side-by-side arrangement as well.
+   const full=bottom-top-(sourceParts.length-1)*gap
+   for(const fraction of [.27,.33,.39])for(const power of [0,.5,1,1.5]){
+     const textW=tw*fraction,parts=sourceParts.map(p=>measurePart(p,textW,true))
+     const weights=parts.map(p=>p.photos.length**power),sum=weights.reduce((a,b)=>a+b,0)
+     let y=top;const result=[];let failed=false
+     for(let i=0;i<parts.length;i++){
+       const p=parts[i],ph=full*weights[i]/sum
+       if(ph<p.headHeight+8||ph<144){failed=true;break}
+       try{
+         const grid=layout({...p,minSide:120},{x:tx+textW+10,y:y+10,w:tw-textW-20,h:ph-20})
+         result.push({...p,x:tx,y,w:tw,h:ph,grid,timelineTextW:textW})
+         y+=ph+gap
+       }catch(_){failed=true;break}
+     }
+     if(!failed)consider(result,'month-rail')
+   }
+   // Four short month stories can be much more readable as a connected
+   // 2x2 calendar spread, especially at 3:4. This is sequence, not elapsed
+   // time: a skipped month does not get an invented empty panel.
+   if(sourceParts.length===4){
+     const gutter=26,cache=new Map(),splits=[.35,.42,.5,.58,.65]
+     function panel(i,split,v){
+       const key=[i,split,v].join(':')
+       if(cache.has(key))return cache.get(key)
+       const c=i%2,r=Math.floor(i/2),w0=(w-gutter)*split,h0=(bottom-top-gutter)*v
+       const pw=c?w-gutter-w0:w0,ph=r?bottom-top-gutter-h0:h0
+       const px=x+(c?w0+gutter:0),py=top+(r?h0+gutter:0)
+       const p=measurePart(sourceParts[i],pw,true),photoHeight=ph-p.headHeight-14
+       let value=null
+       if(photoHeight>=120)try{
+         const grid=layout({...p,minSide:120},{x:px+10,y:py+p.headHeight,w:pw-20,h:photoHeight})
+         value={...p,x:px,y:py,w:pw,h:ph,grid}
+       }catch(_){}
+       cache.set(key,value);return value
+     }
+     for(const v of [.40,.5,.60])for(const a of splits)for(const b of splits){
+       const result=[panel(0,a,v),panel(1,a,v),panel(2,b,v),panel(3,b,v)]
+       if(result.every(Boolean))consider(result,'month-grid')
+     }
+   }
+   if(best&&best.smallest>=120)return {...best,W,H,t,headings,headingSize,stats,statsY,foot,bottom,future}
+   best=null
  }
  // Compare vertical sections and two-column story spreads. Each receives its
  // own measured text and photos; not just a colored outline around a grid.
@@ -298,17 +367,41 @@ function renderCompact(ctx,page,ratio,images,scratch){
  for(const part of g.parts){
    const s=page.grammar==='four-seasons'?seasonStyle(part.index):page.grammar==='contrast-pair'?contrastStyle(part.index,part.theme):palette(part.theme,samplePhotos(scratch,part.photos,images,part.heroId))
    ctx.fillStyle=s.paper;ctx.fillRect(part.x,part.y,part.w,part.h)
-   const bandH=part.titleLines.length*57+10
-   ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,part.w-24,bandH)
+   const bandH=part.titleLines.length*(part.titleSize+9)+10
+   ctx.fillStyle=s.headingBg;ctx.fillRect(part.x+12,part.y+8,(part.timelineTextW||part.w)-24,bandH)
    ctx.fillStyle=s.accent;ctx.fillRect(part.x+12,part.y+8,7,bandH)
    ctx.strokeStyle=s.panel;ctx.lineWidth=2;ctx.strokeRect(part.x+1,part.y+1,part.w-2,part.h-2)
-   let y=text(ctx,part.titleLines,part.x+28,part.y+16,48,s.font,s.headingInk,'bold')
-   if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,34,'sans-serif',s.ink)
+   let y=text(ctx,part.titleLines,part.x+28,part.y+16,part.titleSize,s.font,s.headingInk,'bold')
+   if(part.quoteLines.length)text(ctx,part.quoteLines,part.x+28,y+5,part.quoteSize,'sans-serif',s.ink)
    for(const b of part.grid.boxes){
       photoFrame(ctx,b,page.grammar==='four-seasons'?'season':part.theme,s,b.id===part.heroId)
       ctx.drawImage(images[b.id],b.photo.x,b.photo.y,b.photo.w,b.photo.h)
       drawCaption(ctx,b,s)
    }
+ }
+ if(g.composition==='month-rail'){
+   // Only the reserved left rail is used for these visual anchors.
+   const cx=77,ys=g.parts.map(p=>p.y+35)
+   ctx.strokeStyle=t.ink;ctx.lineWidth=3;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(cx,ys[0]);ctx.lineTo(cx,ys[ys.length-1]);ctx.stroke();ctx.setLineDash([])
+   g.parts.forEach((part,i)=>{
+     const m=monthLabel(part.title),cy=ys[i]
+     ctx.fillStyle=t.headingBg;ctx.fillRect(cx-33,cy-26,66,52)
+     font(ctx,'sans-serif',27,'bold');ctx.fillStyle=t.headingInk;ctx.textBaseline='top'
+     ctx.fillText(m.label,cx-ctx.measureText(m.label).width/2,cy-17)
+     ctx.strokeStyle=t.ink;ctx.beginPath();ctx.moveTo(cx+33,cy);ctx.lineTo(part.x-4,cy);ctx.stroke()
+   })
+ }
+ if(g.composition==='month-grid'){
+   // A left-to-right arrow in each central gutter, and a tiny next-row
+   // connector in the inter-row gap. All geometry is outside photos.
+   ctx.strokeStyle=t.ink;ctx.lineWidth=3
+   for(const [a,b] of [[g.parts[0],g.parts[1]],[g.parts[2],g.parts[3]]]){
+     const cy=a.y+34,x0=a.x+a.w+4,x1=b.x-4
+     ctx.beginPath();ctx.moveTo(x0,cy);ctx.lineTo(x1,cy);ctx.lineTo(x1-6,cy-5);ctx.moveTo(x1,cy);ctx.lineTo(x1-6,cy+5);ctx.stroke()
+   }
+   const cy=g.parts[0].y+g.parts[0].h+13
+   ctx.setLineDash([8,8]);ctx.beginPath();ctx.moveTo(g.parts[1].x+g.parts[1].w-10,cy);ctx.lineTo(g.parts[2].x+10,cy);ctx.stroke();ctx.setLineDash([])
+   ctx.beginPath();ctx.moveTo(g.parts[2].x+10,cy);ctx.lineTo(g.parts[2].x+18,cy-5);ctx.moveTo(g.parts[2].x+10,cy);ctx.lineTo(g.parts[2].x+18,cy+5);ctx.stroke()
  }
  if(page.grammar==='contrast-pair')drawComparisonBadge(ctx,g)
  if(g.future.height)drawFuture(ctx,g.future,42,g.bottom+6,W-84,t)

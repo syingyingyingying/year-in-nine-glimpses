@@ -59,3 +59,41 @@ test('ordinary stories preserve existing behavior and longer season quotes do no
  assert.equal(P.plan({...d,count:2}).flatMap(p=>p.photos).length,8)
  assert.equal(P.grammar([{title:'A面｜生活'},{title:'朋友'}]),'')
 })
+
+test('confirmed chronological month labels use a discrete timeline without inventing missing months',()=>{
+ const d=fixture(['1月｜起点','3月｜生活','6月｜变化','12月｜回顾'],4)
+ d.photos=d.photos.map(p=>({...p,width:1000,height:1000,caption:''}))
+ const pages=P.plan(d)
+ assert.equal(pages.length,1)
+ assert.equal(pages[0].grammar,'month-timeline')
+ assert.equal(pages[0].sections.length,4)
+ for(const ratio of Object.keys(P.RATIOS)){
+   const {r,photos,calls}=capture(pages[0],ratio)
+   assert.ok(['month-rail','month-grid'].includes(r.composition))
+   assert.ok(r.minPhotoSide>=120)
+   if(r.composition==='month-rail'){
+     assert.ok(photos.every((p,i)=>!i||p.y>=photos[i-1].y+photos[i-1].h))
+     const labels=calls.filter(c=>c.type==='text'&&/^\d+月$/.test(c.s)).map(c=>c.s)
+     assert.deepEqual(labels,['1月','3月','6月','12月'])
+   }else {
+     assert.ok(photos[0].x<photos[1].x&&photos[2].x<photos[3].x)
+     assert.ok(Math.max(photos[0].y,photos[1].y)<Math.min(photos[2].y,photos[3].y))
+   }
+   for(const m of d.memories)assert.ok(calls.filter(c=>c.type==='text').map(c=>c.s).join('').includes(m.title))
+ }
+ assert.equal(P.plan({...d,count:4}).length,4)
+})
+test('timeline does not infer month labels or silently reorder stories',()=>{
+ for(const titles of [
+   ['想念1月','3月｜出门'],['4月｜出门','2月｜回来'],['2月｜出门','2月｜回来'],
+   ['2026年2月｜出门','3月｜回来'],['2026年2月｜出门','2027年3月｜回来'],
+   ['13月｜出门','3月｜回来'],['2月3日｜出门','3月｜回来']
+ ]){
+   assert.equal(P.grammar(titles.map(title=>({title}))), '')
+   const d=fixture(titles,4)
+   assert.ok(P.plan(d).every(p=>p.grammar!=='month-timeline'))
+   assert.deepEqual(P.plan(d).flatMap(p=>p.photos.map(p=>p.id)),d.photos.map(p=>p.id))
+ }
+ assert.equal(P.grammar([{title:'2026年2月｜出门'},{title:'2026年9月｜回来'}]),'month-timeline')
+ assert.equal(P.grammar([{title:'1月',continued:true},{title:'2月'}]),'')
+})
